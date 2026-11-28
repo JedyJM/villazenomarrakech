@@ -163,16 +163,31 @@ for (const [name, w, h, row] of [["iPhone 16", 390, 844, 74], ["iPhone SE", 375,
   });
 }
 
-// Restauration : heures fixes de mise en place (Jedy, 28/11 17:01).
+// Restauration : heure proposée par défaut, modifiable (Jedy, 28/11 21:12).
 for (const [name, w, h] of [["iPhone 16", 390, 844], ["iPhone SE", 375, 667]]) {
-  test("Restauration " + name + " : heure fixe par repas (9 h 30, 12 h 30, 19 h), affichée et présélectionnée", async () => {
+  test("Restauration " + name + " : 9 h 30 / 12 h 30 / 19 h présélectionnés, liste complète, choix de l'invité gardé", async () => {
     const { ctx, page, errors } = await open(w, h, "/guest/restauration.html");
-    for (const [meal, value, label] of [["breakfast", "09:30", "9 h 30"], ["lunch", "12:30", "12 h 30"], ["dinner", "19:00", "19 h"]]) {
+    const opts = () => page.locator("[name='time'] option").evaluateAll((o) => o.map((x) => x.value));
+    const lists = {
+      breakfast: ["", "07:00", "07:30", "08:00", "08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30"],
+      lunch: ["", "12:00", "12:30", "13:00", "13:30", "14:00", "14:30", "15:00", "15:30"],
+      dinner: ["", "19:00", "19:30", "20:00", "20:30", "21:00"] };
+    assert.equal(await page.inputValue("[name='time']"), "12:30", "à l'ouverture (déjeuner)");
+    for (const [meal, value, other] of [["breakfast", "09:30", "08:30"], ["lunch", "12:30", "14:00"], ["dinner", "19:00", "20:00"]]) {
       await page.click("[data-meal='" + meal + "']");
-      assert.deepEqual(await page.locator("[name='time'] option").evaluateAll((o) => o.map((x) => [x.value, x.textContent])), [[value, label]], meal);
-      assert.equal(await page.inputValue("[name='time']"), value, meal);
-      assert.equal(await page.locator("[data-meal-hours]").innerText(), "Mise en place à " + label + ".", meal);
+      assert.deepEqual(await opts(), lists[meal], meal + " : liste complète");
+      assert.equal(await page.inputValue("[name='time']"), value, meal + " : défaut");
+      await page.selectOption("[name='time']", other);
+      assert.equal(await page.inputValue("[name='time']"), other, meal + " : modifiable");
     }
+    await page.click("[data-meal='breakfast']");
+    assert.equal(await page.inputValue("[name='time']"), "08:30", "choix gardé pour le même repas");
+    const labels = await page.locator("[name='time'] option").evaluateAll((o) => o.map((x) => x.textContent));
+    assert.ok(labels.some((l) => /^8\u00a0h\u00a030 · \+ 10\u00a0€$/.test(l)), "libellé du supplément avant 9 h");
+    assert.ok(labels.includes("9\u00a0h\u00a030"), "9 h 30 sans supplément");
+    assert.match(await page.locator("[data-meal-hours]").innerText(), /Servi de 9\u00a0h à 12\u00a0h\.[\s\S]*Avant 9\u00a0h, un supplément de 10\u00a0€ vous sera demandé\./);
+    await page.click("[data-meal='dinner']");
+    assert.equal(await page.locator("[data-meal-hours]").innerText(), "Servi de 19\u00a0h à 21\u00a0h.");
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
     assert.deepEqual(errors, []);
     await ctx.close();

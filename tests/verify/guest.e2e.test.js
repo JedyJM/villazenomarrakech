@@ -42,16 +42,17 @@ test("private link: /guest/?stay=&k= → home with the real name and stay dates"
   await shot(page, "guest-home.png");
 });
 
-test("restauration: breakfast at the fixed 9 h 30 set-up time (Jedy 28/11 17:01), no early supplement, real name in the Sheet", async () => {
+test("restauration: default 9 h 30 preselected (Jedy 28/11 21:12), guest picks 8 h → +10 € (100 DH) per table, real name in the Sheet", async () => {
   const page = P.page;
   await page.goto(srv.origin + "/guest/restauration.html");
   await stayReady(page);
   await page.click("[data-meal='breakfast']");
   await setField(page, "[name='date']", TOMORROW);
-  // Heure fixe : une seule option, présélectionnée (petit-déjeuner 9 h 30).
-  assert.deepEqual(await page.locator("[name='time'] option").evaluateAll((o) => o.map((x) => x.value)), ["09:30"]);
+  // Heure par défaut 9 h 30, liste complète, modifiable : l'invité choisit 8 h.
   assert.equal(await page.inputValue("[name='time']"), "09:30");
-  assert.equal(await page.locator("[data-meal-hours]").innerText(), "Mise en place à 9\u00a0h\u00a030.");
+  assert.ok((await page.locator("[name='time'] option").count()) > 2, "full list of times");
+  assert.match(await page.locator("[data-meal-hours]").innerText(), /Servi de 9\s?h à 12\s?h\.[\s\S]*Avant 9\s?h, un supplément de 10\s?€ vous sera demandé\./);
+  await page.selectOption("[name='time']", "08:00");
   // Guests prefilled from the booking (2 adults), « Modifier » → 3 adults.
   await page.locator("[data-guests-summary]:not([hidden])").waitFor();
   assert.match(await page.locator("[data-guests-text]").innerText(), /2 adultes/);
@@ -62,13 +63,13 @@ test("restauration: breakfast at the fixed 9 h 30 set-up time (Jedy 28/11 17:01)
   await page.click("[data-meal-form] button[type='submit']");
   await sentOk(page);
   const rows = await page.locator("[data-confirm-list]").innerText();
-  assert.doesNotMatch(rows, /Supplément/);
-  assert.match(rows, /Total[\s\S]*3 personnes · 30\s€/, "3 × 10 €, no early supplement at 9 h 30");
+  assert.match(rows, /Supplément[\s\S]*10\s€/);
+  assert.match(rows, /Total[\s\S]*3 personnes · 40\s€/, "3 × 10 € + 10 € per table");
   const row = lastRow();
   assert.equal(row.service, "restauration");
   assert.equal(row.nom_client, "Léa Bernard");
-  assert.ok(!row.details.supplement_dh, "no early supplement");
-  assert.equal(row.details.time, "09:30");
+  assert.equal(row.details.supplement_dh, 10);
+  assert.equal(row.details.time, "08:00", "the time chosen by the guest is sent");
   assert.doesNotMatch(row.details.resume, /€|DH/, "staff summary has no price");
 });
 

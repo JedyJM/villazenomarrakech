@@ -270,7 +270,8 @@ test("5. meals: 3 counters + extras → Sheet row and Arabic staff WhatsApp with
     assert.match(all, /أقل من 4 سنوات/, "under-4 counter in Arabic");
     assert.match(all, /صحن فواكه طازجة للمائدة : 1/, "fruit bowl in Arabic");
     assert.match(all, /بيض على طريقة الطاجين : 2/, "tajine eggs in Arabic");
-    assert.doesNotMatch(params[3], /[A-Za-zÀ-ÿ]{3,}/, "details fully Arabic (no French word): " + params[3]);
+    // nouvelle_demande_v2 : {{4}} personnes, {{5}} détails.
+    assert.doesNotMatch(params[3] + " " + params[4], /[A-Za-zÀ-ÿ]{3,}/, "persons and details fully Arabic (no French word): " + params[3] + " | " + params[4]);
   }
   // Admin Demandes item: counters + extras text (admin only).
   const item = b.get({ action: "demandes", token: GOOGLE }).items.find((x) => x.id === "bfA");

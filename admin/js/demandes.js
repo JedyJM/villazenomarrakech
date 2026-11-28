@@ -196,7 +196,7 @@
   function relanceHref(item) {
     var number = String(STAFF_WA[item.staff] || "").replace(/\D/g, "");
     if (!number) return "";
-    var text = "Bonjour " + item.staff + ", un rappel Villa Zen’O :\n" + titleOf(item) + "\n" + item.guest + " · " + whenLabel(item) + "\n\nConfirmer :\n" + confirmUrl(item);
+    var text = "Bonjour " + item.staff + ", un rappel Villa Zen’O :\n" + titleOf(item) + "\n" + item.guest + " · " + whenLabel(item) + "\n\nMerci de confirmer en cliquant sur le lien :\n" + confirmUrl(item);
     return "https://wa.me/" + number + "?text=" + encodeURIComponent(text);
   }
   /* Status / Offert change: written through the shared client and WAITED

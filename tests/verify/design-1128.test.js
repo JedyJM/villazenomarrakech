@@ -188,3 +188,9 @@ test("Décision 28/11 16:03 : prestataires externes, phrase exacte avant le lien
   // Les quatre messages prestataires passent par withStaffConfirm (massage, transfert aéroport, en ville, location).
   assert.equal((js.match(/withStaffConfirm\(/g) || []).length, 5, "1 définition + 4 appels");
 });
+
+test("Rappel admin aux prestataires : même phrase avant le lien de confirmation", () => {
+  const js = read("admin/js/demandes.js");
+  assert.match(js, /function relanceHref\(item\) \{[\s\S]*?"\\n\\nMerci de confirmer en cliquant sur le lien :\\n" \+ confirmUrl\(item\);/);
+  assert.doesNotMatch(js, /Confirmer :\\n/);
+});

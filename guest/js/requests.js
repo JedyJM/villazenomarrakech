@@ -1013,9 +1013,11 @@
   /* Child tariffs (Restauration). Brackets: under 4 free, 4 to 11 half price,
      12 and over adult price.
      Breakfast: price per person, so total = unit × (adults + 12+) + unit / 2 × (4–11).
-     Lunch / dinner: price per plate. Rule: plates are sorted from cheapest;
-     the first plates (one per child under 4) are free, the next ones (one per
-     child aged 4 to 11) are half price, all other plates are full price.
+     Lunch / dinner: price per plate. Rule (Jedy 29/11 10:25): plates go to
+     the adults first (full price), then to children aged 4 to 11 (half price),
+     then to children under 4 (free); plates beyond the number of guests stay
+     full price. Full price goes on the dearest plates, the reductions on the
+     cheapest ones (mixed prices).
      The early-breakfast table supplement is added on top. */
   /* Guests: 3 counters (2026-11-27) — Adultes (and 12+), 4–11 ans −50 %,
      moins de 4 ans offert. No age entry any more (exact ages come from the
@@ -1025,25 +1027,27 @@
     var kids = people.kids || {};
     var free = Number(kids.moins_4) || 0;
     var half = Number(kids.de_4_a_11) || 0;
+    var full = (Number(people.adults) || 0) + (Number(kids.plus_12) || 0);
     var plates = [];
     if (kind === "breakfast") {
-      var full = (Number(people.adults) || 0) + (Number(kids.plus_12) || 0);
-      var i;
-      for (i = 0; i < free; i++) plates.push({ unit: prices.breakfast, label: "" });
-      for (i = 0; i < half; i++) plates.push({ unit: prices.breakfast, label: "" });
-      for (i = 0; i < full; i++) plates.push({ unit: prices.breakfast, label: "" });
+      for (var i = 0; i < full + half + free; i++) plates.push({ unit: prices.breakfast, label: "" });
     } else {
       var table = kind === "dinner" ? prices.dinner : prices.lunch;
       dishes.forEach(function (item) {
         for (var n = 0; n < item.count; n++) plates.push({ unit: Number(table[item.cat]) || 0, label: item.label });
       });
-      plates.sort(function (a, b) { return a.unit - b.unit; });
+      plates.sort(function (a, b) { return b.unit - a.unit; });
     }
+    // Rate per plate: adults, then 4–11, then under 4, extra plates full
+    // price; sorted dearest rate first so full price meets the dearest plates.
+    var rates = plates.map(function (plate, index) {
+      return index < full ? 1 : (index < full + half ? 0.5 : (index < full + half + free ? 0 : 1));
+    }).sort(function (a, b) { return b - a; });
     var sums = {};
     var groups = [];
     var total = 0;
     plates.forEach(function (plate, index) {
-      var rate = index < free ? 0 : (index < free + half ? 0.5 : 1);
+      var rate = rates[index];
       var amount = Math.round(plate.unit * rate * 100) / 100;
       total += amount;
       if (plate.label) sums[plate.label] = (sums[plate.label] || 0) + amount;
@@ -1297,7 +1301,7 @@
         if (group.rate === 0) return group.count + kid + (group.count > 1 ? " offerts" : " offert");
         if (group.rate < 1) return group.count + kid + " × " + euro(group.amount);
         return group.count + " × " + euro(group.amount);
-      }).reverse();
+      });
       if (quote.supplement) bits.push("supplément " + euro(quote.supplement));
       if (quote.fruit) bits.push("coupe de fruits " + euro(quote.fruit));
       if (quote.tajine) bits.push(quote.tajineCount + " œuf" + (quote.tajineCount > 1 ? "s" : "") + " tajine × " + euro(quote.tajine / quote.tajineCount));

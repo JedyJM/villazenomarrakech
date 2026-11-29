@@ -336,6 +336,30 @@ for (const [name, w, h] of [["iPhone 16", 390, 844], ["iPhone SE", 375, 667], ["
   });
 }
 
+// Restauration : plats aux adultes d'abord (Jedy 29/11 10:25) — 2 adultes + 1 enfant + 1 bébé, 1 plat = 15 € (pas 0 €), 2 plats = 30 €.
+for (const [name, w, h] of [["iPhone 16", 390, 844], ["iPhone SE", 375, 667]]) {
+  test("Restauration " + name + " : 2 adultes, 1 enfant, 1 bébé → 1 plat 15 €, 2 plats 30 €, 3 plats 37,50 €", async () => {
+    const { ctx, page, errors } = await open(w, h, "/guest/restauration.html");
+    await page.click(".guests [data-guests-edit]");
+    const count = async (k) => Number(await page.locator("[data-" + k + "-count]").innerText());
+    while (await count("adults") < 2) await page.click("[data-people-kind='adults'][data-dir='1']");
+    while (await count("adults") > 2) await page.click("[data-people-kind='adults'][data-dir='-1']");
+    await page.click("[data-people-kind='kids411'][data-dir='1']");
+    await page.click("[data-people-kind='kids4'][data-dir='1']");
+    assert.deepEqual([await count("adults"), await count("kids411"), await count("kids4")], [2, 1, 1]);
+    await page.click(".mini-foot [data-guests-edit]");
+    const total = () => page.locator("[data-meal-total]").innerText();
+    await page.click(".dish [data-dish-step='1']");
+    assert.match(await total(), /Total estimé · 15\s€/, "1 plat = 15 € (adulte), pas 0 €");
+    await page.click(".dish [data-dish-step='1']");
+    assert.match(await total(), /Total estimé · 30\s€/, "2 plats = 30 €");
+    await page.click(".dish [data-dish-step='1']");
+    assert.match(await total(), /Total estimé · 37,50\s€/, "3 plats = 30 € + 7,50 € (enfant)");
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+}
+
 test("Restauration, Apps Script lent (6 s) : « 2 adultes » fermé pendant le chargement, puis les nombres de la réservation ; jamais de compteurs à 0", async () => {
   const H = require("./helpers");
   const b = H.createBackend({ latency: [6000, 6000] });

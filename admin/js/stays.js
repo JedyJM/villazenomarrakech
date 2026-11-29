@@ -141,6 +141,16 @@
     });
   }
 
+  // M avenue / Villa la tour (Nouvelle réservation, bien chosen): stats
+  // row in « Réservations autres biens » (save-other-stay), never a local
+  // Zen'O copy; Stats / Séjours re-read stays-stats.
+  function persistOther(stay) {
+    return postScript({ action: "save-other-stay", test: testFlag(), token: shell.session(), stay: Object.assign(sheetStay(stay), { bien: stay.bien }) }).then(function (result) {
+      if (result.ok && shell.invalidate) shell.invalidate("stays-stats");
+      return result;
+    });
+  }
+
   function patchStay(id, fields, op) {
     return postScript({ action: "stay-link", test: testFlag(), token: shell.session(), id: id, op: op }).then(function (result) {
       if (result.ok) {
@@ -186,15 +196,17 @@
       reste_a_payer: kind === "direct" ? (stay.due || 0) / 100 : "",
       offert_petit_dejeuner: !!stay.breakfast,
       chauffage_piscine_jours: stay.poolDays || 0,
-      chauffage_piscine_tarif_eur: stay.poolRate ? stay.poolRate / 100 : 0,
+      chauffage_piscine_tarif_eur: stay.poolRate && !stay.poolOffert ? stay.poolRate / 100 : 0,
       chauffage_piscine_offert: !!stay.poolOffert,
       chauffage_jacuzzi_jours: stay.jacuzziDays || 0,
-      chauffage_jacuzzi_tarif_eur: stay.jacuzziRate ? stay.jacuzziRate / 100 : 0,
+      chauffage_jacuzzi_tarif_eur: stay.jacuzziRate && !stay.jacuzziOffert ? stay.jacuzziRate / 100 : 0,
       chauffage_jacuzzi_offert: !!stay.jacuzziOffert,
       encaisse_total_eur: stay.encaisse_total_eur || "",
       encaisse_mode: stay.encaisse_mode || "",
       encaisse_le: stay.encaisse_le || "",
-      offerts: Array.isArray(stay.offerts) ? stay.offerts.join(",") : (stay.offerts || "")
+      offerts: Array.isArray(stay.offerts) ? stay.offerts.join(",") : (stay.offerts || ""),
+      heure_arrivee: stay.arrivalTime || "",
+      heure_depart: stay.departureTime || ""
     };
   }
 
@@ -241,12 +253,6 @@
     var k = f && f.stayKids ? f.stayKids({ enfants: stay.children, ages_enfants: (stay.ages || []).join(",") }) : { de_4_a_11: stay.children || 0, moins_4: 0 };
     return { a: k.de_4_a_11, b: k.moins_4 };
   }
-  function peopleBits(stay) {
-    var bits = [stay.adults + " ad."];
-    if (stay.children) bits.push(stay.children + " enf.");
-    bits.push(stay.nights + " nuit" + (stay.nights > 1 ? "s" : ""));
-    return bits.join(" · ");
-  }
 
   function composition(stay) {
     var text = stay.adults + " adulte" + (stay.adults > 1 ? "s" : "");
@@ -255,17 +261,6 @@
     if (k.b) text += " · " + k.b + " moins de 4 ans";
     if (!k.a && !k.b && stay.children) text += " · " + stay.children + " enfant" + (stay.children > 1 ? "s" : "");
     return text;
-  }
-
-  function chipClass(status) {
-    if (status === "cours") return "is-cours";
-    if (status === "fini") return "is-fini";
-    return "is-venir";
-  }
-  function chipLabel(status) {
-    if (status === "cours") return "En cours";
-    if (status === "fini") return "Terminé";
-    return "À venir";
   }
 
   /* Guest link = ?stay=<id>&k=<key>. The key is computed by the script
@@ -620,44 +615,64 @@
     });
   }
 
+  // Default heating rates (maquette resa-A, Jedy 29/11 9 h 30): 60 €/j
+  // pool, 35 €/j jacuzzi, editable, or « Offert ».
+  var POOL_RATE = 6000;
+  var JACUZZI_RATE = 3500;
+  var BIENS = [ZENO, "M avenue", "Villa la tour"];
+
   function blank() {
     return {
-      nom: "", telephone: "", arrival: "", departure: "", source: "Airbnb", agency: "",
+      bien: ZENO,
+      nom: "", telephone: "", arrival: "", departure: "", arrivalTime: "", departureTime: "", source: "Airbnb", agency: "",
       adults: 2, children: 0, kids4to11: 0, kidsUnder4: 0, ages: [], notes: "", freeStay: false,
       room: 0, reduction: 0, hostFee: 0,
       total: 0, commission: 0, bank: 0,
       tarif: 0, deposit: 0, depositDate: "", depositMode: "Virement",
       breakfast: false, poolOffert: false, jacuzziOffert: false,
-      poolDays: 0, poolRate: 0, jacuzziDays: 0, jacuzziRate: 0
+      poolDays: 0, poolRate: POOL_RATE, jacuzziDays: 0, jacuzziRate: JACUZZI_RATE
     };
   }
 
-  // existing: the stay being edited (fiche « Modifier »), else a new stay.
+  function plural(n, word) { return n + " " + word + (n > 1 ? "s" : ""); }
+  // « 2 adultes · 1 enfant » (+ « · 1 bébé » when there is one), as the
+  // Voyageurs case of the maquette.
+  function guestsText(model) {
+    var text = plural(model.adults || 0, "adulte") + " · " + plural(model.kids4to11 || 0, "enfant");
+    if (model.kidsUnder4) text += " · " + plural(model.kidsUnder4, "bébé");
+    return text;
+  }
+
+  // Nouvelle réservation (resa-A-ajuste) and Modifier la réservation v1:
+  // same form. existing: the stay being edited, else a new stay.
   function bootForm(existing) {
     var form = document.querySelector("[data-stay-form]");
     if (!form) return;
     var model = blank();
-    if (existing) Object.keys(model).forEach(function (key) { if (existing[key] !== undefined) model[key] = existing[key]; });
+    if (existing) Object.keys(model).forEach(function (key) { if (existing[key] !== undefined && existing[key] !== null) model[key] = existing[key]; });
     if (existing) {
       var k0 = kidsOf(existing);
       model.kids4to11 = k0.a;
       model.kidsUnder4 = k0.b;
       model.children = k0.a + k0.b;
+      model.bien = ZENO;
+      if (!model.poolRate) model.poolRate = POOL_RATE;
+      if (!model.jacuzziRate) model.jacuzziRate = JACUZZI_RATE;
       // Gmail writes « Booking.com »: the form button is « Booking ».
       var info0 = sourceInfo(model.source);
       if (info0) model.source = info0.value;
     }
-    var agesBox = form.querySelector("[data-ages]");
     var price = form.querySelector("[data-price]");
     var save = form.querySelector("[data-save]");
     var error = form.querySelector("[data-error]");
     var sourcesBox = form.querySelector("[data-sources]");
     var agencyBox = form.querySelector("[data-agency]");
+    var guestsBtn = form.querySelector("[data-guests-toggle]");
+    var guestsBox = form.querySelector("[data-guests-box]");
     // One id per form session: minted on the first valid submit, reused on
     // every retry and double tap (saveStay_ updates by booking_id).
     var stayId = "";
     var pending = false;
-    // One label for every source (Direct included): the button saves.
     var LABEL_SAVE = "Enregistrer";
     var LABEL_BUSY = "Enregistrement…";
     var LABEL_RETRY = "Réessayer d’enregistrer";
@@ -667,44 +682,43 @@
     if (existing) {
       stayId = existing.id;
       if (!draft || draft.id !== existing.id) draft = null;
-      var heading = document.querySelector("main h1");
-      if (heading) heading.textContent = "Modifier la réservation";
-    } else if (draft && draft.id && findStay(draft.id)) draft = null;
+    } else if (draft && (draft.id && findStay(draft.id) || draft.edit)) draft = null;
     if (draft && draft.model) {
       Object.keys(blank()).forEach(function (key) { if (key in draft.model) model[key] = draft.model[key]; });
+      if (existing) model.bien = ZENO;
       stayId = String(draft.id || "");
     }
     function keepDraft() {
-      try { sessionStorage.setItem(DRAFT, JSON.stringify({ id: stayId, model: model })); } catch (e) {}
+      try { sessionStorage.setItem(DRAFT, JSON.stringify({ id: stayId, edit: !!existing, model: model })); } catch (e) {}
     }
 
     function field(name) { return form.querySelector("[name='" + name + "']"); }
+    function isZeno() { return model.bien === ZENO; }
+    // Villa la tour is paid in MAD: its amounts are typed and saved in MAD
+    // (never converted, never added to euros).
+    function unit() { return model.bien === "Villa la tour" ? "MAD" : "€"; }
 
     function readCommon() {
       model.nom = field("nom").value.trim();
       model.telephone = field("telephone").value.trim();
       model.arrival = field("arrival").value;
       model.departure = field("departure").value;
+      model.arrivalTime = field("arrivalTime").value;
+      model.departureTime = field("departureTime").value;
       model.notes = field("notes").value.trim();
       if (field("agency")) model.agency = field("agency").value.trim();
       model.poolDays = Number(field("poolDays").value) || 0;
-      model.poolRate = calc.cents(field("poolRate").value);
       model.jacuzziDays = Number(field("jacuzziDays").value) || 0;
-      model.jacuzziRate = calc.cents(field("jacuzziRate").value);
-      // Ages are no longer typed (3 counters); old ages are kept as they were.
+      if (!model.poolOffert) model.poolRate = calc.cents(field("poolRate").value);
+      if (!model.jacuzziOffert) model.jacuzziRate = calc.cents(field("jacuzziRate").value);
       model.children = (model.kids4to11 || 0) + (model.kidsUnder4 || 0);
     }
 
     function readPrice() {
       var kind = sourceKind(model.source);
-      // Offerts exist for every source.
-      ["breakfast", "poolOffert", "jacuzziOffert"].forEach(function (name) {
-        var box = price.querySelector("[name='" + name + "']");
-        if (box) model[name] = box.checked;
-      });
       var main = price.querySelector("[name='" + (kind === "airbnb" ? "room" : (kind === "booking" ? "total" : "tarif")) + "']");
       // A typed 0 is a free stay (« Offert »); an empty field is a missing amount.
-      model.mainTyped = !!(main && String(main.value).replace(/\s|\u00A0/g, "") !== "");
+      model.mainTyped = !!(main && String(main.value).replace(/\s| /g, "") !== "");
       if (kind === "airbnb") {
         model.room = calc.cents(price.querySelector("[name='room']").value);
         model.reduction = calc.cents(price.querySelector("[name='reduction']").value);
@@ -722,35 +736,37 @@
         });
       }
     }
+    function readPriceSafe() {
+      if (price.querySelector("input, button")) readPrice();
+    }
 
     function amountText(centsValue) {
       var n = Math.abs(Math.round(Number(centsValue) || 0));
       if (!n) return "";
-      var whole = String(Math.floor(n / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, "\u00A0");
+      var whole = String(Math.floor(n / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
       var frac = String(n % 100);
       if (frac.length < 2) frac = "0" + frac;
       return whole + "," + frac;
     }
-
-    function amountInput(name, label, value, negative) {
-      var shown = amountText(value);
-      if (!shown && model.freeStay && (name === "room" || name === "total" || name === "tarif")) shown = "0";
-      return '<label class="money-row"><span class="lbl">' + label + '</span><span class="amount">'
-        + (negative ? '<i>−</i>' : '')
-        + '<input class="amt" name="' + name + '" inputmode="decimal" autocomplete="off" value="' + esc(shown) + '">'
-        + '<span class="euro">€</span></span></label>';
+    function moneyText(centsValue) {
+      return calc.money(centsValue).replace(/ €$/, "");
+    }
+    function rateText(centsValue) {
+      var n = Math.round(Number(centsValue) || 0);
+      if (!n) return "";
+      return n % 100 ? String(n / 100).replace(".", ",") : String(n / 100);
     }
 
-    function paintAges() {
-      agesBox.innerHTML = "";
-      return;
-      var html = "";
-      for (var i = 0; i < model.children; i++) {
-        var value = model.ages[i] == null ? "" : model.ages[i];
-        html += '<label class="age-row"><span>Âge enfant ' + (i + 1) + '</span>'
-          + '<input name="age' + i + '" inputmode="numeric" value="' + esc(value) + '"></label>';
-      }
-      agesBox.innerHTML = html;
+    // One line of the Revenus card: label | − | amount | unit.
+    function amountLine(name, label, value, negative) {
+      var shown = amountText(value);
+      if (!shown && model.freeStay && (name === "room" || name === "total" || name === "tarif")) shown = "0";
+      return '<label class="ln"><span class="lbl">' + label + '</span><span class="mn">' + (negative ? "−" : "") + '</span>'
+        + '<input class="amt" name="' + name + '" inputmode="decimal" autocomplete="off" value="' + esc(shown) + '">'
+        + '<span class="eu">' + unit() + '</span></label>';
+    }
+    function outLine(label, valueCents, attr) {
+      return '<p class="ln earn"><span class="lbl">' + label + '</span><span class="mn"></span><strong ' + attr + '>' + esc(moneyText(valueCents)) + '</strong><span class="eu">' + unit() + '</span></p>';
     }
 
     function paintPrice() {
@@ -760,60 +776,61 @@
       var html = "";
       var kind = sourceKind(model.source);
       if (kind === "airbnb") {
-        var gain = calc.airbnbGain(model.room, model.reduction, model.hostFee);
-        html = '<p class="kicker">Revenus Airbnb</p>'
-          + amountInput("room", "Frais de chambre pour " + nightLabel + nightWord, model.room)
-          + amountInput("reduction", "Réduction", model.reduction, true)
-          + amountInput("hostFee", "Frais de service hôte (15,5 % + TVA)", model.hostFee, true)
-          + '<p class="money-row"><span class="lbl">Vous gagnez</span><strong data-out>' + esc(calc.money(gain)) + '</strong></p>'
-          + '<p class="hint">Recopiez ces montants depuis l’onglet Revenus d’Airbnb.</p>';
+        html = '<div class="rcard-h"><h2>Revenus Airbnb</h2><small>Depuis l’onglet Revenus d’Airbnb.</small></div>'
+          + amountLine("room", "Frais de chambre pour " + nightLabel + nightWord, model.room)
+          + amountLine("reduction", "Réduction", model.reduction, true)
+          + amountLine("hostFee", "Frais de service hôte (15,5 % + TVA)", model.hostFee, true)
+          + outLine("Vous gagnez", calc.airbnbGain(model.room, model.reduction, model.hostFee), "data-out");
       } else if (kind === "booking") {
-        var net = calc.bookingNet(model.total, model.commission, model.bank);
         var people = (model.adults || 0) + (model.children || 0);
-        var tax = calc.bookingTax(people, nights);
-        html = '<p class="kicker">Détail du tarif Booking.com</p>'
-          + amountInput("total", "Montant total de la réservation", model.total)
-          + amountInput("commission", "Commission", model.commission, true)
-          + amountInput("bank", "Frais bancaires (2 %)", model.bank, true)
-          + '<p class="money-row"><span class="lbl">Net</span><strong data-out>' + esc(calc.money(net)) + '</strong></p>'
-          + '<p class="tax-note"><span>Taxe de séjour 2,50' + nbsp + '€ / pers. / nuit' + nbsp + ': demandée au client sur la facture finale</span><strong data-tax>' + esc(calc.money(tax)) + '</strong></p>';
+        html = '<div class="rcard-h"><h2>Revenus Booking.com</h2></div>'
+          + amountLine("total", "Montant total de la réservation", model.total)
+          + amountLine("commission", "Commission", model.commission, true)
+          + amountLine("bank", "Frais bancaires (2 %)", model.bank, true)
+          + outLine("Net", calc.bookingNet(model.total, model.commission, model.bank), "data-out")
+          + (isZeno() ? '<p class="ln"><span class="lbl">Taxe de séjour (2,50' + nbsp + '€ / pers. / nuit)</span><span class="mn"></span><strong class="tax" data-tax>' + esc(moneyText(calc.bookingTax(people, nights))) + '</strong><span class="eu">€</span></p>' : "");
       } else {
-        var due = calc.directDue(model.tarif, model.deposit);
-        html = '<p class="kicker">' + (model.source === "Direct" ? "Tarif direct" : "Tarif " + esc(sourceLabel(model) === "Autre agence" ? "agence" : sourceLabel(model))) + '</p>'
-          + amountInput("tarif", "Tarif total", model.tarif)
-          + amountInput("deposit", "Acompte reçu", model.deposit)
-          + '<label class="money-row"><span class="lbl">Date de l’acompte</span><span class="date-fr"><input type="date" lang="fr" name="depositDate" value="' + esc(model.depositDate) + '"><span class="date-face" data-date-face></span></span></label>'
-          + '<div class="modes" role="group" aria-label="Mode de l’acompte">'
+        var title = model.source === "Direct" ? "Tarif direct" : "Tarif " + (sourceLabel(model) === "Autre agence" ? "agence" : sourceLabel(model));
+        html = '<div class="rcard-h"><h2>' + esc(title) + '</h2></div>'
+          + amountLine("tarif", "Tarif total", model.tarif)
+          + amountLine("deposit", "Acompte reçu", model.deposit)
+          + '<label class="ln wide"><span class="lbl">Date de l’acompte</span><span class="pickd" data-face="depositDate"></span></label>'
+          + '<div class="ln wide"><span class="lbl">Mode de l’acompte</span><span class="modes" role="group" aria-label="Mode de l’acompte">'
           + ["Virement", "Espèces", "PayPal"].map(function (mode) {
-            var on = model.depositMode === mode;
-            return '<button type="button" data-mode="' + mode + '" aria-pressed="' + (on ? "true" : "false") + '">' + mode + '</button>';
-          }).join("")
-          + '</div>'
-          + '<p class="money-row"><span class="lbl">Reste à payer</span><strong data-out>' + esc(calc.money(due)) + '</strong></p>';
+            return '<button type="button" data-mode="' + mode + '" aria-pressed="' + (model.depositMode === mode ? "true" : "false") + '">' + mode + '</button>';
+          }).join("") + '</span></div>'
+          + outLine("Reste à payer", calc.directDue(model.tarif, model.deposit), "data-out");
       }
-      html += '<p class="kicker">Offerts</p>'
-        + '<div class="offers">'
-        + offerBox("breakfast", "Petit-déjeuner", model.breakfast)
-        + offerBox("poolOffert", "Chauffage piscine", model.poolOffert)
-        + offerBox("jacuzziOffert", "Chauffage jacuzzi", model.jacuzziOffert)
-        + '</div>';
+      html += '<p class="hint">Montant 0' + nbsp + ': séjour offert.</p>';
       price.innerHTML = html;
-      paintDateFace();
+      var dd = price.querySelector("[data-face='depositDate']");
+      if (dd) {
+        dd.insertAdjacentHTML("beforeend", '<input type="date" lang="fr" name="depositDate" aria-label="Date de l’acompte">');
+        dd.querySelector("input").value = model.depositDate || "";
+      }
+      paintFaces();
     }
 
-    function paintDateFace(root) {
-      (root || form).querySelectorAll(".date-fr").forEach(function (box) {
-        var input = box.querySelector("input");
-        var face = box.querySelector("[data-date-face]");
-        if (!input || !face) return;
-        if (input.value) {
-          face.textContent = calc.dayText(input.value, true);
-          face.classList.remove("is-empty");
-        } else {
-          face.textContent = "Choisir";
-          face.classList.add("is-empty");
-        }
+    // Visible faces of the date / time inputs (native pickers kept).
+    function paintFaces() {
+      form.querySelectorAll("[data-face]").forEach(function (face) {
+        var name = face.getAttribute("data-face");
+        var input = field(name);
+        var value = input ? input.value : "";
+        var text;
+        if (name === "arrivalTime" || name === "departureTime") text = value ? value.replace(":", " h ") : "Facultatif";
+        else text = value ? calc.dayText(value, true) : "Choisir";
+        var node = face.firstChild && face.firstChild.nodeType === 3 ? face.firstChild : null;
+        if (node) node.nodeValue = text;
+        else face.insertBefore(document.createTextNode(text), face.firstChild);
+        face.classList.toggle("is-empty", !value);
       });
+      var nights = calc.nights(field("arrival").value, field("departure").value);
+      var box = form.querySelector("[data-nights]");
+      if (box) {
+        box.hidden = !(nights > 0);
+        box.innerHTML = "<b>" + (nights > 0 ? nights : 0) + "</b>" + (nights === 1 ? "nuit" : "nuits");
+      }
     }
 
     function syncOffers() {
@@ -822,12 +839,13 @@
       if (model.jacuzziOffert && nights > 0) model.jacuzziDays = nights;
     }
 
-    function offerBox(name, label, on) {
-      return '<label><input type="checkbox" name="' + name + '"' + (on ? " checked" : "") + '>' + label + '</label>';
-    }
-
-    function readPriceSafe() {
-      if (price.querySelector("input, button")) readPrice();
+    function paintBien() {
+      form.querySelectorAll("[data-bien]").forEach(function (button) {
+        button.setAttribute("aria-pressed", button.getAttribute("data-bien") === model.bien ? "true" : "false");
+      });
+      // M avenue / Villa la tour: stats rows only (no guest name, phone,
+      // notes, times or Zen'O extras are kept for them).
+      form.querySelectorAll("[data-zen-only]").forEach(function (node) { node.hidden = !isZeno(); });
     }
 
     function paintSource() {
@@ -844,6 +862,15 @@
       });
     }
 
+    function paintGuests() {
+      form.querySelector("[data-guests-text]").textContent = guestsText(model);
+    }
+    function openGuests(open) {
+      guestsBox.hidden = !open;
+      guestsBtn.hidden = open;
+      guestsBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+
     function paintSteps() {
       form.querySelector("[data-adults]").textContent = String(model.adults);
       form.querySelector("[data-kids4to11]").textContent = String(model.kids4to11 || 0);
@@ -852,14 +879,24 @@
       form.querySelector("[data-jacuzzi-days]").textContent = String(model.jacuzziDays);
       field("poolDays").value = String(model.poolDays);
       field("jacuzziDays").value = String(model.jacuzziDays);
-      var poolFlag = form.querySelector("[data-pool-flag]");
-      var jacuzziFlag = form.querySelector("[data-jacuzzi-flag]");
-      var poolTarif = form.querySelector("[data-pool-tarif]");
-      var jacuzziTarif = form.querySelector("[data-jacuzzi-tarif]");
-      if (poolFlag) poolFlag.hidden = !model.poolOffert;
-      if (jacuzziFlag) jacuzziFlag.hidden = !model.jacuzziOffert;
-      if (poolTarif) poolTarif.hidden = !!model.poolOffert;
-      if (jacuzziTarif) jacuzziTarif.hidden = !!model.jacuzziOffert;
+      paintGuests();
+      var sw = form.querySelector("[data-breakfast]");
+      if (sw) sw.setAttribute("aria-checked", model.breakfast ? "true" : "false");
+      [["pool", model.poolOffert], ["jacuzzi", model.jacuzziOffert]].forEach(function (pair) {
+        var seg = form.querySelector("[data-price-seg='" + pair[0] + "']");
+        var offer = form.querySelector("[data-offer='" + pair[0] + "']");
+        var input = seg.querySelector("input");
+        seg.classList.toggle("on", !pair[1]);
+        offer.classList.toggle("on", !!pair[1]);
+        offer.setAttribute("aria-pressed", pair[1] ? "true" : "false");
+        input.disabled = !!pair[1];
+        sizeRate(input);
+      });
+    }
+
+    // The rate field is as wide as its digits (dotted line under the number only).
+    function sizeRate(input) {
+      input.style.setProperty("--n", String(Math.max(1, Math.min(6, input.value.length || 2))));
     }
 
     function fill() {
@@ -867,15 +904,17 @@
       field("telephone").value = model.telephone;
       field("arrival").value = model.arrival;
       field("departure").value = model.departure;
+      field("arrivalTime").value = model.arrivalTime || "";
+      field("departureTime").value = model.departureTime || "";
       field("notes").value = model.notes || "";
-      field("poolRate").value = model.poolRate ? String(model.poolRate / 100).replace(".", ",") : "";
-      field("jacuzziRate").value = model.jacuzziRate ? String(model.jacuzziRate / 100).replace(".", ",") : "";
+      field("poolRate").value = rateText(model.poolRate);
+      field("jacuzziRate").value = rateText(model.jacuzziRate);
       syncOffers();
+      paintBien();
       paintSource();
       paintSteps();
-      paintAges();
       paintPrice();
-      paintDateFace();
+      paintFaces();
     }
 
     // The agency error is set on submit only; it goes away as soon as a
@@ -889,6 +928,16 @@
     }
 
     form.addEventListener("click", function (event) {
+      var bien = event.target.closest("[data-bien]");
+      if (bien) {
+        readCommon();
+        readPriceSafe();
+        model.bien = bien.getAttribute("data-bien");
+        if (BIENS.indexOf(model.bien) < 0) model.bien = ZENO;
+        paintBien();
+        paintPrice();
+        return;
+      }
       var source = event.target.closest("[data-source]");
       if (source) {
         readCommon();
@@ -896,17 +945,41 @@
         model.source = source.getAttribute("data-source");
         clearAgencyError();
         paintSource();
-        paintAges();
         paintPrice();
+        return;
+      }
+      if (event.target.closest("[data-guests-toggle]")) { openGuests(true); return; }
+      if (event.target.closest("[data-guests-ok]")) { openGuests(false); guestsBtn.focus(); return; }
+      if (event.target.closest("[data-breakfast]")) {
+        model.breakfast = !model.breakfast;
+        paintSteps();
+        return;
+      }
+      var offer = event.target.closest("[data-offer]");
+      var seg = event.target.closest("[data-price-seg]");
+      if (offer || seg) {
+        readCommon();
+        var which = (offer || seg).getAttribute(offer ? "data-offer" : "data-price-seg");
+        var nights = calc.nights(model.arrival, model.departure);
+        if (offer) {
+          model[which + "Offert"] = true;
+          if (nights > 0) model[which + "Days"] = nights;
+        } else if (model[which + "Offert"]) {
+          model[which + "Offert"] = false;
+          if (!model[which + "Rate"]) model[which + "Rate"] = which === "pool" ? POOL_RATE : JACUZZI_RATE;
+          field(which + "Rate").value = rateText(model[which + "Rate"]);
+        }
+        paintSteps();
+        if (seg && !model[which + "Offert"]) field(which + "Rate").focus();
         return;
       }
       var step = event.target.closest("[data-step]");
       if (step) {
         var key = step.getAttribute("data-step");
         var dir = Number(step.getAttribute("data-dir"));
+        readCommon();
         if (key === "adults") model.adults = Math.max(1, Math.min(16, model.adults + dir));
         if (key === "kids4to11" || key === "kidsUnder4") {
-          readCommon();
           model[key] = Math.max(0, Math.min(8, (model[key] || 0) + dir));
           model.children = (model.kids4to11 || 0) + (model.kidsUnder4 || 0);
         }
@@ -919,7 +992,11 @@
           model.jacuzziDays = model.jacuzziOffert && jacuzziNights > 0 ? jacuzziNights : Math.max(0, Math.min(30, model.jacuzziDays + dir));
         }
         paintSteps();
-        if (sourceKind(model.source) !== "direct") paintPrice();
+        if (sourceKind(model.source) === "booking") {
+          readPriceSafe();
+          var taxNode = price.querySelector("[data-tax]");
+          if (taxNode) taxNode.textContent = moneyText(calc.bookingTax((model.adults || 0) + (model.children || 0), calc.nights(model.arrival, model.departure)));
+        }
         return;
       }
       var mode = event.target.closest("[data-mode]");
@@ -937,35 +1014,26 @@
         syncOffers();
         paintSteps();
         paintPrice();
-        paintDateFace();
         return;
       }
-      if (event.target.type === "date") paintDateFace();
+      if (event.target.type === "date" || event.target.type === "time") { paintFaces(); return; }
+      if (event.target.name === "poolRate" || event.target.name === "jacuzziRate") { sizeRate(event.target); return; }
       if (!price.contains(event.target)) return;
       readPriceSafe();
       var out = price.querySelector("[data-out]");
-      var nights = calc.nights(model.arrival, model.departure);
       var kind = sourceKind(model.source);
-      if (kind === "airbnb" && out) out.textContent = calc.money(calc.airbnbGain(model.room, model.reduction, model.hostFee));
-      else if (kind === "booking") {
-        if (out) out.textContent = calc.money(calc.bookingNet(model.total, model.commission, model.bank));
-        var taxNode = price.querySelector("[data-tax]");
-        if (taxNode) taxNode.textContent = calc.money(calc.bookingTax((model.adults || 0) + (model.children || 0), nights));
-      }       else if (out) out.textContent = calc.money(calc.directDue(model.tarif, model.deposit));
+      if (!out) return;
+      if (kind === "airbnb") out.textContent = moneyText(calc.airbnbGain(model.room, model.reduction, model.hostFee));
+      else if (kind === "booking") out.textContent = moneyText(calc.bookingNet(model.total, model.commission, model.bank));
+      else out.textContent = moneyText(calc.directDue(model.tarif, model.deposit));
     });
     form.addEventListener("change", function (event) {
-      var name = event.target.name;
-      if (name === "agency") clearAgencyError();
-      if (name !== "poolOffert" && name !== "jacuzziOffert") return;
-      readPriceSafe();
-      var nights = calc.nights(model.arrival, model.departure);
-      if (name === "poolOffert") model.poolDays = model.poolOffert && nights > 0 ? nights : (model.poolOffert ? model.poolDays : 0);
-      if (name === "jacuzziOffert") model.jacuzziDays = model.jacuzziOffert && nights > 0 ? nights : (model.jacuzziOffert ? model.jacuzziDays : 0);
-      paintSteps();
+      if (event.target.name === "agency") clearAgencyError();
+      if (event.target.type === "date" || event.target.type === "time") paintFaces();
     });
     form.addEventListener("focusout", function (event) {
       if (!event.target.classList || !event.target.classList.contains("amt")) return;
-      var typed = String(event.target.value).replace(/\s|\u00A0/g, "");
+      var typed = String(event.target.value).replace(/\s| /g, "");
       // A typed 0 stays visible (free stay); empty stays empty.
       event.target.value = typed !== "" && !calc.cents(typed) ? "0" : amountText(calc.cents(event.target.value));
     });
@@ -985,10 +1053,12 @@
       return name ? field(name) : null;
     }
     function showError(message) {
+      error.className = "form-error";
+      error.setAttribute("role", "alert");
       error.textContent = message;
       var input = message ? badField(message) : null;
       if (!input) return;
-      var target = input.closest(".field, .money-row, label") || input;
+      var target = input.closest(".field, .ln, label") || input;
       target.scrollIntoView({ block: "center" });
       try { input.focus({ preventScroll: true }); } catch (e) { input.focus(); }
     }
@@ -1004,16 +1074,17 @@
       readCommon();
       readPriceSafe();
       var nights = calc.nights(model.arrival, model.departure);
+      var zen = isZeno();
       var message = "";
-      if (!model.nom) message = "Indiquez le nom.";
+      if (zen && !model.nom) message = "Indiquez le nom.";
       // Editing (e.g. a Gmail stay without phone): the phone may stay empty.
-      else if (!model.telephone && !existing) message = "Indiquez le téléphone WhatsApp.";
+      else if (zen && !model.telephone && !existing) message = "Indiquez le téléphone WhatsApp.";
       else if (!model.arrival || !model.departure || nights < 1) message = "Indiquez des dates d’arrivée et de départ.";
       else if (sourceInfo(model.source) && sourceInfo(model.source).askName && !model.agency) message = AGENCY_ERROR;
       else if (sourceKind(model.source) === "airbnb" && !model.room && !model.mainTyped) message = "Indiquez les frais de chambre.";
       else if (sourceKind(model.source) === "booking" && !model.total && !model.mainTyped) message = "Indiquez le montant total.";
       else if (sourceKind(model.source) === "direct" && !model.tarif && !model.mainTyped) message = "Indiquez le tarif total.";
-      else if ((model.poolOffert || model.jacuzziOffert) && nights < 1) message = "Indiquez les dates pour le chauffage offert.";
+      else if (zen && (model.poolOffert || model.jacuzziOffert) && nights < 1) message = "Indiquez les dates pour le chauffage offert.";
       if (message) { showError(message); return; }
       // Amount 0 typed on purpose: free stay, shown « Offert » (Stats: nights, no revenue).
       var mainCents = sourceKind(model.source) === "airbnb" ? model.room : (sourceKind(model.source) === "booking" ? model.total : model.tarif);
@@ -1029,9 +1100,11 @@
         lien_expire_le: existing && existing.lien_expire_le && existing.departure === model.departure ? existing.lien_expire_le : calc.addDays(model.departure, 3)
       }));
       setBusy(true, LABEL_BUSY);
-      persist(stay).then(function (result) {
+      (zen ? persist(stay) : persistOther(stay)).then(function (result) {
         if (result.ok) {
-          // Saved (the Sheet answered ok:true): say so, then open the fiche.
+          // Saved (the Sheet answered ok:true): say so, then open the fiche
+          // (Direct: the confirmation e-mail, unchanged). Other properties
+          // have no fiche: back to Séjours.
           try { sessionStorage.removeItem(DRAFT); } catch (e) {}
           save.textContent = "Enregistré ✓";
           save.setAttribute("data-saved", "");
@@ -1039,7 +1112,7 @@
           error.setAttribute("role", "status");
           error.textContent = "Séjour enregistré.";
           window.setTimeout(function () {
-            window.location.href = (stay.source === "Direct" ? "email.html?id=" : "sejour.html?id=") + encodeURIComponent(stay.id);
+            window.location.href = !zen ? "sejours.html" : (stay.source === "Direct" ? "email.html?id=" : "sejour.html?id=") + encodeURIComponent(stay.id);
           }, 1200);
           return;
         }
@@ -1054,159 +1127,177 @@
     if (draft && draft.model) error.textContent = "Brouillon non enregistré repris : vérifiez, puis enregistrez.";
   }
 
-  function moneyRow(label, amountCents, negative) {
-    var shown = negative ? -Math.abs(amountCents || 0) : (amountCents || 0);
-    return '<p class="money-row"><span class="lbl">' + label + '</span><strong>' + esc(calc.money(shown)) + '</strong></p>';
-  }
-
-  function offersBlock(stay) {
-    var offers = offerNames(stay);
-    return offers.length ? '<p class="money-row"><span class="lbl">Offerts</span><strong>' + esc(offers.join(", ")) + '</strong></p>' : '';
-  }
-
-  function priceBlock(stay) {
-    var nights = stay.nights;
-    var kind = sourceKind(stay.source);
-    if (stay.freeStay) {
-      return '<section class="block" data-free-stay><p class="kicker">Tarif</p>'
-        + '<p class="money-row"><span class="lbl">Séjour</span><strong>Offert</strong></p>'
-        + offersBlock(stay) + '</section>';
+  /* Modifier la réservation v1 (validée 29/11 14 h 42): under Enregistrer,
+     « Lien du portail · Actif jusqu’au … », Prolonger (stay-link prolong:
+     +7 days to the link, re-activated, stay dates unchanged), Désactiver
+     (stay-link deactivate), both without confirmation, and « Annuler le
+     séjour » after a bottom-sheet confirmation (stay-link cancel: statut
+     annulée + link off). Each change waits for the script (ok:true). */
+  function bootActs(stay) {
+    var box = document.querySelector("[data-acts]");
+    if (!box || !stay) return;
+    box.hidden = false;
+    var back = document.querySelector("[data-back]");
+    if (back) back.setAttribute("href", "sejour.html?id=" + encodeURIComponent(stay.id));
+    var ctx = box.querySelector("[data-link-ctx]");
+    var prolong = box.querySelector("[data-prolong]");
+    var stop = box.querySelector("[data-stop]");
+    var cancel = box.querySelector("[data-cancel]");
+    var linkError = box.querySelector("[data-link-error]");
+    var sheet = document.querySelector("[data-cancel-sheet]");
+    var go = sheet.querySelector("[data-cancel-go]");
+    var sheetError = sheet.querySelector("[data-cancel-error]");
+    var current = Object.assign({}, stay);
+    function paintCtx() {
+      ctx.textContent = current.lien_actif !== false
+        ? "Lien du portail · Actif jusqu’au " + calc.dayText(current.lien_expire_le, true)
+        : "Lien du portail · Désactivé";
     }
-    if (kind === "airbnb") {
-      return '<section class="block"><p class="kicker">Revenus Airbnb</p>'
-        + moneyRow("Frais de chambre pour " + nights + " nuits", stay.room)
-        + moneyRow("Réduction", stay.reduction, true)
-        + moneyRow("Frais de service hôte (15,5 % + TVA)", stay.hostFee, true)
-        + moneyRow("Vous gagnez", stay.gain)
-        + '<p class="hint">Recopiez ces montants depuis l’onglet Revenus d’Airbnb.</p>'
-        + offersBlock(stay) + '</section>';
+    function lock(on) {
+      prolong.disabled = on;
+      stop.disabled = on;
+      cancel.disabled = on;
     }
-    if (kind === "booking") {
-      var people = (stay.adults || 0) + (stay.children || 0);
-      return '<section class="block"><p class="kicker">Détail du tarif Booking.com</p>'
-        + moneyRow("Montant total de la réservation", stay.total)
-        + moneyRow("Commission", stay.commission, true)
-        + moneyRow("Frais bancaires (2 %)", stay.bank, true)
-        + moneyRow("Net", stay.net)
-        + '<p class="tax-note"><span>Taxe de séjour 2,50' + nbsp + '€ / pers. / nuit' + nbsp + ': demandée au client sur la facture finale</span><strong>' + esc(calc.money(stay.tax || calc.bookingTax(people, nights))) + '</strong></p>'
-        + offersBlock(stay) + '</section>';
+    function linkOp(button, fields, op) {
+      if (button.disabled) return;
+      var label = button.textContent;
+      lock(true);
+      button.setAttribute("aria-busy", "true");
+      button.textContent = op === "prolong" ? "Prolongation…" : "Désactivation…";
+      linkError.textContent = "";
+      patchStay(current.id, fields, op).then(function (result) {
+        lock(false);
+        button.removeAttribute("aria-busy");
+        button.textContent = label;
+        if (result.ok) {
+          Object.assign(current, fields);
+          paintCtx();
+          return;
+        }
+        showFailure(linkError, result, function () { linkOp(button, fields, op); });
+      });
     }
-    return '<section class="block"><p class="kicker">' + (stay.source === "Direct" ? "Tarif direct" : "Tarif " + esc(sourceLabel(stay))) + '</p>'
-      + moneyRow("Tarif total", stay.tarif)
-      + moneyRow("Acompte reçu", stay.deposit)
-      + '<p class="money-row"><span class="lbl">Acompte</span><strong>' + esc(calc.dayText(stay.depositDate, true) + " · " + (stay.depositMode || "")) + '</strong></p>'
-      + moneyRow("Reste à payer", stay.due)
-      + offersBlock(stay)
-      + '</section>';
-  }
-
-  function heatBlock(stay) {
-    if (!(stay.poolDays > 0) && !(stay.jacuzziDays > 0)) return "";
-    function line(label, days, rate, offert) {
-      if (!(days > 0)) return "";
-      var text = offert ? (days + " nuit" + (days > 1 ? "s" : "") + " · offert") : (days + " j × " + calc.money(rate));
-      return '<p class="money-row"><span class="lbl">' + label + '</span><strong>' + esc(text) + '</strong></p>';
-    }
-    return '<section class="block"><p class="kicker">Chauffage réservé</p>'
-      + line("Piscine", stay.poolDays, stay.poolRate, stay.poolOffert)
-      + line("Jacuzzi", stay.jacuzziDays, stay.jacuzziRate, stay.jacuzziOffert)
-      + '</section>';
-  }
-
-  function finishedBlock(stay) {
-    var status = calc.statusOf(stay.arrival, stay.departure, calc.todayIso());
-    if (status !== "fini") return "";
-    var items = stay.demandes || [];
-    var due = 0;
-    items.forEach(function (item) {
-      if (item.status === "Terminée") due += item.amount || 0;
+    prolong.addEventListener("click", function () {
+      var base = current.lien_expire_le || calc.addDays(current.departure, 3);
+      var today = calc.todayIso();
+      if (base < today) base = today;
+      linkOp(prolong, { lien_expire_le: calc.addDays(base, 7), lien_actif: true }, "prolong");
     });
-    if (sourceKind(stay.source) === "booking") due += stay.tax || 0;
-    if (!stay.poolOffert && stay.poolDays) due += stay.poolDays * (stay.poolRate || 0);
-    if (!stay.jacuzziOffert && stay.jacuzziDays) due += stay.jacuzziDays * (stay.jacuzziRate || 0);
-    var list = items.map(function (item) {
-      return '<p class="demand-line"><span>' + esc(item.label) + ' · ' + esc(item.status) + '</span><b>' + (item.amount ? esc(calc.money(item.amount)) : "") + '</b></p>';
-    }).join("");
-    var taxLine = sourceKind(stay.source) === "booking"
-      ? '<p class="cash-line"><span>Taxe de séjour (2,50' + nbsp + '€ × pers. × nuits)</span><b>' + esc(calc.money(stay.tax || 0)) + '</b></p>'
-      : "";
-    return '<section class="block"><p class="kicker">Demandes</p>' + (list || '<p class="note">Aucune demande.</p>')
-      + '</section><section class="block"><p class="kicker">Encaissement</p>' + taxLine
-      + '<p class="cash-line"><span>À encaisser</span><b>' + esc(calc.money(due)) + '</b></p></section>';
+    stop.addEventListener("click", function () {
+      linkOp(stop, { lien_actif: false }, "deactivate");
+    });
+    var text = sheet.querySelector("[data-cancel-text]");
+    var range = calc.rangeLabel(current.arrival, current.departure);
+    var year = String(current.departure || current.arrival || "").slice(0, 4);
+    text.textContent = "Le séjour de " + (current.nom || "ce client") + " (" + range.replace(/\s*–\s*/, nbsp + "–" + nbsp) + (year ? nbsp + year : "") + ") sera marqué annulé. Le lien du portail sera désactivé.";
+    function openSheet(open) {
+      sheet.hidden = !open;
+      if (open) { sheetError.textContent = ""; sheet.querySelector(".cs-ghost").focus(); }
+      else cancel.focus();
+    }
+    cancel.addEventListener("click", function () { if (!cancel.disabled) openSheet(true); });
+    sheet.querySelectorAll("[data-cancel-close]").forEach(function (node) {
+      node.addEventListener("click", function () { if (!go.disabled) openSheet(false); });
+    });
+    sheet.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && !go.disabled) openSheet(false);
+    });
+    go.addEventListener("click", function () {
+      if (go.disabled) return;
+      go.disabled = true;
+      go.setAttribute("aria-busy", "true");
+      go.textContent = "Annulation…";
+      sheetError.textContent = "";
+      patchStay(current.id, { statut: "annulée", lien_actif: false }, "cancel").then(function (result) {
+        if (result.ok) {
+          // Cancelled stays leave Séjours (calendar, Aujourd'hui, Stats).
+          if (shell.invalidate) shell.invalidate("stays");
+          window.location.href = "sejours.html";
+          return;
+        }
+        go.disabled = false;
+        go.removeAttribute("aria-busy");
+        go.textContent = "Annuler le séjour";
+        showFailure(sheetError, result, function () { go.click(); });
+      });
+    });
+    paintCtx();
   }
+
+  /* Fiche séjour v2 (validée 29/11 10 h 41): name and source, dates and
+     nights, « 2 adultes · 1 enfant · 0 bébé », « Importée de Gmail », net
+     price and price paid by the client; « À régler à la villa » (opens the
+     Encaissement screen), « Envoyer le lien » (wa.me to the client with the
+     guest link, nothing is sent automatically), Copier (guest link only)
+     and « Modifier » (page Modifier la réservation). */
+  function priceParts(cents) {
+    var n = Math.round(Number(cents) || 0);
+    var neg = n < 0;
+    n = Math.abs(n);
+    var text = String(Math.floor(n / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+    if (n % 100) text += "," + (n % 100 < 10 ? "0" : "") + (n % 100);
+    return (neg ? "−" : "") + text;
+  }
+  function ficheAmounts(stay) {
+    var kind = sourceKind(stay.source);
+    var net = kind === "airbnb" ? stay.gain : (kind === "booking" ? stay.net : stay.tarif);
+    var main = kind === "airbnb" ? stay.room : (kind === "booking" ? stay.total : stay.tarif);
+    return { net: net || 0, paid: stay.totalVoyageur > 0 ? stay.totalVoyageur : (main || 0) };
+  }
+  var COPY_SVG = '<svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="8.5" y="8.5" width="11" height="12" rx="1.8"/><path d="M15.5 8.5V5.3a1.8 1.8 0 0 0-1.8-1.8H6.3a1.8 1.8 0 0 0-1.8 1.8v8.4a1.8 1.8 0 0 0 1.8 1.8h2.2"/></svg>'
+    + '<svg class="i-ok" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.5 12.5l4.6 4.6L19.5 6.7"/></svg>';
+  var BACK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg>';
 
   function bootFiche() {
     var root = document.querySelector("[data-fiche]");
     if (!root) return;
     var id = "";
     try { id = new URLSearchParams(window.location.search).get("id") || ""; } catch (e) {}
+    var head = '<header class="top-v2"><a class="back" href="sejours.html" aria-label="Retour aux séjours">' + BACK_SVG + '<span>Séjours</span></a><h1>Fiche séjour</h1></header>';
     var stay = findStay(id);
     if (!stay) {
-      root.innerHTML = '<p class="empty">Ce séjour est introuvable.</p>';
+      root.innerHTML = head + (remote === null ? '<p class="empty">Chargement du séjour…</p>' : '<p class="empty">Ce séjour est introuvable.</p>');
       return;
     }
-    var status = calc.statusOf(stay.arrival, stay.departure, calc.todayIso());
-    var active = stay.lien_actif !== false;
     var url = portalUrl(stay);
     if (!url) askKey(stay, bootFiche);
-    root.innerHTML = '<a class="back" href="sejours.html">‹ Séjours</a>'
-      + '<div class="who"><h1>' + esc(stay.nom) + '</h1><span class="chips"><span class="chip ' + chipClass(status) + '">' + chipLabel(status) + '</span><span class="chip is-source">' + esc(sourceLabel(stay)) + '</span>' + (stay.freeStay ? '<span class="chip is-paye" data-free-chip>Offert</span>' : '') + '</span></div>'
-      + '<p class="meta-line">' + esc(calc.dayText(stay.arrival, true) + " → " + calc.dayText(stay.departure, true)) + '</p>'
-      + '<p class="meta-line">' + esc(composition(stay) + " · " + stay.nights + " nuits") + '</p>'
-      + priceBlock(stay)
-      + heatBlock(stay)
-      + '<a class="primary" href="encaissement.html?sejour=' + encodeURIComponent(stay.id) + '">Encaisser</a>'
-      + '<a class="quiet-link" data-edit-link href="nouveau.html?id=' + encodeURIComponent(stay.id) + '">Modifier</a>'
-      + (stay.source === "Direct" ? '<a class="quiet-link" data-email-link href="email.html?id=' + encodeURIComponent(stay.id) + '">E-mail de confirmation</a>' : '')
-      + (stay.notes ? '<section class="block"><p class="kicker">Notes</p><p>' + esc(stay.notes) + '</p></section>' : '')
-      + '<section class="block" data-link-card><p class="kicker">Lien du portail invité</p>'
-      + (url
-        ? '<p class="link-url">' + esc(url).replace("?stay=", "<wbr>?stay=").replace("&amp;k=", "<wbr>&amp;k=") + '</p>'
-        : '<p class="link-url">Lien en préparation…</p>')
-      + '<p class="link-until">' + (active ? ("Lien actif jusqu’au " + esc(calc.dayText(stay.lien_expire_le, true))) : "Lien désactivé") + '</p>'
-      + '<div class="link-actions"><button type="button" data-prolong>Prolonger</button><button type="button" class="is-quiet" data-stop>Désactiver</button></div>'
-      + '<p class="form-error link-error" data-link-error role="alert"></p>'
-      + (url
-        ? '<button type="button" class="ghost" data-copy>Copier le lien</button>'
-          + '<a class="wa" data-wa href="' + esc(waHref(stay)) + '">Envoyer par WhatsApp</a>'
-        : '')
+    var k = kidsOf(stay);
+    var amounts = ficheAmounts(stay);
+    var phone = String(stay.telephone || "").replace(/\D/g, "");
+    var send = phone
+      ? (url ? '<a class="fbtn2" data-wa href="' + esc(waHref(stay)) + '" target="_blank" rel="noopener">Envoyer le lien</a>'
+        : '<a class="fbtn2" data-wa aria-disabled="true">Envoyer le lien</a>')
+      : "<span></span>";
+    root.innerHTML = head
+      + '<section class="fcard fwho" aria-label="Séjour">'
+      + '<div class="fwho-h"><h2>' + esc(stay.nom) + '</h2><span class="fsrc" style="--cc:var(--c-' + channelOf(stay.source, stay.agency) + ')">' + esc(sourceLabel(stay)) + '</span></div>'
+      + '<p class="fdates"><span>' + esc(calc.dayText(stay.arrival, true)) + ' <span class="ar">→</span> ' + esc(calc.dayText(stay.departure, true)) + '</span><small><b>' + stay.nights + '</b>' + (stay.nights === 1 ? "nuit" : "nuits") + '</small></p>'
+      + '<p class="fpax">' + esc(plural(stay.adults || 0, "adulte") + " · " + plural(k.a, "enfant") + " · " + plural(k.b, "bébé")) + '</p>'
+      + (stay.origine === "gmail" ? '<p class="forig">Importée de Gmail</p>' : "")
       + '</section>'
-      + finishedBlock(stay);
-
-    var prolong = root.querySelector("[data-prolong]");
-    var stop = root.querySelector("[data-stop]");
+      + (stay.freeStay
+        ? '<section class="fcard fprice" aria-label="Prix" data-free-stay><p class="flbl">Prix net</p><p class="fnet"><strong data-free-chip>Offert</strong></p><p class="fpaid"><span class="t">Prix payé par le client</span><span class="v">Séjour offert</span></p></section>'
+        : '<section class="fcard fprice" aria-label="Prix"><p class="flbl">Prix net</p><p class="fnet"><strong data-net>' + esc(priceParts(amounts.net)) + '</strong><span>€</span></p>'
+          + '<p class="fpaid"><span class="t">Prix payé par le client</span><span class="v" data-paid>' + esc(priceParts(amounts.paid)) + nbsp + '€</span></p></section>')
+      + '<div class="facts">'
+      + '<a class="fbtn" data-encaisser href="encaissement.html?sejour=' + encodeURIComponent(stay.id) + '">À régler à la villa</a>'
+      + '<div class="fsec">' + send
+      + '<button class="fcopy" type="button" aria-label="Copier le lien" data-copy' + (url ? "" : " disabled") + '>' + COPY_SVG + '</button>'
+      + '<a class="fbtn2" data-edit-link href="modifier.html?id=' + encodeURIComponent(stay.id) + '">Modifier</a>'
+      + '<span class="visually-hidden" aria-live="polite" data-copy-live></span></div>'
+      + '<p class="ferr" data-link-error role="alert"></p>'
+      + '</div>';
     var copy = root.querySelector("[data-copy]");
-    var linkError = root.querySelector("[data-link-error]");
-    // Prolonger / Désactiver: both buttons wait for the script; the fiche
-    // changes only after ok:true, otherwise the message stays on the card.
-    function linkOp(button, fields, op) {
-      if (!button || button.disabled) return;
-      var label = button.textContent;
-      prolong.disabled = true;
-      stop.disabled = true;
-      button.setAttribute("aria-busy", "true");
-      button.textContent = op === "prolong" ? "Prolongation…" : "Désactivation…";
-      linkError.textContent = "";
-      patchStay(stay.id, fields, op).then(function (result) {
-        if (result.ok) { bootFiche(); return; }
-        prolong.disabled = false;
-        stop.disabled = false;
-        button.removeAttribute("aria-busy");
-        button.textContent = label;
-        showFailure(linkError, result, function () { linkOp(button, fields, op); });
-      });
-    }
-    if (prolong) prolong.addEventListener("click", function () {
-      var base = stay.lien_expire_le || calc.addDays(stay.departure, 3);
-      var today = calc.todayIso();
-      if (base < today) base = today;
-      linkOp(prolong, { lien_expire_le: calc.addDays(base, 7), lien_actif: true }, "prolong");
-    });
-    if (stop) stop.addEventListener("click", function () {
-      linkOp(stop, { lien_actif: false }, "deactivate");
-    });
-    if (copy) copy.addEventListener("click", function () {
-      var done = function () { copy.textContent = "Lien copié"; };
+    var live = root.querySelector("[data-copy-live]");
+    var timer = 0;
+    copy.addEventListener("click", function () {
+      if (!url) return;
+      var done = function () {
+        copy.classList.add("is-copied");
+        live.textContent = "Copié";
+        window.clearTimeout(timer);
+        timer = window.setTimeout(function () { copy.classList.remove("is-copied"); live.textContent = ""; }, 1500);
+      };
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(url).then(done).catch(function () { fallbackCopy(url); done(); });
       } else { fallbackCopy(url); done(); }
@@ -1271,19 +1362,26 @@
     if (document.body.classList.contains("is-locked")) return;
     var page = document.body.getAttribute("data-page");
     if (page === "liste") bootList();
-    if (page === "nouveau") {
-      var editId = "";
-      try { editId = new URLSearchParams(window.location.search).get("id") || ""; } catch (e) {}
-      if (!editId) bootForm();
-      else {
-        var started = false;
-        loadStays(function () {
-          var found = findStay(editId);
-          if (started || (!found && !remote)) return;
-          started = true;
-          bootForm(found);
-        });
-      }
+    var editId = "";
+    try { editId = new URLSearchParams(window.location.search).get("id") || ""; } catch (e) {}
+    // Old address of the edit form (nouveau.html?id=): the page « Modifier
+    // la réservation » now has its own address.
+    if (page === "nouveau" && editId) { window.location.replace("modifier.html?id=" + encodeURIComponent(editId)); return; }
+    if (page === "nouveau") bootForm();
+    if (page === "modifier") {
+      var started = false;
+      loadStays(function () {
+        var found = findStay(editId);
+        if (started || (!found && !remote)) return;
+        started = true;
+        if (!found) {
+          var form = document.querySelector("[data-stay-form]");
+          if (form) form.outerHTML = '<p class="empty">Ce séjour est introuvable.</p>';
+          return;
+        }
+        bootForm(found);
+        bootActs(found);
+      });
     }
     if (page === "fiche") loadStays(bootFiche);
     if (page === "email") loadStays(bootEmail);

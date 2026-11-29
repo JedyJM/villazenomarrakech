@@ -1112,3 +1112,191 @@ body.page-sejours.zen { padding-bottom: calc(var(--nav) + 8px); }
 .cal-v7 .stay.cr .bar { border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .cal-v7 .vide { font: 400 12px/1 var(--z-sans); color: var(--taupe); text-align: center; padding: 8px 0 10px; white-space: nowrap; }
 body.page-sejours.zen .load-error { font: 400 13px/1.35 var(--z-sans); color: var(--pise); }
+
+/* ---------- Fiche séjour v2 (maquette admin/fiche-sejour-v2, validée 29/11 10 h 41) ----------
+   Identité, prix net / prix payé, « À régler à la villa », rangée
+   [Envoyer le lien | Copier 44 px | Modifier]. Prolonger / Désactiver /
+   Annuler : page « Modifier la réservation ». */
+body.page-fiche.zen, body.page-resa.zen { padding-bottom: calc(var(--nav) + 14px); }
+.zen .top-v2 { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; min-height: 44px; }
+.zen .top-v2 .back { justify-self: start; }
+.zen .top-v2 .back { display: inline-flex; align-items: center; gap: 2px; height: 44px; padding: 0 4px 0 0; margin: 0 0 0 -4px; font: 500 13px/1 var(--z-sans); color: var(--taupe); text-decoration: none; white-space: nowrap; flex: none; }
+.zen .top-v2 .back svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.zen .top-v2 h1 { font: 400 20px/1 var(--z-serif); letter-spacing: 0; white-space: nowrap; min-width: 0; color: var(--encre); }
+.fiche-v2 { --c-airbnb: #BC8670; --c-booking: #74836F; --c-direct: #C9AE86; --c-agences: #A89B8C; --c-famille: #C79A86; --c-autre: #B9AFA2; display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 520px; margin: 0 auto; padding: 0 16px 8px; }
+.fiche-v2 .fcard { background: var(--lin); border: var(--z-line); border-radius: var(--z-r); padding: 16px; }
+.fiche-v2 .fwho { display: flex; flex-direction: column; gap: 10px; }
+.fiche-v2 .fwho-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.fiche-v2 .fwho h2 { font: 400 26px/1.1 var(--z-serif); letter-spacing: -.01em; white-space: nowrap; min-width: 0; margin: 0; }
+.fiche-v2 .fsrc { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 12px; background: var(--cc, #BC8670); color: var(--lin); font: 500 12px/1 var(--z-sans); white-space: nowrap; flex: none; }
+.fiche-v2 .fdates { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; white-space: nowrap; }
+.fiche-v2 .fdates > span { font: 400 17px/1.2 var(--z-serif); }
+.fiche-v2 .fdates .ar { color: var(--taupe); margin: 0 2px; }
+.fiche-v2 .fdates small { font: 400 12px/1 var(--z-sans); color: var(--taupe); }
+.fiche-v2 .fdates small b { font: 400 15px/1 var(--z-serif); color: var(--encre); margin-right: 3px; }
+.fiche-v2 .fpax { font: 400 14px/1.2 var(--z-sans); white-space: nowrap; }
+.fiche-v2 .forig { font: 400 12px/1.2 var(--z-sans); color: var(--taupe); white-space: nowrap; }
+.fiche-v2 .fprice { display: flex; flex-direction: column; }
+.fiche-v2 .flbl { font: 500 12px/1 var(--z-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--taupe); white-space: nowrap; }
+.fiche-v2 .fnet { display: flex; align-items: baseline; gap: 6px; margin: 10px 0 14px; white-space: nowrap; }
+.fiche-v2 .fnet strong { font: 400 44px/1 var(--z-serif); letter-spacing: -.01em; font-weight: 400; }
+.fiche-v2 .fnet span { font: 400 24px/1 var(--z-serif); color: var(--taupe); }
+.fiche-v2 .fpaid { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding-top: 12px; border-top: var(--z-line); white-space: nowrap; }
+.fiche-v2 .fpaid .t { font: 400 13px/1 var(--z-sans); color: var(--taupe); }
+.fiche-v2 .fpaid .v { font: 400 18px/1 var(--z-serif); }
+.fiche-v2 .facts { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+.fiche-v2 .fbtn { display: flex; align-items: center; justify-content: center; width: 100%; height: 48px; border-radius: var(--z-r); background: var(--palmeraie); color: var(--lin); font: 500 15px/1 var(--z-sans); text-decoration: none; white-space: nowrap; }
+.fiche-v2 .fsec { display: grid; grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr); gap: 0; position: relative; }
+.fiche-v2 .fbtn2 { display: flex; align-items: center; justify-content: center; width: 100%; height: 44px; border: var(--z-line); border-radius: var(--z-r); background: var(--lin); color: var(--encre); font: 500 14px/1 var(--z-sans); text-decoration: none; white-space: nowrap; min-width: 0; }
+.fiche-v2 .fbtn2[aria-disabled="true"] { color: var(--taupe); pointer-events: none; }
+.fiche-v2 .fcopy { display: flex; align-items: center; justify-content: flex-start; width: 44px; height: 44px; padding: 0 0 0 5px; border: 0; background: none; color: var(--taupe); border-radius: var(--z-r); cursor: pointer; transition: color .15s; }
+.fiche-v2 .fcopy:disabled { opacity: .45; cursor: default; }
+.fiche-v2 .fcopy svg { width: 16px; height: 16px; display: block; flex: none; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.fiche-v2 .fcopy .i-ok { display: none; }
+.fiche-v2 .fcopy:focus-visible { outline-offset: -4px; color: var(--encre); }
+.fiche-v2 .fcopy.is-copied { color: var(--palmeraie); }
+.fiche-v2 .fcopy.is-copied .i-copy { display: none; }
+.fiche-v2 .fcopy.is-copied .i-ok { display: block; }
+.fiche-v2 .ferr { font: 400 13px/1.35 var(--z-sans); color: var(--pise); }
+.fiche-v2 .ferr:empty { display: none; }
+.fiche-v2 .empty { font: 400 14px/1.4 var(--z-sans); color: var(--taupe); }
+@media (hover: hover) {
+  .fiche-v2 .fbtn:hover { background: #25301F; }
+  .fiche-v2 .fbtn2:hover { border-color: var(--taupe); }
+  .fiche-v2 .fcopy:hover { color: var(--encre); }
+}
+.fiche-v2 .fbtn:active, .fiche-v2 .fbtn2:active { transform: translateY(1px); }
+@media (max-width: 380px) {
+  .fiche-v2 { gap: 12px; padding: 0 14px 8px; }
+  .fiche-v2 .fcard { padding: 14px; }
+}
+
+/* ---------- Nouvelle réservation resa-A-ajuste (validée 29/11 9 h 56) et
+   Modifier la réservation v1 (validée 29/11 14 h 42) ----------
+   Champs 44 px groupés, plateformes 3 colonnes (cases 34 px, zone 44 px),
+   Voyageurs fermé / 3 compteurs, carte Revenus, extras dessinés (Prix | Offert),
+   Notes une ligne, Enregistrer. Ajouts tranchés par le Chief : choix du bien
+   (cases de plateformes) et heures facultatives groupées avec les dates. */
+.resa-v2 { --g: 4px; display: flex; flex-direction: column; width: 100%; max-width: 520px; margin: 0 auto; padding: 0 16px; }
+.resa-v2 form { display: flex; flex-direction: column; gap: var(--g); margin: 0; }
+.resa-v2 [hidden] { display: none !important; }
+.resa-v2 .empty { font: 400 14px/1.4 var(--z-sans); color: var(--taupe); }
+.resa-v2 .row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.resa-v2 .field { position: relative; height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border: var(--z-line); border-radius: var(--z-r); background: var(--lin); min-width: 0; text-align: left; width: 100%; margin: 0; color: var(--encre); font: inherit; cursor: text; }
+.resa-v2 .field > svg { width: 18px; height: 18px; flex: none; color: var(--taupe); fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.resa-v2 .field > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.resa-v2 .field small { font: 500 12px/1 var(--z-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--taupe); white-space: nowrap; }
+.resa-v2 .field .val, .resa-v2 .field input.val { display: block; width: 100%; min-width: 0; height: auto; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; font: 400 15px/1 var(--z-serif); color: var(--encre); white-space: nowrap; box-shadow: none; -webkit-appearance: none; appearance: none; }
+.resa-v2 .field input.val { height: 17px; line-height: 17px; }
+.resa-v2 .field input.val:focus { outline: none; }
+.resa-v2 .field:focus-within { border-color: var(--pise); }
+.resa-v2 .field .val.is-empty { color: var(--taupe); font: 400 13px/1 var(--z-sans); }
+.resa-v2 .field.pick { cursor: pointer; }
+.resa-v2 .field.pick input { position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0; margin: 0; padding: 0; opacity: 0; border: 0; cursor: pointer; -webkit-appearance: none; appearance: none; }
+.resa-v2 .nights { display: flex; justify-content: flex-end; align-items: baseline; gap: 3px; margin: -3px 0 0; font: 400 12px/1 var(--z-sans); color: var(--taupe); white-space: nowrap; }
+.resa-v2 .nights b { font: 400 14px/1 var(--z-serif); color: var(--encre); }
+.resa-v2 .pills { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 0; }
+.resa-v2 .pills button { position: relative; height: 34px; min-width: 0; padding: 0 2px; border: var(--z-line); border-radius: var(--z-r); background: var(--lin); font: 500 12px/1 var(--z-sans); letter-spacing: -.01em; color: var(--encre); white-space: nowrap; cursor: pointer; }
+.resa-v2 .pills button::after { content: ""; position: absolute; left: 0; right: 0; top: -8px; bottom: -2px; }
+.resa-v2 .pills button:nth-child(n+4)::after { top: -2px; bottom: -8px; }
+.resa-v2 .pills.biens button::after { top: -5px; bottom: -5px; }
+.resa-v2 .pills button[aria-pressed="true"] { color: var(--lin); background: var(--palmeraie); border-color: var(--palmeraie); }
+.resa-v2 .pills button[data-source="Airbnb"][aria-pressed="true"] { background: #BC8670; border-color: #BC8670; }
+.resa-v2 .pills button[data-source="Booking"][aria-pressed="true"] { background: #74836F; border-color: #74836F; }
+.resa-v2 .pills button[data-source="Direct"][aria-pressed="true"] { background: #C9AE86; border-color: #C9AE86; }
+.resa-v2 .guests { cursor: pointer; }
+.resa-v2 .guests .val { font-size: 15px; }
+.resa-v2 .guests .edit { margin-left: auto; margin-right: -10px; height: 42px; padding: 0 12px; display: inline-flex; align-items: center; font: 500 13px/1 var(--z-sans); color: var(--pise); white-space: nowrap; }
+.resa-v2 .gbox { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); min-height: 0; padding: 0; gap: 0; border: var(--z-line); border-radius: var(--z-r); background: var(--lin); }
+.resa-v2 .gbox > div { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 2px 0; min-width: 0; }
+.resa-v2 .gbox > div + div { border-left: var(--z-line); }
+.resa-v2 .gbox .lbl { font: 500 12px/1.15 var(--z-sans); text-align: center; white-space: nowrap; color: var(--encre); }
+.resa-v2 .gbox .lbl em { display: block; font-style: normal; font-weight: 400; color: var(--taupe); }
+.resa-v2 .gbox .okc { grid-column: 1 / -1; height: 44px; border: 0; border-top: var(--z-line); background: none; font: 500 14px/1 var(--z-sans); color: var(--palmeraie); cursor: pointer; }
+.resa-v2 .stepper { display: inline-flex; align-items: center; gap: 0; flex: none; }
+.resa-v2 .stepper button { width: 44px; height: 44px; padding: 0; border: var(--z-line); border-radius: var(--z-r); background: var(--lin); font: 400 18px/1 var(--z-sans); color: var(--encre); display: grid; place-items: center; cursor: pointer; }
+.resa-v2 .stepper output { min-width: 20px; text-align: center; font: 400 16px/1 var(--z-serif); font-variant-numeric: tabular-nums; }
+.resa-v2 .rcard { background: var(--lin); border: var(--z-line); border-radius: var(--z-r); padding: 4px 10px; }
+.resa-v2 .rcard-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; height: 22px; }
+.resa-v2 .rcard-h h2 { font: 400 18px/1 var(--z-serif); letter-spacing: 0; white-space: nowrap; margin: 0; }
+.resa-v2 .rcard-h small { font: 400 12px/1 var(--z-sans); color: var(--taupe); white-space: nowrap; }
+.resa-v2 .ln { display: grid; grid-template-columns: minmax(0, 1fr) 10px 76px minmax(14px, auto); align-items: center; column-gap: 4px; height: 44px; margin: 0; border-bottom: var(--z-line); }
+.resa-v2 .ln .lbl { font: 400 12px/1 var(--z-sans); white-space: nowrap; color: var(--encre); }
+.resa-v2 .ln .mn { font: 400 16px/1 var(--z-serif); text-align: center; }
+.resa-v2 .ln .eu { font: 400 15px/1 var(--z-serif); color: var(--taupe); white-space: nowrap; }
+.resa-v2 .ln input.amt { display: block; width: 100%; min-width: 0; height: 34px; margin: 0; padding: 12px 4px 4px; border: 0; border-bottom: 1px solid var(--taupe); border-radius: 0; background: transparent; text-align: right; font: 400 16px/18px var(--z-serif); font-variant-numeric: tabular-nums; color: var(--encre); -webkit-appearance: none; appearance: none; box-shadow: none; }
+.resa-v2 .ln input.amt:focus { outline: none; border-bottom-color: var(--pise); }
+.resa-v2 .ln .pickd { position: relative; display: flex; align-items: flex-end; justify-content: flex-end; height: 34px; padding: 0 4px 7px; border-bottom: 1px solid var(--taupe); font: 400 15px/1 var(--z-serif); white-space: nowrap; }
+.resa-v2 .ln .pickd.is-empty { color: var(--taupe); font: 400 12px/1 var(--z-sans); }
+.resa-v2 .ln .pickd input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; margin: 0; padding: 0; -webkit-appearance: none; appearance: none; cursor: pointer; }
+.resa-v2 .ln.wide { grid-template-columns: minmax(0, 1fr) auto; }
+.resa-v2 .ln.wide .pickd { min-width: 110px; }
+.resa-v2 .modes { display: grid; grid-template-columns: auto auto auto; height: 34px; border: var(--z-line); border-radius: var(--z-r); overflow: hidden; background: var(--lin); }
+.resa-v2 .modes button { padding: 0 8px; border: 0; background: none; font: 500 12px/1 var(--z-sans); color: var(--taupe); white-space: nowrap; cursor: pointer; }
+.resa-v2 .modes button + button { border-left: var(--z-line); }
+.resa-v2 .modes button[aria-pressed="true"] { background: var(--palmeraie); color: var(--lin); }
+.resa-v2 .ln.earn { border-bottom: 0; height: 32px; }
+.resa-v2 .ln.earn .lbl { font: 500 14px/1 var(--z-sans); }
+.resa-v2 .ln.earn strong { display: block; text-align: right; padding: 0 4px; font: 400 20px/1 var(--z-serif); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.resa-v2 .ln.earn .eu { color: var(--encre); }
+.resa-v2 .rcard .hint { margin: 0; font: 400 12px/1 var(--z-sans); color: var(--taupe); white-space: nowrap; }
+.resa-v2 .rcard .hint + .hint { margin-top: 4px; }
+.resa-v2 .rcard .hint:last-child { padding-bottom: 2px; }
+.resa-v2 .xl { list-style: none; margin: 0; padding: 0; border-top: var(--z-line); }
+.resa-v2 .xr { display: flex; align-items: center; gap: 6px; height: 44px; border-bottom: var(--z-line); }
+.resa-v2 .xr .pl { width: 28px; height: 28px; opacity: .78; flex: none; display: block; }
+.resa-v2 .xr .nm { font: 400 14px/1 var(--z-sans); white-space: nowrap; margin-right: auto; }
+.resa-v2 .ms { display: grid; grid-template-columns: auto auto; height: 44px; border: var(--z-line); border-radius: var(--z-r); overflow: hidden; background: var(--lin); flex: none; }
+.resa-v2 .ms > * { display: flex; align-items: center; justify-content: center; padding: 0 8px; margin: 0; border: 0; background: none; font: 500 12px/1 var(--z-sans); color: var(--taupe); white-space: nowrap; cursor: pointer; }
+.resa-v2 .ms > * + * { border-left: var(--z-line); }
+.resa-v2 .ms .on { background: var(--palmeraie); color: var(--lin); }
+.resa-v2 .ms input { width: calc(var(--n, 2) * 1ch + 2px); min-width: 0; height: auto; margin: 0 3px 0 0; padding: 0; border: 0; border-bottom: 1px dotted currentColor; border-radius: 0; background: transparent; color: inherit; text-align: right; font: 400 15px/1 var(--z-serif); font-variant-numeric: tabular-nums; -webkit-appearance: none; appearance: none; box-shadow: none; }
+.resa-v2 .ms input:focus { outline: none; border-bottom-style: solid; }
+.resa-v2 .ms input:disabled { -webkit-text-fill-color: currentColor; opacity: 1; }
+.resa-v2 .tgw { display: inline-flex; align-items: center; gap: 10px; height: 44px; padding: 0 0 0 10px; border: 0; background: none; flex: none; cursor: pointer; }
+.resa-v2 .tgw span { font: 500 12px/1 var(--z-sans); color: var(--palmeraie); white-space: nowrap; }
+.resa-v2 .tg { width: 42px; height: 24px; border-radius: 12px; background: var(--sable); position: relative; flex: none; transition: background .15s; }
+.resa-v2 .tg::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--lin); transition: left .15s; }
+.resa-v2 .tgw[aria-checked="true"] .tg { background: var(--palmeraie); }
+.resa-v2 .tgw[aria-checked="true"] .tg::after { left: 21px; }
+.resa-v2 input.note { display: block; height: 44px; width: 100%; margin: 0; border: var(--z-line); border-radius: var(--z-r); background: var(--lin); padding: 0 10px; font: 400 14px/1 var(--z-sans); color: var(--encre); white-space: nowrap; -webkit-appearance: none; appearance: none; box-shadow: none; }
+.resa-v2 input.note::placeholder { color: var(--taupe); }
+.resa-v2 input.note:focus { outline: none; border-color: var(--pise); }
+.resa-v2 .btn-save { display: flex; align-items: center; justify-content: center; width: 100%; height: 44px; margin: 0; border: 0; border-radius: var(--z-r); background: var(--palmeraie); color: var(--lin); font: 500 14px/1 var(--z-sans); white-space: nowrap; cursor: pointer; }
+.resa-v2 .btn-save:disabled { opacity: .72; cursor: progress; }
+.resa-v2 .form-error, .resa-v2 .form-ok { margin: 2px 0; font: 400 13px/1.35 var(--z-sans); }
+.resa-v2 .form-error { color: var(--pise); }
+.resa-v2 .form-ok { color: var(--palmeraie); }
+.resa-v2 .form-error:empty, .resa-v2 .form-ok:empty { display: none; }
+@media (hover: hover) {
+  .resa-v2 .stepper button:hover, .resa-v2 .pills button:hover { border-color: var(--taupe); }
+  .resa-v2 .btn-save:hover { background: #25301F; }
+}
+.resa-v2 .btn-save:active, .resa-v2 .stepper button:active { transform: translateY(1px); }
+@media (max-width: 380px) {
+  .resa-v2 { padding: 0 14px; }
+  .resa-v2 .xr { gap: 4px; }
+  .resa-v2 .ms > * { padding: 0 6px; }
+  .resa-v2 .rcard { padding: 4px 8px; }
+}
+/* Modifier la réservation v1 : gestion du lien et du séjour, sous Enregistrer.
+   Jedy 29/11 14 h 46 : les 3 boutons exactement de la même taille. */
+.resa-v2 .acts { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.resa-v2 .acts-ctx { margin: 0; font: 400 12px/16px var(--z-sans); color: var(--taupe); white-space: nowrap; }
+.resa-v2 .acts-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.resa-v2 .acts-row button { height: 44px; min-width: 0; padding: 0 4px; border: var(--z-line); border-radius: var(--z-r); background: var(--lin); font: 500 13px/1 var(--z-sans); color: var(--encre); white-space: nowrap; cursor: pointer; }
+.resa-v2 .acts-row button:disabled { opacity: .6; cursor: progress; }
+.resa-v2 .acts-row .danger { color: var(--pise); border-color: rgba(156, 79, 51, .35); }
+@media (hover: hover) { .resa-v2 .acts-row button:hover { border-color: var(--taupe); } .resa-v2 .acts-row .danger:hover { border-color: var(--pise); } }
+.cs[hidden] { display: none; }
+.cs-back { position: fixed; inset: 0; z-index: 70; width: 100%; border: 0; padding: 0; background: rgba(35, 31, 27, .28); }
+.cs-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 71; display: flex; flex-direction: column; gap: 8px; padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px)); background: var(--lin); border-top: var(--z-line); border-radius: var(--z-r) var(--z-r) 0 0; }
+.cs-sheet h2 { margin: 0; font: 400 20px/1.1 var(--z-serif); letter-spacing: 0; white-space: nowrap; color: var(--encre); }
+.cs-sheet p { margin: 0; font: 400 13px/1.4 var(--z-sans); color: var(--encre); }
+.cs-sheet .cs-err { color: var(--pise); }
+.cs-sheet .cs-err:empty { display: none; }
+.cs-btns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 8px; margin-top: 8px; }
+.cs-btns button { height: 44px; border-radius: var(--z-r); font: 500 14px/1 var(--z-sans); white-space: nowrap; cursor: pointer; }
+.cs-btns .cs-ghost { border: var(--z-line); background: var(--lin); color: var(--encre); }
+.cs-btns .cs-go { border: 0; background: var(--pise); color: var(--lin); }
+.cs-btns .cs-go:disabled { opacity: .72; cursor: progress; }

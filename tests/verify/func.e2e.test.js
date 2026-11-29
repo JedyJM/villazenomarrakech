@@ -184,7 +184,9 @@ test("4. stay edit end to end: dates, adults / 4–11 / under 4, amount → Shee
   try {
     await page.goto(srv.origin + "/admin/nouveau.html?id=" + b.STAY_ID);
     await page.locator("main h1:has-text('Modifier la réservation')").waitFor({ timeout: 20000 });
+    await page.locator("[data-acts]:not([hidden])").waitFor({ timeout: 20000 }); // form filled
     await setField(page, "[name='departure']", day(10));
+    await page.click("[data-guests-toggle]");
     await page.click("[data-step='adults'][data-dir='1']");
     await page.click("[data-step='kids4to11'][data-dir='1']");
     await page.click("[data-step='kidsUnder4'][data-dir='1']");
@@ -197,8 +199,8 @@ test("4. stay edit end to end: dates, adults / 4–11 / under 4, amount → Shee
       [day(10), 3, 1, 1, 2, 1500, day(13)]);
     assert.equal(b.box.sheets["Réservations"].rows.filter((r) => r[0] === b.STAY_ID).length, 1, "same row");
     await page.waitForURL(/sejour\.html/, { timeout: 20000 });
-    await page.locator(".meta-line").nth(1).waitFor();
-    assert.match(await page.locator("[data-fiche]").innerText(), /3 adultes · 1 enfant 4–11 ans · 1 moins de 4 ans/);
+    await page.locator(".fpax").waitFor();
+    assert.equal(await page.locator(".fpax").innerText(), "3 adultes · 1 enfant · 1 bébé");
     // Guest side: new departure, prefilled guests on the meal page.
     const G = await phone(srv.origin, b);
     await G.page.goto(srv.origin + "/guest/?stay=" + b.STAY_ID + "&k=" + b.key);

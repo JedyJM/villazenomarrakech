@@ -94,7 +94,7 @@ test("edit a stay (Modifier): same id, awaited save", async () => {
   const id = resRows().find((r) => r.includes("Nina Roux"))[0];
   await page.goto(srv.origin + "/admin/sejour.html?id=" + encodeURIComponent(id));
   await page.click("[data-edit-link]");
-  await page.waitForURL(/nouveau\.html\?id=/);
+  await page.waitForURL(/modifier\.html\?id=/);
   await page.locator("[name='nom']").waitFor();
   assert.equal(await page.locator("[name='nom']").inputValue(), "Nina Roux");
   assert.match(await page.locator("main h1").innerText(), /Modifier/);
@@ -106,10 +106,10 @@ test("edit a stay (Modifier): same id, awaited save", async () => {
   assert.ok(rows[0].includes("Nina Roux-Martin"));
 });
 
-test("Prolonger / Désactiver: awaited, error shown on failure", async () => {
+test("Prolonger / Désactiver (page Modifier la réservation): awaited, error shown on failure", async () => {
   const page = A.page;
   const id = b.STAY_ID;
-  await page.goto(srv.origin + "/admin/sejour.html?id=" + id);
+  await page.goto(srv.origin + "/admin/modifier.html?id=" + id);
   await page.locator("[data-prolong]").waitFor();
   b.fault("stay-link", { status: 500 });
   await page.click("[data-prolong]");
@@ -119,11 +119,11 @@ test("Prolonger / Désactiver: awaited, error shown on failure", async () => {
   assert.ok(resRow(id).lien_expire_le, "expiry written");
   await page.locator("[data-stop]").waitFor();
   await page.click("[data-stop]");
-  await page.waitForFunction(() => /désactivé/i.test(document.querySelector(".link-until").textContent), null, { timeout: 10000 });
+  await page.waitForFunction(() => /désactivé/i.test(document.querySelector("[data-link-ctx]").textContent), null, { timeout: 10000 });
   assert.equal(resRow(id).lien_actif, false);
   // Re-open the link for the next tests.
   await page.click("[data-prolong]");
-  await page.waitForFunction(() => /actif/i.test(document.querySelector(".link-until").textContent), null, { timeout: 10000 });
+  await page.waitForFunction(() => /actif/i.test(document.querySelector("[data-link-ctx]").textContent), null, { timeout: 10000 });
   assert.equal(resRow(id).lien_actif, true);
 });
 

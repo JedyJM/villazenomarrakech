@@ -782,6 +782,7 @@ test("A1 create a stay: guest link works with the prefilled guest count", NEEDS_
   await setField(A.page, "[name='arrival']", "2028-11-10");
   await setField(A.page, "[name='departure']", "2028-11-14");
   await A.page.click("[data-source='Direct']");
+  await A.page.click("[data-guests-toggle]");
   await A.page.click("[data-step='kids4to11'][data-dir='1']");
   await A.page.fill("[name='tarif']", "1000");
   await shot(A.page, "A1-01-nouveau");
@@ -790,9 +791,9 @@ test("A1 create a stay: guest link works with the prefilled guest count", NEEDS_
   await A.page.waitForURL(/(sejour|email)\.html\?id=/, { timeout: 30000 });
   const id = new URL(A.page.url()).searchParams.get("id");
   await A.page.goto(origin + "/admin/sejour.html?id=" + id);
-  await A.page.locator(".link-url").waitFor({ timeout: 30000 });
-  await A.page.waitForFunction(() => /k=/.test(document.querySelector(".link-url").textContent), null, { timeout: 30000 });
-  const link = (await A.page.locator(".link-url").innerText()).replace(/\s/g, "");
+  // Fiche v2: the guest link is in « Envoyer le lien » (wa.me text).
+  await A.page.locator("[data-wa][href]").waitFor({ timeout: 30000 });
+  const link = new URL(await A.page.locator("[data-wa]").getAttribute("href")).searchParams.get("text").match(/https:\S+/)[0];
   await shot(A.page, "A1-02-fiche");
   const P = await context();
   await P.page.goto(origin + new URL(link).pathname + new URL(link).search);
@@ -807,9 +808,9 @@ test("A1 create a stay: guest link works with the prefilled guest count", NEEDS_
 test("A2 / S1 stay link: Désactiver → refused; invalid key refused", NEEDS_ADMIN, async () => {
   const stays = (await adminGet({ action: "stays" })).stays;
   const s = stays.find((x) => x.nom === NOM_CREATION);
-  await A.page.goto(origin + "/admin/sejour.html?id=" + s.id);
+  await A.page.goto(origin + "/admin/modifier.html?id=" + s.id);
   await A.page.click("[data-stop]");
-  await A.page.waitForFunction(() => /désactivé/i.test(document.querySelector(".link-until").textContent), null, { timeout: 30000 });
+  await A.page.waitForFunction(() => /désactivé/i.test(document.querySelector("[data-link-ctx]").textContent), null, { timeout: 30000 });
   await shot(A.page, "A2-01-desactive");
   const P = await context();
   await P.page.goto(origin + "/guest/demandes.html?stay=" + s.id + "&k=" + s.k);
@@ -823,9 +824,9 @@ test("A2 / S1 stay link: Désactiver → refused; invalid key refused", NEEDS_AD
 
 test("A3 extend a stay (Prolonger)", NEEDS_ADMIN, async () => {
   const s = (await adminGet({ action: "stays" })).stays.find((x) => x.nom === NOM_CREATION);
-  await A.page.goto(origin + "/admin/sejour.html?id=" + s.id);
+  await A.page.goto(origin + "/admin/modifier.html?id=" + s.id);
   await A.page.click("[data-prolong]");
-  await A.page.waitForFunction(() => /actif jusqu/i.test(document.querySelector(".link-until").textContent), null, { timeout: 30000 });
+  await A.page.waitForFunction(() => /actif jusqu/i.test(document.querySelector("[data-link-ctx]").textContent), null, { timeout: 30000 });
   await shot(A.page, "A3-prolonge");
   const after = (await adminGet({ action: "stays" })).stays.find((x) => x.id === s.id);
   assert.equal(after.lien_actif, true);
@@ -923,7 +924,9 @@ test("A11 edit a stay: dates, guests, amount saved everywhere", NEEDS_ADMIN, asy
   const s = (await adminGet({ action: "stays" })).stays.find((x) => x.nom === NOM_OFFERT);
   await A.page.goto(origin + "/admin/nouveau.html?id=" + s.id);
   await A.page.locator("main h1:has-text('Modifier')").waitFor({ timeout: 30000 });
+  await A.page.locator("[data-acts]:not([hidden])").waitFor({ timeout: 30000 }); // form filled
   await setField(A.page, "[name='departure']", "2028-10-05");
+  await A.page.click("[data-guests-toggle]");
   await A.page.click("[data-step='kidsUnder4'][data-dir='1']");
   await A.page.fill("[name='tarif']", "500");
   await A.page.click("[data-save]");

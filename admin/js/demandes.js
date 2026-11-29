@@ -29,6 +29,7 @@
   var filter = staffConfirmDemo() ? "toutes" : "confirmer"; // demo rows are Confirmée
   var remoteItems = null;
   var remoteCurrentIds = null;
+  var remoteStays = null; // raw action=stays (test stays: their requests hidden)
   try {
     var asked = new URLSearchParams(window.location.search).get("open");
     if (asked) openId = asked;
@@ -105,6 +106,7 @@
     // Real feed (action=demandes) in every mode; a test session gets the
     // test rows from the script. Samples only on the explicit demo URL.
     var source = remoteItems || [];
+    if (shell.realDemandes) source = shell.realDemandes(source, remoteStays);
     return source.map(function (item) {
       return Object.assign({}, item, patches[item.id] || {});
     });
@@ -363,7 +365,7 @@
         var date = groups[key][0].when;
         var label = isoDay(date) === isoDay(today())
           ? "Aujourd’hui · " + date.getDate() + " " + MONTHS[date.getMonth()]
-          : date.getDate() + " " + MONTHS[date.getMonth()];
+          : date.getDate() + " " + MONTHS[date.getMonth()] + (date.getFullYear() !== today().getFullYear() ? " " + date.getFullYear() : "");
         return section(label, [{ name: "", items: groups[key] }], false);
       }).join("");
     }
@@ -532,6 +534,7 @@
       var final = !(meta && meta.cached && !meta.error);
       if (data && data.ok) {
         var todayIso = isoDay(today());
+        remoteStays = data.stays || [];
         remoteCurrentIds = (data.stays || []).filter(function (stay) {
           return stay.arrival && stay.departure && stay.arrival <= todayIso && todayIso < stay.departure;
         }).map(function (stay) { return stay.id; });

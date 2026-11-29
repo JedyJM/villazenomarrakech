@@ -372,12 +372,19 @@
     function patches() {
       try { return JSON.parse(sessionStorage.getItem("vz.admin.demandes") || "{}"); } catch (e) { return {}; }
     }
+    // Same list as the Demandes tab: test stays' requests hidden
+    // (AdminShell.realDemandes), painted again when the stays arrive.
+    var lastRequests = null;
     function paintRequests(data) {
+      if (data) lastRequests = data;
+      else data = lastRequests;
       var extra = patches();
-      var count = ((data && data.items) || []).map(function (raw) {
+      var items = ((data && data.items) || []).map(function (raw) {
         var item = shell.demandeFromApi(raw);
         return Object.assign(item, extra[item.id] || {});
-      }).filter(function (item) {
+      });
+      if (shell.realDemandes) items = shell.realDemandes(items, window.AdminStays && window.AdminStays.raw ? window.AdminStays.raw() : null);
+      var count = items.filter(function (item) {
         return item.hasDate && item.status === "Envoyée" && isoDay(item.when) >= todayKey;
       }).length;
       var pill = root.querySelector("[data-alert]");
@@ -413,7 +420,7 @@
       }
       var stays = window.AdminStays;
       if (stays) {
-        stays.load(function (meta) { ready.stays = true; paint(); settle("stays", meta); }, force);
+        stays.load(function (meta) { ready.stays = true; paint(); paintRequests(null); settle("stays", meta); }, force);
         stays.loadOthers(function (meta) { ready.others = true; paint(); settle("others", meta); }, force);
       } else { ready.stays = ready.others = true; busy -= 2; }
       shell.cachedGet("demandes", "action=demandes", function (data, meta) {

@@ -59,6 +59,8 @@ async function open(w, h, path, opts) {
     }
     return r.abort();
   });
+  // Session Google fictive (jeton non JWT : jamais expiré, jamais envoyé ailleurs que vers le /exec simulé).
+  if (opts.google) await ctx.addInitScript((jeu) => { try { sessionStorage.setItem("vz.admin", "session-google-fictive"); if (jeu) localStorage.setItem("vz.admin.jeu_test", "1"); } catch (e) {} }, !!opts.jeu);
   const page = await ctx.newPage();
   if (opts.clock) await page.clock.setFixedTime(new Date(opts.clock));
   const errors = [];
@@ -332,4 +334,41 @@ test("Séjours v7 : Villa (grille d'origine 48 px, carte 314 px), Appart, Tour v
     assert.equal(await P.page.locator("[role=tab][aria-selected=true]").innerText(), "Tour");
     assert.deepEqual(P.errors, []);
   } finally { await P.ctx.close(); }
+});
+
+// F1 (retour de Jedy 29/11 20:26) : en session Google, les demandes du séjour
+// démo (origine test, absent de action=stays) ne remplissent plus Demandes ni
+// le compteur « À confirmer » (même règle que Séjours / Stats, « Jeu de test »
+// les remontre). Toutes : l'année s'affiche hors année en cours.
+test("Demandes v2, session Google : demandes des séjours test masquées (Jeu de test les montre), année hors année en cours", async () => {
+  const DEMO = (id, status) => ({ id, service: "transfert", sous_type: "departure", guest: "Famille Démo", stay: "FAMDEMO2812", date: "2028-12-15", time: "08:00", status, created: ago(600), staff: "Hicham", total: 350 });
+  const REAL = DEMANDES.map((q) => Object.assign({ stay: "Z4" }, q));
+  const demandes = REAL.concat([DEMO("t1", "Annulée"), DEMO("t2", "Annulée"), DEMO("t3", "Envoyée")]);
+  const NEXT = new Date().getFullYear() + 1;
+  const later = Object.assign({}, REAL[1], { id: "q9", date: NEXT + "-01-03" });
+  for (const jeu of [false, true]) {
+    const P = await open(390, 844, "/admin/demandes.html", { google: true, jeu, demandes: demandes.concat([later]) });
+    try {
+      await ready(P.page);
+      const count = await P.page.textContent("[data-count]");
+      await P.page.click("[data-filter='toutes']");
+      const v = await P.page.evaluate(() => ({
+        ids: [...document.querySelectorAll("[data-list] [data-id]")].map((e) => e.getAttribute("data-id")),
+        kickers: [...document.querySelectorAll("[data-list] .kicker")].map((e) => e.textContent),
+      }));
+      if (!jeu) {
+        assert.equal(count, "4", "À confirmer sans le séjour démo (q1, q2, q4, q9)");
+        assert.ok(!v.ids.some((id) => /^t/.test(id)), v.ids.join("|"));
+        assert.ok(v.ids.includes("q9"));
+        assert.ok(v.kickers.includes("3 janv. " + NEXT), v.kickers.join("|"));
+        assert.ok(!v.kickers.some((k) => k.includes(String(NEXT - 1))), "année en cours non répétée : " + v.kickers.join("|"));
+        assert.deepEqual(await P.page.evaluate(oneLine, DEM_TEXTS), []);
+      } else {
+        assert.equal(count, "5", "Jeu de test : la demande Envoyée du séjour démo compte");
+        assert.ok(["t1", "t2", "t3"].every((id) => v.ids.includes(id)), v.ids.join("|"));
+        assert.ok(v.kickers.includes("15 déc. 2028"), v.kickers.join("|"));
+      }
+      assert.deepEqual(P.errors, []);
+    } finally { await P.ctx.close(); }
+  }
 });

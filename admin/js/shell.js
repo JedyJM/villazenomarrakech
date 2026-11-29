@@ -317,6 +317,28 @@
     var all = list || [];
     return testData() ? all.slice() : all.filter(function (row) { return !isTestRow(row); });
   }
+  /* Requests of the test stays: hidden like those stays in Séjours /
+     Stats, shown with « Jeu de test » (and in the test session ?test=1,
+     where everything is test). action=demandes returns them even to a
+     Google session, which never gets the test stays in action=stays.
+     Test = the demo stay, same rule as the script (isDemoStay_: id
+     FAMDEMO2812 or name « Famille Démo »), or a stay of the given list
+     (raw action=stays) whose origine is test. A request whose stay is
+     unknown stays visible (old stays of the Sheet). */
+  var DEMO_STAY_ID = "FAMDEMO2812";
+  function isDemoName(name) {
+    return String(name || "").toLowerCase().replace(/\s+/g, " ").trim() === "famille d\u00e9mo";
+  }
+  function realDemandes(items, stays) {
+    var all = items || [];
+    if (testData() || session() === "test") return all.slice();
+    var testIds = {};
+    (stays || []).forEach(function (stay) { if (stay && stay.id && isTestRow(stay)) testIds[String(stay.id)] = true; });
+    return all.filter(function (item) {
+      var id = String(item.stay_id || "");
+      return id !== DEMO_STAY_ID && !testIds[id] && !isDemoName(item.stay);
+    });
+  }
 
   /* Data cache (Aujourd'hui, Demandes, Encaissement, Séjours, Stats).
      Raw API answers are kept in localStorage per session kind (test /
@@ -642,6 +664,7 @@
     setTestData: setTestData,
     isTestRow: isTestRow,
     realOnly: realOnly,
+    realDemandes: realDemandes,
     SCRIPT_URL: SCRIPT_URL,
     GOOGLE_CLIENT_ID: GOOGLE_CLIENT_ID,
     session: session,

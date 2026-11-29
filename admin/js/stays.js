@@ -1387,7 +1387,9 @@
     if (page === "email") loadStays(bootEmail);
   }
 
-  window.AdminStays = { find: findStay, load: loadStays, all: allStays, loadOthers: loadOthers, others: function () { return realOnly(others || []); }, sourceLabel: sourceLabel, channelOf: channelOf, sheet: sheetStay, post: postScript, testFlag: testFlag, showFailure: showFailure };
+  // Raw action=stays rows (test requests filter, AdminShell.realDemandes).
+  function rawStays() { return remote || []; }
+  window.AdminStays = { raw: rawStays, find: findStay, load: loadStays, all: allStays, loadOthers: loadOthers, others: function () { return realOnly(others || []); }, sourceLabel: sourceLabel, channelOf: channelOf, sheet: sheetStay, post: postScript, testFlag: testFlag, showFailure: showFailure };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();

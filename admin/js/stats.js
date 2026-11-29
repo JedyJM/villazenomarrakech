@@ -947,6 +947,18 @@
       fetchFeed(feed, force);
     });
   }
+  // Dépense (depense.html) : dépenses des années demandées, depuis le même
+  // cache du jour (depenses-<année>), sans dessiner Stats.
+  function loadExpenseYears(years, done) {
+    if (!shell.cachedGet) return;
+    years.forEach(function (y, i) {
+      if (y < FIRST_YEAR || years.indexOf(y) !== i) return;
+      shell.cachedGet("depenses-" + y, "action=depenses&year=" + y, function (data) {
+        if (data && data.ok) state.exp[y] = data.depenses || [];
+        if (done) done();
+      });
+    });
+  }
   function load(force) {
     if (!shell.cachedGet) { state.loading = 0; paint(); return; }
     state.loading = FEEDS.length;
@@ -1029,6 +1041,7 @@
     CATS: CATS,
     RATE: RATE,
     all: mergedExpenses,
+    loadExpenses: loadExpenseYears,
     readExtra: readExtra,
     saveExtra: function (bag) { try { localStorage.setItem(STORE, JSON.stringify(bag)); } catch (e) {} },
     money: money,

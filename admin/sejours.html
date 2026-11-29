@@ -5,40 +5,32 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=overlays-content">
 <title>Séjours | Villa Zen’O</title>
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#f6f1ea">
+<meta name="theme-color" content="#F5EFE6">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:ital,wght@0,500;1,500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/admin.css?v=20261129b">
 </head>
-<body class="page-sejours" data-page="liste" data-tab="sejours">
-<header class="site-header">
-<div class="wrap header-inner"><a class="logo" href="sejours.html">Villa Zen’O<small>Administration</small></a></div>
-</header>
-<main class="page wrap" data-sejours>
-<div class="page-head">
-<h1>Séjours</h1>
-<div class="view-switch" role="group" aria-label="Affichage"><button type="button" data-view="cal" aria-pressed="true">Calendrier</button><button type="button" data-view="list" aria-pressed="false">Liste</button></div>
-<a class="pill" href="nouveau.html">Nouvelle</a>
+<body class="page-sejours zen" data-page="liste" data-tab="sejours">
+<main class="page wrap sej-v7" data-sejours>
+<div class="head-v2">
+<div class="hd"><h1>Séjours</h1></div>
+<div class="act">
+<a class="btn-main" href="nouveau.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nouvelle réservation</a>
+<button type="button" class="btn-sec" data-import><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="6" width="17" height="12" rx="1.5"/><path d="M4 7.5 12 13l8-5.5"/></svg><span data-import-label>Importer Gmail</span></button>
 </div>
-<div class="import-row"><button type="button" class="ghost" data-import>Importer depuis Gmail</button><p class="foot-note" data-import-note role="status" aria-live="polite"></p></div>
+<p class="import-note" data-import-note role="status" aria-live="polite"></p>
+</div>
+<div class="tabs" role="tablist" aria-label="Logement" data-tabs>
+<button type="button" role="tab" data-tab-bien="combo" aria-selected="true">Villa + Appart</button><button type="button" role="tab" data-tab-bien="villa" aria-selected="false">Villa</button><button type="button" role="tab" data-tab-bien="appart" aria-selected="false">Appart</button><button type="button" role="tab" data-tab-bien="tour" aria-selected="false">Tour</button>
+</div>
 <section class="cal-view" data-cal-view>
-<div class="segment" role="group" aria-label="Bien" data-biens></div>
 <div class="cal-nav">
 <button type="button" class="cal-arrow" data-cal-prev aria-label="Mois précédent"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
 <button type="button" class="cal-title" data-cal-today aria-label="Revenir au mois en cours"><span data-cal-title></span></button>
 <button type="button" class="cal-arrow" data-cal-next aria-label="Mois suivant"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
 </div>
-<div class="cal" data-cal></div>
-<ul class="cal-legend" data-legend aria-label="Canaux"></ul>
+<div class="cal-v7" data-cal></div>
 </section>
-<section class="list-view" data-list-view hidden>
-<label class="year"><span>Année</span><select data-year></select></label>
-<div class="card" data-list></div>
-<p class="empty" data-empty hidden>Aucun séjour.</p>
-</section>
-<p class="sync"><span data-stamp></span><button type="button" data-refresh>Actualiser</button></p>
+<p class="sync" data-sync><span data-stamp></span><button type="button" data-refresh>Actualiser</button></p>
 </main>
 <script src="../js/vz-fields.js?v=20261129b"></script>
 <script src="../js/vz-api.js?v=20261129b"></script>

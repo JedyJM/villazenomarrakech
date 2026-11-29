@@ -886,7 +886,7 @@ test("A8 admin access: a forged token is refused", async () => {
   await X.ctx.close();
 });
 
-test("A9 / A12 « Importer depuis Gmail »: answer created / updated / cancelled, no duplicate", NEEDS_ADMIN, async () => {
+test("A9 / A12 « Importer Gmail »: answer created / updated / cancelled, no duplicate", NEEDS_ADMIN, async () => {
   if (!REAL) {
     // One Airbnb confirmation in the mailbox (synthetic, no real guest).
     const m = { id: "gE2E", from: "Airbnb <automated@airbnb.com>", subject: "Réservation confirmée : Exemple Import arrive le 10 sept.",
@@ -897,7 +897,7 @@ test("A9 / A12 « Importer depuis Gmail »: answer created / updated / cancelled
   await A.page.click("[data-import]");
   await A.page.locator("[data-import-note][data-import-done], [data-import-note][data-api-error]").waitFor({ timeout: 200000 });
   await shot(A.page, "A9-import");
-  assert.match(await A.page.locator("[data-import-note]").innerText(), REAL ? /Import terminé : \d+\s(séjour|séjours) créés? · \d+\smis à jour · \d+\sannulés?/ : /Import terminé : 1\sséjour créé · 0\smis à jour · 0\sannulé/);
+  assert.match(await A.page.locator("[data-import-note]").innerText(), REAL ? /Import : \d+\s(séjour|séjours) créés? · \d+\smis à jour · \d+\sannulés?/ : /Import : 1\sséjour créé · 0\smis à jour · 0\sannulé/);
   const ids = (await adminGet({ action: "stays" })).stays.map((x) => x.id);
   assert.equal(new Set(ids).size, ids.length, "no duplicate stay id");
 });

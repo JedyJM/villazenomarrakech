@@ -215,3 +215,121 @@ test("Demandes v2 : onglets Aujourd'hui et Toutes (groupes par jour, sans date r
   } finally { await P.ctx.close(); }
 });
 
+/* ---------- Séjours v7 ---------- */
+const NOV = "2026-11-28T12:00:00+01:00";
+const SEJ_TEXTS = "main h1, main .btn-main, main .btn-sec, main [role=tab], main .cal-title span, main .cal-head span, main .cal-day b, main .stay .nm, main .ini, main .vide, .bottom-nav a > span:last-child";
+// Écart validé (CONTROLES 29/11) : ligne « Mis à jour… / Actualiser » à 11,5 px, sur une ligne.
+const SYNC_TEXTS = "main [data-stamp], main [data-refresh]";
+
+for (const [w, h] of [[390, 844], [375, 667]]) {
+  test("Séjours v7 à " + w + "×" + h + " : en-tête, quatre onglets, Villa + Appart par défaut (Z / M), une ligne par texte", async () => {
+    const P = await open(w, h, "/admin/sejours.html?test=1", { clock: NOV });
+    try {
+      await ready(P.page);
+      const v = await P.page.evaluate(() => ({
+        h1: document.querySelector("main h1").textContent,
+        header: !!document.querySelector(".site-header"),
+        list: !!document.querySelector("[data-view], [data-list-view], [data-legend], [data-year]"),
+        buttons: [...document.querySelectorAll("main .act > *")].map((b) => b.textContent.trim() + "|" + Math.round(b.getBoundingClientRect().width) + "|" + Math.round(b.getBoundingClientRect().height)),
+        href: document.querySelector("main .btn-main").getAttribute("href"),
+        tabs: [...document.querySelectorAll("[role=tab]")].map((t) => t.textContent + (t.getAttribute("aria-selected") === "true" ? "*" : "")),
+        tablist: document.querySelector("[role=tablist]").getAttribute("aria-label"),
+        title: document.querySelector("[data-cal-title]").textContent,
+        weeks: [...document.querySelectorAll(".cal-v7 .cal-week")].map((x) => Math.round(x.getBoundingClientRect().height)),
+        ini: [...document.querySelectorAll(".cal-v7 .cal-week:first-of-type .ini, .cal-v7 .cal-week")].length,
+        inis: [...document.querySelectorAll(".cal-v7 .cal-week")][1] ? [...[...document.querySelectorAll(".cal-v7 .cal-week")][1].querySelectorAll(".ini")].map((i) => i.textContent + ":" + i.getAttribute("aria-label")) : [],
+        zen: [...document.querySelectorAll(".cal-v7 a.stay")].map((a) => (a.querySelector(".nm") || { textContent: "" }).textContent + "|" + a.getAttribute("href")),
+        others: [...document.querySelectorAll(".cal-v7 span.stay")].map((a) => (a.querySelector(".nm") || { textContent: "" }).textContent + "|" + a.getAttribute("aria-label")),
+        bar: (() => { const b = document.querySelector(".cal-v7 .stay .bar"); return Math.round(b.getBoundingClientRect().height) + "|" + Math.round(b.parentNode.getBoundingClientRect().height) + "|" + getComputedStyle(b).backgroundColor; })(),
+        today: document.querySelectorAll(".cal-v7 .is-today").length,
+        stamp: document.querySelector("[data-stamp]").textContent,
+        fonts: [getComputedStyle(document.querySelector("main h1")).fontFamily, getComputedStyle(document.querySelector("[role=tab]")).fontFamily, getComputedStyle(document.querySelector(".cal-title")).fontFamily],
+        exemple: /Exemple/.test(document.body.innerText),
+        legend: /Booking\.com\s*Direct\s*Agences/.test(document.body.innerText),
+        hscroll: document.documentElement.scrollWidth - window.innerWidth,
+        clip: (() => { const c = document.querySelector(".cal-v7").getBoundingClientRect(); return [...document.querySelectorAll(".cal-v7 .stay .bar")].filter((b) => { const r = b.getBoundingClientRect(); return r.width > 0 && (r.right > c.right + 0.5 || r.left < c.left - 0.5); }).length; })(),
+      }));
+      assert.equal(v.h1, "Séjours");
+      assert.equal(v.header, false);
+      assert.equal(v.list, false, "plus de vue Liste ni de légende");
+      const [main, sec] = v.buttons.map((b) => b.split("|"));
+      assert.equal(main[0], "Nouvelle réservation");
+      assert.equal(sec[0], "Importer Gmail");
+      assert.equal(main[1], sec[1], "même largeur");
+      assert.equal(main[2], "44");
+      assert.equal(sec[2], "44");
+      assert.equal(v.href, "nouveau.html");
+      assert.deepEqual(v.tabs, ["Villa + Appart*", "Villa", "Appart", "Tour"]);
+      assert.equal(v.tablist, "Logement");
+      assert.equal(v.title, "Novembre 2026");
+      assert.deepEqual(v.weeks, [69, 69, 69, 69, 69, 69], "deux lignes par semaine : 22 + 2×21 + 5");
+      assert.deepEqual(v.inis, ["Z:Zen’O", "M:M Avenue"]);
+      assert.ok(v.zen.includes("Claire|sejour.html?id=Z1"), v.zen.join(" "));
+      assert.ok(v.zen.some((z) => /^\|sejour\.html\?id=Z2$/.test(z)), "bout de séjour trop court : nom omis, jamais coupé");
+      assert.ok(!v.zen.some((z) => /Z5/.test(z)), "séjour sans départ exclu du calendrier");
+      assert.ok(v.others.some((o) => /^Booking\|M Avenue · Booking\.com · /.test(o)), v.others.join(" "));
+      assert.equal(v.bar.split("|")[0], "8", "barre de 8 px");
+      assert.equal(v.bar.split("|")[1], "21", "cible de 21 px");
+      assert.equal(v.today, 1);
+      assert.match(v.stamp, /^Mis à jour aujourd’hui à \d{2}:\d{2}$/);
+      assert.match(v.fonts[0], /Cardo/);
+      assert.match(v.fonts[1], /DM Sans/);
+      assert.match(v.fonts[2], /Cardo/);
+      assert.equal(v.exemple, false);
+      assert.equal(v.legend, false);
+      assert.ok(v.hscroll <= 0);
+      assert.equal(v.clip, 0, "barres recadrées dans la carte");
+      assert.deepEqual(await P.page.evaluate(oneLine, SEJ_TEXTS), []);
+      assert.deepEqual((await P.page.evaluate(oneLine, SYNC_TEXTS)).filter((x) => !/^< 12 px/.test(x)), [], "synchro sur une ligne");
+      assert.deepEqual(await P.page.evaluate(() => [...document.querySelectorAll("main [data-stamp], main [data-refresh]")].map((e) => getComputedStyle(e).fontSize)), ["11.5px", "11.5px"], "écart validé : 11,5 px");
+      assert.deepEqual(await P.page.evaluate(targets, "main .act > *, main [role=tab], main .cal-arrow, main .cal-title, .bottom-nav a"), []);
+      assert.deepEqual(await layoutProblems(P.page, "main"), []);
+      await H.shot(P.page, "p5-sejours-combo-" + w + ".png");
+      assert.deepEqual(P.errors, []);
+    } finally { await P.ctx.close(); }
+  });
+}
+
+test("Séjours v7 : Villa (grille d'origine 48 px, carte 314 px), Appart, Tour vide puis juillet, mois gardé entre onglets", async () => {
+  const P = await open(390, 844, "/admin/sejours.html?test=1", { clock: NOV });
+  try {
+    await ready(P.page);
+    await P.page.click("[role=tab]:has-text('Villa'):not(:has-text('+'))");
+    let v = await P.page.evaluate(() => ({
+      sel: document.querySelector("[role=tab][aria-selected=true]").textContent,
+      weeks: [...document.querySelectorAll(".cal-v7 .cal-week")].map((x) => Math.round(x.getBoundingClientRect().height)),
+      card: Math.round(document.querySelector(".cal-v7").getBoundingClientRect().height),
+      ini: document.querySelectorAll(".cal-v7 .ini").length,
+      names: [...document.querySelectorAll(".cal-v7 .stay .nm")].map((n) => n.textContent),
+      soft: document.querySelectorAll(".cal-v7 span.stay").length,
+    }));
+    assert.equal(v.sel, "Villa");
+    assert.deepEqual(v.weeks, [48, 48, 48, 48, 48, 48]);
+    assert.equal(v.card, 314, "même hauteur que l'écran d'origine");
+    assert.equal(v.ini, 0, "pas de gouttière d'initiale");
+    assert.ok(v.names.includes("Claire") && v.names.includes("Nora"), v.names.join(","));
+    assert.equal(v.soft, 0);
+    assert.deepEqual(await P.page.evaluate(oneLine, SEJ_TEXTS), []);
+    await H.shot(P.page, "p5-sejours-villa-390.png");
+    await P.page.click("[role=tab]:has-text('Appart'):not(:has-text('+'))");
+    v = await P.page.evaluate(() => ({ zen: document.querySelectorAll(".cal-v7 a.stay").length, soft: [...document.querySelectorAll(".cal-v7 span.stay .nm")].map((n) => n.textContent) }));
+    assert.equal(v.zen, 0);
+    assert.ok(v.soft.includes("Booking") && v.soft.includes("Airbnb"), v.soft.join(","));
+    await P.page.click("[role=tab]:has-text('Tour')");
+    v = await P.page.evaluate(() => ({ title: document.querySelector("[data-cal-title]").textContent, vide: (document.querySelector(".cal-v7 .vide") || {}).textContent, stays: document.querySelectorAll(".cal-v7 .stay").length, weeks: document.querySelectorAll(".cal-v7 .cal-week").length }));
+    assert.deepEqual(v, { title: "Novembre 2026", vide: "Aucune réservation ce mois-ci", stays: 0, weeks: 6 }, "Tour en novembre : séjour annulé ignoré, message vide");
+    await H.shot(P.page, "p5-sejours-tour-vide-390.png");
+    for (let i = 0; i < 8; i++) await P.page.click("[data-cal-next]");
+    v = await P.page.evaluate(() => ({ title: document.querySelector("[data-cal-title]").textContent, vide: !!document.querySelector(".cal-v7 .vide"), soft: [...document.querySelectorAll(".cal-v7 span.stay")].map((s) => s.getAttribute("aria-label")) }));
+    assert.equal(v.title, "Juillet 2027");
+    assert.equal(v.vide, false);
+    assert.ok(v.soft.length >= 1 && v.soft.every((s) => /^La Tour · Airbnb · /.test(s)), v.soft.join(" "));
+    assert.deepEqual(await P.page.evaluate(oneLine, SEJ_TEXTS), []);
+    await H.shot(P.page, "p5-sejours-tour-juillet-390.png");
+    // Le titre ramène au mois en cours ; l'onglet reste.
+    await P.page.click("[data-cal-today]");
+    assert.equal(await P.page.locator("[data-cal-title]").innerText(), "Novembre 2026");
+    assert.equal(await P.page.locator("[role=tab][aria-selected=true]").innerText(), "Tour");
+    assert.deepEqual(P.errors, []);
+  } finally { await P.ctx.close(); }
+});

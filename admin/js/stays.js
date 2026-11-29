@@ -342,10 +342,16 @@
   }
 
   var ZENO = "Villa Zen'O";
-  var BIENS = [[ZENO, "Zen’O"], ["M avenue", "M avenue"], ["Villa la tour", "La tour"]];
+  /* Séjours v7 (maquette sejours-nouvelle-v7, validée 28/11 21 h 57) :
+     four tabs, one month calendar, no list view, no channel legend. */
+  var TAB_BIENS = { combo: [ZENO, "M avenue"], villa: [ZENO], appart: ["M avenue"], tour: ["Villa la tour"] };
+  var BIEN_NAME = {};
+  BIEN_NAME[ZENO] = ["Z", "Zen’O"];
+  BIEN_NAME["M avenue"] = ["M", "M Avenue"];
+  BIEN_NAME["Villa la tour"] = ["T", "La Tour"];
   var MONTH_FULL = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
   var WEEKDAYS = ["L", "M", "M", "J", "V", "S", "D"];
-  var VIEW_KEY = "vz.admin.sejours.vue";
+  var VIEW_KEY = "vz.admin.sejours.v7";
 
   function pad2(n) { return (n < 10 ? "0" : "") + n; }
   function isoOf(y, m, d) { return y + "-" + pad2(m) + "-" + pad2(d); }
@@ -353,6 +359,7 @@
 
   // Bands for one property. Zen'O: portal stays (first name, fiche link).
   // Others: stats rows, no guest data: the band shows the channel.
+  // Stays without a departure date stay out of the calendar.
   function calendarStays(bien) {
     if (bien === ZENO) {
       return allStays().filter(function (stay) {
@@ -363,7 +370,7 @@
           channel: channelOf(stay.source, stay.agency),
           label: firstName(stay.nom) || sourceLabel(stay),
           href: "sejour.html?id=" + encodeURIComponent(stay.id),
-          title: (stay.nom || "") + " · " + sourceLabel(stay) + " · " + calc.rangeLabel(stay.arrival, stay.departure)
+          title: (firstName(stay.nom) || stay.nom || "") + " · " + sourceLabel(stay) + " · " + calc.rangeLabel(stay.arrival, stay.departure)
         };
       });
     }
@@ -376,7 +383,7 @@
         arrival: row.arrival, departure: row.departure, channel: channel,
         label: CHANNEL_LABEL[channel] === "Booking.com" ? "Booking" : CHANNEL_LABEL[channel],
         href: "",
-        title: CHANNEL_LABEL[channel] + " · " + calc.rangeLabel(row.arrival, row.departure)
+        title: BIEN_NAME[bien][1] + " · " + CHANNEL_LABEL[channel] + " · " + calc.rangeLabel(row.arrival, row.departure)
       };
     });
   }
@@ -384,119 +391,109 @@
   function bootList() {
     var root = document.querySelector("[data-sejours]");
     if (!root) return;
-    var list = root.querySelector("[data-list]");
-    var year = root.querySelector("[data-year]");
-    var empty = root.querySelector("[data-empty]");
     var cal = root.querySelector("[data-cal]");
     var title = root.querySelector("[data-cal-title]");
-    var biensBox = root.querySelector("[data-biens]");
-    var legend = root.querySelector("[data-legend]");
     var stamp = root.querySelector("[data-stamp]");
     var refresh = root.querySelector("[data-refresh]");
     var today = calc.todayIso();
-    var state = { view: "cal", bien: ZENO, y: Number(today.slice(0, 4)), m: Number(today.slice(5, 7)) };
+    var state = { tab: "combo", y: Number(today.slice(0, 4)), m: Number(today.slice(5, 7)) };
     try {
       var saved = JSON.parse(sessionStorage.getItem(VIEW_KEY) || "null");
-      if (saved && saved.view) state = Object.assign(state, saved);
+      if (saved && TAB_BIENS[saved.tab]) state = Object.assign(state, saved);
     } catch (e) {}
     function save() { try { sessionStorage.setItem(VIEW_KEY, JSON.stringify(state)); } catch (e) {} }
 
-    var current = today.slice(0, 4);
-    [String(Number(current) - 1), current, String(Number(current) + 1)].forEach(function (value) {
-      var option = document.createElement("option");
-      option.value = value;
-      option.textContent = value;
-      if (value === current) option.selected = true;
-      year.appendChild(option);
-    });
-    biensBox.innerHTML = BIENS.map(function (b) {
-      return '<button type="button" data-bien="' + esc(b[0]) + '" aria-pressed="false">' + esc(b[1]) + "</button>";
-    }).join("");
-    legend.innerHTML = CHANNELS.map(function (c) {
-      return '<li><i class="ch-' + c[0] + '" aria-hidden="true"></i>' + esc(c[1]) + "</li>";
-    }).join("");
-
-    function paintList() {
-      var selected = year.value;
-      var rows = allStays().filter(function (stay) {
-        return !stay.hidden && String(stay.arrival || "").slice(0, 4) === selected;
+    // Bands of one property in one week, packed in lanes (an overlap opens
+    // a second lane; back-to-back stays share the lane at noon).
+    function weekSegs(items, ws, we) {
+      var segs = [];
+      items.forEach(function (it) {
+        if (!(it.arrival < we && it.departure >= ws)) return;
+        var contL = it.arrival < ws;
+        var contR = it.departure >= we;
+        var left = contL ? 0 : calc.nights(ws, it.arrival) + 0.5;
+        var right = contR ? 7 : calc.nights(ws, it.departure) + 0.5;
+        if (right <= left) return;
+        segs.push({ it: it, left: left, right: right, contL: contL, contR: contR });
       });
-      var order = { cours: 0, venir: 1, fini: 2 };
-      rows.sort(function (a, b) {
-        var sa = calc.statusOf(a.arrival, a.departure, today);
-        var sb = calc.statusOf(b.arrival, b.departure, today);
-        if (order[sa] !== order[sb]) return order[sa] - order[sb];
-        return String(a.arrival).localeCompare(String(b.arrival));
+      segs.sort(function (a, b) { return a.left - b.left; });
+      var lanes = [];
+      segs.forEach(function (seg) {
+        var lane = 0;
+        while (lanes[lane] != null && lanes[lane] > seg.left + 0.01) lane++;
+        lanes[lane] = seg.right;
+        seg.lane = lane;
       });
-      var any = allStays().length > 0;
-      empty.hidden = rows.length > 0;
-      empty.textContent = remote === null ? "Chargement des séjours…" : (any ? "Aucun séjour en " + selected + "." : "Aucune donnée réelle");
-      list.hidden = !rows.length;
-      list.innerHTML = rows.map(function (stay) {
-        var status = calc.statusOf(stay.arrival, stay.departure, today);
-        return '<a class="stay-row" href="sejour.html?id=' + esc(stay.id) + '">'
-          + '<span class="stay-top"><span class="stay-name">' + esc(stay.nom) + '</span>'
-          + '<span class="chip ' + chipClass(status) + '">' + chipLabel(status) + '</span></span>'
-          + '<span class="stay-sub"><span class="stay-meta">' + esc(calc.rangeLabel(stay.arrival, stay.departure) + " · " + peopleBits(stay)) + '</span>'
-          + '<span class="stay-source">' + esc(sourceLabel(stay) + (stay.freeStay ? " · Offert" : "")) + '</span></span>'
-          + '<span class="chev" aria-hidden="true">›</span></a>';
-      }).join("");
+      return { segs: segs, lanes: Math.max(1, lanes.length) };
+    }
+    function bandHtml(seg, top) {
+      var it = seg.it;
+      var width = seg.right - seg.left;
+      var cls = "stay" + (seg.contL ? " cl" : "") + (seg.contR ? " cr" : "");
+      var style = "left:calc(" + (seg.left / 7 * 100).toFixed(4) + "% + 1px);width:calc(" + (width / 7 * 100).toFixed(4) + "% - 2px);top:" + top + "px;--cc:var(--c-" + it.channel + ")";
+      // Name only on at least 0.9 day; fitNames drops it if it does not fit.
+      var name = width >= 0.9 ? '<span class="nm' + (it.href ? "" : " soft") + '">' + esc(it.label) + "</span>" : "";
+      var attrs = ' class="' + cls + '" style="' + style + '" title="' + esc(it.title) + '" aria-label="' + esc(it.title) + '"';
+      var inner = name + '<i class="bar"></i>';
+      return it.href ? "<a" + attrs + ' href="' + esc(it.href) + '">' + inner + "</a>" : "<span" + attrs + ">" + inner + "</span>";
+    }
+    // A name is shown only if it fits on its band: never cut, never « … ».
+    function fitNames() {
+      cal.querySelectorAll(".stay .nm").forEach(function (nm) {
+        if (nm.scrollWidth > nm.clientWidth + 0.5) nm.parentNode.removeChild(nm);
+      });
     }
 
-    // Airbnb-style month: one band per stay, from the arrival afternoon to
-    // the departure morning (half cells), split per week row.
+    // Grid of the original screen: week = 22 + lanes × 21 + 5 px, day
+    // numbers on top, bands from the arrival afternoon to the departure
+    // morning (half cells). « Villa + Appart »: Z then M, always both.
     function paintCal() {
       var y = state.y;
       var m = state.m;
       title.textContent = MONTH_FULL[m - 1] + " " + y;
       var first = isoOf(y, m, 1);
+      var after = calc.addDays(isoOf(y, m, dim(y, m)), 1);
       var lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
       var start = calc.addDays(first, -lead);
       var weeks = Math.ceil((lead + dim(y, m)) / 7);
-      var items = calendarStays(state.bien);
-      var html = '<div class="cal-head">' + WEEKDAYS.map(function (d) { return "<span>" + d + "</span>"; }).join("") + "</div>";
+      var biens = TAB_BIENS[state.tab];
+      var combo = biens.length > 1;
+      var lists = biens.map(calendarStays);
+      var any = lists.some(function (list) {
+        return list.some(function (it) { return it.arrival < after && it.departure > first; });
+      });
+      var gutter = combo ? "<span></span>" : "";
+      var html = '<div class="cal-head">' + gutter + WEEKDAYS.map(function (d) { return "<span>" + d + "</span>"; }).join("") + "</div>";
       for (var w = 0; w < weeks; w++) {
         var ws = calc.addDays(start, w * 7);
         var we = calc.addDays(ws, 7);
-        var segs = [];
-        items.forEach(function (it) {
-          if (!(it.arrival < we && it.departure >= ws)) return;
-          var contL = it.arrival < ws;
-          var contR = it.departure >= we;
-          var left = contL ? 0 : calc.nights(ws, it.arrival) + 0.5;
-          var right = contR ? 7 : calc.nights(ws, it.departure) + 0.5;
-          if (right <= left) return;
-          segs.push({ it: it, left: left, right: right, contL: contL, contR: contR });
+        var base = 0;
+        var inis = "";
+        var bands = "";
+        biens.forEach(function (bien, i) {
+          var packed = weekSegs(lists[i], ws, we);
+          if (combo) {
+            var who = BIEN_NAME[bien];
+            inis += '<span class="ini" style="top:' + (22 + base * 21) + 'px" aria-label="' + esc(who[1]) + '" title="' + esc(who[1]) + '">' + who[0] + "</span>";
+          }
+          packed.segs.forEach(function (seg) { bands += bandHtml(seg, 22 + (base + seg.lane) * 21); });
+          base += packed.lanes;
         });
-        segs.sort(function (a, b) { return a.left - b.left; });
-        var lanes = [];
-        segs.forEach(function (seg) {
-          var lane = 0;
-          while (lanes[lane] != null && lanes[lane] > seg.left + 0.01) lane++;
-          lanes[lane] = seg.right;
-          seg.lane = lane;
-        });
-        var laneCount = Math.max(1, lanes.length);
-        var days = "";
+        var days = gutter;
         for (var d = 0; d < 7; d++) {
           var iso = calc.addDays(ws, d);
           var cls = (iso.slice(0, 7) !== first.slice(0, 7) ? " is-out" : "") + (iso === today ? " is-today" : "");
           days += '<span class="cal-day' + cls + '"><b>' + Number(iso.slice(8, 10)) + "</b></span>";
         }
-        var bands = segs.map(function (seg) {
-          var it = seg.it;
-          var width = seg.right - seg.left;
-          var cls = "band ch-" + it.channel + (seg.contL ? " is-cont-l" : "") + (seg.contR ? " is-cont-r" : "");
-          var style = "left:calc(" + (seg.left / 7 * 100).toFixed(4) + "% + 1px);width:calc(" + (width / 7 * 100).toFixed(4) + "% - 2px);top:" + (22 + seg.lane * 21) + "px";
-          var label = width >= 0.9 ? '<span>' + esc(it.label) + "</span>" : "";
-          var attrs = ' class="' + cls + '" style="' + style + '" title="' + esc(it.title) + '" aria-label="' + esc(it.title) + '"';
-          return it.href ? "<a" + attrs + ' href="' + esc(it.href) + '">' + label + "</a>" : "<span" + attrs + ">" + label + "</span>";
-        }).join("");
-        html += '<div class="cal-week" style="height:' + (22 + laneCount * 21 + 5) + 'px"><div class="cal-days">' + days + "</div>" + bands + "</div>";
+        html += '<div class="cal-week" style="height:' + (22 + base * 21 + 5) + 'px"><div class="cal-days">' + days + "</div>" + inis + '<div class="track">' + bands + "</div></div>";
       }
+      if (!any && remote !== null) html += '<p class="vide">Aucune réservation ce mois-ci</p>';
+      cal.className = "cal-v7" + (combo ? " combo" : " solo");
       cal.innerHTML = html;
-      biensBox.querySelectorAll("[data-bien]").forEach(function (b) {
-        b.setAttribute("aria-pressed", b.getAttribute("data-bien") === state.bien ? "true" : "false");
+      fitNames();
+      root.querySelectorAll("[data-tab-bien]").forEach(function (b) {
+        b.setAttribute("aria-selected", b.getAttribute("data-tab-bien") === state.tab ? "true" : "false");
+        b.tabIndex = b.getAttribute("data-tab-bien") === state.tab ? 0 : -1;
       });
     }
 
@@ -506,13 +503,7 @@
     }
 
     function paint() {
-      root.querySelector("[data-cal-view]").hidden = state.view !== "cal";
-      root.querySelector("[data-list-view]").hidden = state.view !== "list";
-      root.querySelectorAll("[data-view]").forEach(function (b) {
-        b.setAttribute("aria-pressed", b.getAttribute("data-view") === state.view ? "true" : "false");
-      });
-      if (state.view === "cal") paintCal();
-      else paintList();
+      paintCal();
       paintStamp(loadMeta);
     }
 
@@ -525,10 +516,8 @@
     }
 
     root.addEventListener("click", function (event) {
-      var view = event.target.closest("[data-view]");
-      if (view) { state.view = view.getAttribute("data-view"); save(); paint(); return; }
-      var bien = event.target.closest("[data-bien]");
-      if (bien) { state.bien = bien.getAttribute("data-bien"); save(); paint(); return; }
+      var tab = event.target.closest("[data-tab-bien]");
+      if (tab) { state.tab = tab.getAttribute("data-tab-bien"); save(); paint(); return; }
       if (event.target.closest("[data-cal-prev]")) { shift(-1); return; }
       if (event.target.closest("[data-cal-next]")) { shift(1); return; }
       if (event.target.closest("[data-cal-today]")) {
@@ -537,6 +526,19 @@
         save();
         paint();
       }
+    });
+    // Tabs: arrow keys move between the four tabs (tablist pattern).
+    var tabsBox = root.querySelector("[data-tabs]");
+    if (tabsBox) tabsBox.addEventListener("keydown", function (event) {
+      if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+      var keys = Object.keys(TAB_BIENS);
+      var next = keys[(keys.indexOf(state.tab) + (event.key === "ArrowRight" ? 1 : keys.length - 1)) % keys.length];
+      state.tab = next;
+      save();
+      paint();
+      var btn = root.querySelector("[data-tab-bien='" + next + "']");
+      if (btn) btn.focus();
+      event.preventDefault();
     });
     var touchX = null;
     var touchY = 0;
@@ -551,7 +553,12 @@
       touchX = null;
       if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) shift(dx < 0 ? 1 : -1);
     }, { passive: true });
-    year.addEventListener("change", paint);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(paint);
+    var resizeTimer = 0;
+    window.addEventListener("resize", function () {
+      window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(paint, 120);
+    });
     refresh.addEventListener("click", function () {
       refresh.disabled = true;
       stamp.textContent = "Mise à jour…";
@@ -567,36 +574,39 @@
       loadStays(one, true);
       loadOthers(one, true);
     });
-    /* « Importer depuis Gmail »: one manual import (no trigger). Waits for
-       the script (Gmail search + Sheet), up to 3 minutes; the button stays
+    /* « Importer Gmail »: one manual import (no trigger). Waits for the
+       script (Gmail search + Sheet), up to 3 minutes; the button stays
        disabled meanwhile (never two imports). Then the stays are re-read. */
     var importBtn = root.querySelector("[data-import]");
+    var importLabel = root.querySelector("[data-import-label]");
     var importNote = root.querySelector("[data-import-note]");
     var importing = false;
-    function plural(n, word) { return n + "\u00A0" + word + (n > 1 ? "s" : ""); }
+    function plural(n, word) { return n + " " + word + (n > 1 ? "s" : ""); }
     if (importBtn) importBtn.addEventListener("click", function () {
       if (importing || !shell.api) return;
       importing = true;
       importBtn.disabled = true;
       importBtn.setAttribute("aria-busy", "true");
-      importBtn.textContent = "Import en cours…";
-      importNote.textContent = "Lecture des e-mails Airbnb et Booking.com…";
+      importLabel.textContent = "Import en cours…";
+      importNote.removeAttribute("data-import-done");
+      importNote.textContent = "Lecture des e-mails Airbnb et Booking…";
       shell.api.post({ action: "import-gmail" }, { timeout: 180000 }).then(function (result) {
         importing = false;
         importBtn.disabled = false;
         importBtn.removeAttribute("aria-busy");
-        importBtn.textContent = "Importer depuis Gmail";
+        importLabel.textContent = "Importer Gmail";
         if (!result.ok) {
           var gmail = result.data && result.data.error === "gmail";
           if (shell.showError) shell.showError(importNote, result, function () { importBtn.click(); }, "save");
-          if (gmail) importNote.firstChild.textContent = "Gmail n’a pas pu être lu (autorisation du script). Prévenez Jedy.";
+          if (gmail && importNote.firstChild) importNote.firstChild.textContent = "Gmail illisible (autorisation). Prévenez Jedy.";
           return;
         }
         var d = result.data || {};
         importNote.setAttribute("data-import-done", "");
         var created = Number(d.created) || 0;
-        importNote.textContent = "Import terminé : " + created + (created > 1 ? "\u00A0séjours créés" : "\u00A0séjour créé")
-          + " · " + (Number(d.updated) || 0) + "\u00A0mis à jour · " + plural(Number(d.cancelled) || 0, "annulé") + ".";
+        // One line at 375 px (admin rule): « Import : … » instead of « Import terminé : … ».
+        importNote.textContent = "Import : " + created + (created > 1 ? " séjours créés" : " séjour créé")
+          + " · " + (Number(d.updated) || 0) + " mis à jour · " + plural(Number(d.cancelled) || 0, "annulé") + ".";
         if (shell.invalidate) shell.invalidate("stays");
         loadStays(paint, true);
         loadOthers(paint, true);

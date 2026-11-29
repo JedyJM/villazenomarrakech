@@ -1059,3 +1059,56 @@ body.page-demandes.zen { padding-bottom: 0; }
 .dem-v2 .statut-sheet button.is-current { background: var(--palmeraie); border-color: var(--palmeraie); color: var(--lin); }
 .dem-v2 .statut-sheet button.ghost { background: var(--chaux); }
 body.page-demandes.zen .load-error { width: auto; margin: 8px 20px 0; padding: 0; font: 400 13px/1.35 var(--z-sans); color: var(--pise); }
+
+/* ---------- Séjours v7 (maquette admin/sejours-nouvelle-v7, validée 28/11 21 h 57) ----------
+   En-tête v3, quatre onglets, calendrier sur la grille de l'écran d'origine
+   (semaine 48 px, 69 px pour Villa + Appart), barres fines 8 px, couleurs de
+   canal adoucies sur cet écran seulement. Écarts validés gardés : ligne
+   « Mis à jour… / Actualiser » à 11,5 px (règle .sync d'origine). */
+body.page-sejours.zen { padding-bottom: calc(var(--nav) + 8px); }
+.sej-v7 .head-v2 { display: flex; flex-direction: column; gap: 12px; padding: 8px 0 4px; }
+.sej-v7 .head-v2 .hd { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.sej-v7 .head-v2 h1 { font: 400 30px/1 var(--z-serif); color: var(--encre); letter-spacing: -0.02em; white-space: nowrap; margin: 0; flex: none; }
+.sej-v7 .head-v2 .act { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: stretch; }
+.sej-v7 .btn-main, .sej-v7 .btn-sec {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 44px; width: 100%; min-width: 0;
+  padding: 0 8px; border-radius: 22px; font: 500 13px/1 var(--z-sans); white-space: nowrap; text-decoration: none; cursor: pointer;
+}
+.sej-v7 .btn-main { background: var(--palmeraie); color: var(--lin); border: 1px solid var(--palmeraie); }
+.sej-v7 .btn-sec { background: var(--pise-08); color: var(--pise); border: 1px solid var(--pise); }
+.sej-v7 .btn-sec:disabled { opacity: .6; }
+.sej-v7 .btn-main svg, .sej-v7 .btn-sec svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.sej-v7 .import-note { margin: 0; font: 400 12px/1.35 var(--z-sans); color: var(--taupe); white-space: nowrap; text-align: center; }
+.sej-v7 .import-note:empty { display: none; }
+.sej-v7 .tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); height: 44px; border-bottom: var(--z-line); margin: 4px 0 6px; }
+.sej-v7 .tabs button { position: relative; height: 44px; min-width: 0; padding: 0 1px; border: 0; background: none; font: 500 12px/1 var(--z-sans); color: var(--taupe); white-space: nowrap; cursor: pointer; }
+.sej-v7 .tabs button[aria-selected="true"] { color: var(--encre); }
+.sej-v7 .tabs button[aria-selected="true"]::after { content: ""; position: absolute; left: 10%; right: 10%; bottom: -1px; height: 2px; background: var(--pise); border-radius: 1px; }
+.sej-v7 .cal-nav { grid-template-columns: 44px 1fr 44px; height: 44px; margin: 4px 0 2px; }
+.sej-v7 .cal-arrow { width: 44px; height: 44px; cursor: pointer; }
+.sej-v7 .cal-title { font: 400 20px/1 var(--z-serif); letter-spacing: -0.02em; min-height: 44px; color: var(--encre); cursor: pointer; }
+.cal-v7 {
+  --g: 0px; background: var(--lin); border: var(--z-line); border-radius: 6px; padding: 4px 8px 2px; overflow: hidden; touch-action: pan-y;
+  --c-airbnb: #BC8670; --c-booking: #74836F; --c-direct: #C9AE86; --c-agences: #A89B8C; --c-famille: #C79A86; --c-autre: #B9AFA2;
+}
+.cal-v7.combo { --g: 26px; }
+.cal-v7 .cal-head, .cal-v7 .cal-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.cal-v7.combo .cal-head, .cal-v7.combo .cal-days { grid-template-columns: var(--g) repeat(7, minmax(0, 1fr)); }
+.cal-v7 .cal-head span { text-align: center; font: 600 12px/18px var(--z-sans); letter-spacing: .12em; color: var(--taupe); white-space: nowrap; text-indent: .12em; }
+.cal-v7 .cal-week { position: relative; border-top: 1px solid rgba(35, 31, 27, .07); min-width: 0; }
+.cal-v7 .cal-days { position: absolute; inset: 0; }
+.cal-v7 .cal-day { display: flex; justify-content: center; padding-top: 3px; }
+.cal-v7 .cal-day + .cal-day { border-left: 1px solid rgba(35, 31, 27, .04); }
+.cal-v7 .cal-day b { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font: 500 12px/1 var(--z-sans); font-variant-numeric: tabular-nums; color: var(--taupe); }
+.cal-v7 .cal-day.is-out b { color: #B8AC9C; }
+.cal-v7 .cal-day.is-today b { background: var(--pise); color: var(--lin); font-weight: 600; }
+.cal-v7 .ini { position: absolute; left: 0; width: var(--g); height: 21px; display: flex; align-items: center; justify-content: flex-start; font: 600 12px/1 var(--z-sans); letter-spacing: .14em; color: #A89B8C; }
+.cal-v7 .track { position: absolute; left: var(--g); right: 0; top: 0; bottom: 0; overflow: hidden; }
+.cal-v7 .stay { position: absolute; height: 21px; z-index: 1; display: block; text-decoration: none; color: var(--encre); min-width: 0; overflow: hidden; }
+.cal-v7 .stay .nm { position: absolute; left: 3px; right: 2px; top: 0; font: 500 12px/12px var(--z-sans); color: var(--encre); white-space: nowrap; overflow: hidden; text-overflow: clip; }
+.cal-v7 .stay .nm.soft { color: var(--taupe); font-weight: 400; }
+.cal-v7 .stay .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 8px; border-radius: 4px; background: var(--cc); }
+.cal-v7 .stay.cl .bar { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.cal-v7 .stay.cr .bar { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.cal-v7 .vide { font: 400 12px/1 var(--z-sans); color: var(--taupe); text-align: center; padding: 8px 0 10px; white-space: nowrap; }
+body.page-sejours.zen .load-error { font: 400 13px/1.35 var(--z-sans); color: var(--pise); }

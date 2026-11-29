@@ -313,7 +313,7 @@ test("5. home: renamed tiles (verb + object), Wi-Fi & TV and Loisirs cards, « M
     await shot(page, "func-5-loisirs.png");
     // Another page: the shared bottom bar says « Mehdi » too.
     await page.goto(srv.origin + "/guest/menage.html");
-    assert.equal((await page.locator(".bottom-nav [data-guest-whatsapp]").innerText()).trim(), "Mehdi");
+    assert.equal((await page.locator(".app > .nav [data-guest-whatsapp]").innerText()).trim(), "Mehdi"); // Services au nouveau design (29/11)
     assert.equal((await page.locator("h1").innerText()).trim(), "Services");
   } finally { await G.ctx.close(); }
 });

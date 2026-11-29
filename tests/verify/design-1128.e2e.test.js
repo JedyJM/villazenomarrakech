@@ -426,3 +426,22 @@ test("Transfert : transfert.html#ville ouvre En ville ; Apps Script lent (6 s) :
     assert.deepEqual(P.errors, []);
   } finally { await P.ctx.close(); }
 });
+
+for (const [name, w, h] of [["iPhone 16", 390, 844], ["iPhone SE", 375, 667], ["Safari SE réel", 375, 549]]) {
+  test("Services maquette " + name + " : un écran (note ouverte comprise), choix dessinés, phrase de confirmation sous le bouton", async () => {
+    const { ctx, page, errors } = await open(w, h, "/guest/menage.html");
+    const fit = () => page.evaluate(() => { const s = document.querySelector(".screen"); return { scroll: s.scrollHeight - s.clientHeight, x: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      under: Math.round(document.querySelector(".foot .confirm").getBoundingClientRect().bottom - document.querySelector(".app > .nav").getBoundingClientRect().top) }; });
+    let f = await fit(); assert.equal(f.scroll, 0); assert.equal(f.x, 0); assert.ok(f.under <= 0, "phrase au-dessus de la barre");
+    assert.equal(await page.locator("input[name='scope'][value='maison']").isChecked(), true);
+    await page.click("label.pick:has(input[value='chambres'])");
+    assert.equal(await page.locator("input[name='scope'][value='chambres']").isChecked(), true);
+    assert.equal(await page.locator("label.pick:has(input[value='chambres']) .ok").isVisible(), true);
+    assert.equal(await page.locator("label.pick:has(input[value='maison']) .ok").isVisible(), false);
+    await page.click("[data-comment-toggle]");
+    f = await fit(); assert.equal(f.scroll, 0, "note ouverte : un écran"); assert.ok(f.under <= 0);
+    assert.equal(await page.locator(".app > .nav [data-guest-whatsapp]").count(), 1);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+}

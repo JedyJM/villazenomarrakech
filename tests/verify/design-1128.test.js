@@ -295,3 +295,17 @@ test("Transfert (maquettes tr-*.html) : onglets illustrés, N° de vol, case Voy
   assert.doesNotMatch(html.slice(html.indexOf("<script>")), /data-step|transferTouched|cityTouched/, "l'habillage ne touche ni aux compteurs ni au préremplissage");
   noSecret("guest/transfert.html", html.replace(/<svg[\s\S]*?<\/svg>/g, ""));
 });
+
+test("Services (maquette services.html) : carte Ménage, choix dessinés, phrase sous le bouton, crochets conservés", () => {
+  const html = read("guest/menage.html");
+  for (const f of ["zeno.css", "zeno-services.css", "zeno-barre.css", "zeno-pages.css", "menage.css", "shell.css"]) assert.ok(html.includes('href="systeme/' + f + "?v="), f);
+  const pic = (f, cls) => read("guest/systeme/pictos/plume/" + f + ".svg").trim().replace("<svg ", '<svg class="' + cls + '" aria-hidden="true" ');
+  assert.ok(html.includes('<div class="card heat gap">' + pic("accueil-services", "plume-h") + "<div><strong>Ménage</strong><span>Équipe sur place, de 9 h à 17 h</span></div></div>"), "carte Ménage");
+  const picks = [...html.matchAll(/<label class="pick"><input type="radio" name="scope" value="([a-z]+)" data-label="([^"]+)"( checked)?><span class="ok">[\s\S]*?<\/span>(<svg class="plume-p"[\s\S]*?<\/svg>)([^<]+)<\/label>/g)];
+  assert.deepEqual(picks.map((m) => [m[1], m[2], !!m[3], m[5]]), [["maison", "Toute la maison", true, "Toute la maison"], ["chambres", "Chambres uniquement", false, "Chambres uniquement"]]);
+  picks.forEach((m, i) => assert.equal(m[4], pic(["services-maison", "services-chambres"][i], "plume-p")));
+  for (const s of ['<h1 class="page-title">Services</h1>', "Demander le ménage", "À nettoyer", "Ajouter une note", "Une précision pour l’équipe ? (facultatif)", '<p class="confirm">Nous vous confirmerons votre demande très rapidement.</p>']) assert.ok(html.includes(s), s);
+  for (const sel of ["data-menage-form", "data-request-page", 'data-panel="form"', "data-confirm", "data-confirm-list", "data-errors", 'id="date" name="date"', 'id="time" name="time"', "data-comment-toggle", "data-comment", 'id="comment" name="comment"']) assert.ok(html.includes(sel), sel);
+  assert.match(html, /<script src="js\/guest-shell\.js\?v=[0-9a-z]+" data-home="\.\/" data-variant="systeme"><\/script>/);
+  noSecret("guest/menage.html", html.replace(/<svg[\s\S]*?<\/svg>/g, ""));
+});

@@ -50,3 +50,24 @@ test("Séjours v7 : en-tête, quatre onglets, plus de Liste ni de légende, coul
   for (const c of ["#BC8670", "#74836F", "#C9AE86", "#A89B8C", "#C79A86", "#B9AFA2"]) assert.ok(css.includes(c), c);
   assert.match(css, /\.cal-v7 \.stay \.bar \{[^}]*height: 8px/);
 });
+
+// F5 (Jedy 29/11 21:12) : retouche Demandes v2b, pictos plume de l'Accueil.
+test("Demandes v2b : pictos plume réemployés, actif palmeraie, rayons 6 px, plus de rose, MAD", () => {
+  const js = read("admin/js/demandes.js");
+  const css = read("admin/css/admin.css");
+  const seg = css.slice(css.indexOf("/* ---------- Demandes v2 (maquette"), css.indexOf("/* ---------- Séjours v7"));
+  assert.doesNotMatch(js, /var ICONS|<svg viewBox="0 0 24 24"|req-dh/);
+  assert.match(js, /class="req-ico req-ico--' \+ \(PICTOS\[kind\] \? kind : "menage"\)/);
+  assert.match(js, /<span class="req-mad"> · /);
+  const plume = { dinner: "restauration", flame: "accueil-piscine", flower: "accueil-massages", car: "accueil-transfert", breakfast: "resto-petit-dejeuner", quad: "exp-quad", menage: "services" };
+  for (const [kind, file] of Object.entries(plume)) {
+    // URL littérale (WebKit ne peint pas toujours un masque passé par var()).
+    assert.match(seg, new RegExp("\\.req-ico--" + kind + "::before \\{ -webkit-mask: url\\(\\.\\./\\.\\./guest/systeme/pictos/plume/" + file + "\\.svg\\)"), kind);
+    assert.ok(fs.existsSync(path.join(ROOT, "guest/systeme/pictos/plume", file + ".svg")), file);
+  }
+  assert.match(seg, /\.filters button\[aria-pressed="true"\] \{ background: var\(--palmeraie\); border-color: var\(--palmeraie\); color: var\(--lin\)/);
+  assert.match(seg, /\.status-envoyee \{ background: var\(--lin\); border: var\(--z-line\); color: var\(--taupe\); \}/);
+  assert.match(seg, /\.req-actions \.is-on \{ background: var\(--palmeraie\)/);
+  assert.match(seg, /\.req-ico \{[^}]*background: none; color: var\(--encre\);/);
+  assert.doesNotMatch(seg, /border-radius: (22|11|8)px|pise-08|pise-15/);
+});

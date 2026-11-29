@@ -148,6 +148,35 @@ for (const [w, h] of [[390, 844], [375, 667]]) {
       assert.ok(v.hscroll <= 0, "aucun débordement horizontal");
       assert.equal(v.badge, "3");
       assert.deepEqual(v.nav, ["Aujourd’hui", "Demandes*", "Séjours", "Stats", "Réglages"]);
+      // F5 v2b : actif palmeraie, rayons 6 px, badge Envoyée sans rose, pictos plume peints en encre.
+      const s2b = await P.page.evaluate(() => {
+        const cs = (sel) => getComputedStyle(document.querySelector(sel));
+        return {
+          active: cs("[data-filter][aria-pressed='true']").backgroundColor,
+          radius: [cs("[data-filter]").borderRadius, cs("[data-refresh]").borderRadius, cs("[data-list] .req-chip").borderRadius],
+          env: cs("[data-list] .status-envoyee").backgroundColor + "|" + cs("[data-list] .status-envoyee").borderTopColor,
+          icoBg: cs("[data-list] .req-ico").backgroundColor,
+          icos: [...document.querySelectorAll("[data-list] .req-ico")].map((e) => e.className.replace("req-ico req-ico--", "")),
+        };
+      });
+      assert.equal(s2b.active, "rgb(47, 59, 47)");
+      assert.deepEqual(s2b.radius, ["6px", "6px", "6px"]);
+      assert.equal(s2b.env, "rgb(251, 248, 243)|rgb(228, 216, 198)", "badge Envoyée : fond lin, filet sable (plus de rose)");
+      assert.equal(s2b.icoBg, "rgba(0, 0, 0, 0)", "plus de pastille derrière le picto");
+      assert.deepEqual(s2b.icos, ["dinner", "flame", "breakfast"]);
+      await P.page.waitForTimeout(400);
+      for (const [i, ico] of (await P.page.locator("[data-list] .req-ico").all()).entries()) {
+        const png = (await ico.screenshot()).toString("base64");
+        const dark = await P.page.evaluate(async (src) => {
+          const img = new Image(); img.src = "data:image/png;base64," + src; await img.decode();
+          const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+          const g = c.getContext("2d"); g.drawImage(img, 0, 0);
+          const px = g.getImageData(0, 0, c.width, c.height).data; let n = 0;
+          for (let k = 0; k < px.length; k += 4) if (px[k] + px[k + 1] + px[k + 2] < 300) n++;
+          return n;
+        }, png);
+        assert.ok(dark > 40, "picto plume « " + s2b.icos[i] + " » réellement dessiné (" + dark + " px sombres)");
+      }
       assert.deepEqual(await P.page.evaluate(oneLine, DEM_TEXTS), []);
       assert.deepEqual(await P.page.evaluate(targets, "main [data-filter], main [data-refresh]"), []);
       // Ligne ouverte : trois actions de 44 px, Relancer = lien wa.me (rien n'est envoyé).

@@ -733,7 +733,9 @@ body.page-today.zen { padding-bottom: 0; }
 .today-v2 .wtot b { font: 500 14px/1 var(--z-sans); color: var(--encre); }
 body.page-today.zen .load-error { width: auto; margin: 8px 20px 0; padding: 0; font: 400 13px/1.35 var(--z-sans); color: var(--pise); }
 
-/* ---------- Demandes v2 (maquette admin/demandes-v2, validée 28/11 20 h 26) ---------- */
+/* ---------- Demandes v2 (maquette admin/demandes-v2, validée 28/11 20 h 26) ----------
+   + retouche v2b (maquette admin/demandes-v2b, validée 29/11 21 h 12) : actif palmeraie,
+   rayons 6 px, plus de rose (badge Envoyée, pastille d'icône), pictos plume, MAD. */
 body.page-demandes.zen { padding-bottom: 0; }
 .dem-v2 { flex: 1; display: flex; flex-direction: column; gap: 16px; padding: 8px 20px calc(20px + var(--nav)); width: 100%; max-width: 520px; margin: 0 auto; }
 .dem-v2 [hidden] { display: none !important; }
@@ -742,15 +744,15 @@ body.page-demandes.zen { padding-bottom: 0; }
 .dem-v2 .filters { display: flex; flex-wrap: nowrap; gap: 8px; min-width: 0; }
 .dem-v2 .filters button {
   position: relative; flex: none; display: inline-flex; align-items: center; gap: 6px;
-  height: 44px; padding: 0 12px; border: var(--z-line); border-radius: 22px; background: var(--lin);
+  height: 44px; padding: 0 12px; border: var(--z-line); border-radius: var(--z-r); background: var(--lin);
   font: 500 13px/1 var(--z-sans); color: var(--encre); white-space: nowrap; cursor: pointer;
 }
-.dem-v2 .filters button[aria-pressed="true"] { background: var(--encre); border-color: var(--encre); color: var(--lin); font-weight: 500; }
+.dem-v2 .filters button[aria-pressed="true"] { background: var(--palmeraie); border-color: var(--palmeraie); color: var(--lin); font-weight: 500; }
 .dem-v2 .filters .count {
   display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 5px;
   border-radius: 10px; background: var(--pise); color: var(--lin); font: 600 12px/20px var(--z-sans);
 }
-.dem-v2 .filters button[aria-pressed="true"] .count { background: var(--lin); color: var(--encre); }
+.dem-v2 .filters button[aria-pressed="true"] .count { background: var(--lin); color: var(--palmeraie); }
 .dem-v2 .dem-list { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .dem-v2 .req-block { display: flex; flex-direction: column; gap: 8px; margin: 0; min-width: 0; }
 .dem-v2 .kicker { margin: 0 0 0; font: 500 12px/1.2 var(--z-sans); letter-spacing: .1em; text-transform: uppercase; color: var(--taupe); white-space: nowrap; }
@@ -764,40 +766,52 @@ body.page-demandes.zen { padding-bottom: 0; }
 .dem-v2 .req-card > div:first-child .req-row { border-top: 0; }
 .dem-v2 .req-ico {
   grid-row: 1 / span 5; align-self: center; display: grid; place-items: center; width: 40px; height: 40px;
-  border-radius: var(--z-r); background: var(--pise-08); color: var(--pise);
+  background: none; color: var(--encre);
 }
-.dem-v2 .req-ico svg { width: 20px; height: 20px; stroke-width: 1.5; }
+/* Pictos plume (fichiers de l'Accueil invité, réemployés tels quels) dessinés en
+   encre par masque ; taille et position reprennent le cadrage 36 px des
+   fichiers normalisés de la maquette v2b (même tracé, viewBox recadré). */
+.dem-v2 .req-ico::before {
+  content: ""; display: block; width: 36px; height: 36px; background: currentColor;
+}
+.dem-v2 .req-ico--dinner::before { -webkit-mask: url(../../guest/systeme/pictos/plume/restauration.svg) 0 0 / 36px 36px no-repeat; mask: url(../../guest/systeme/pictos/plume/restauration.svg) 0 0 / 36px 36px no-repeat; }
+.dem-v2 .req-ico--flame::before { -webkit-mask: url(../../guest/systeme/pictos/plume/accueil-piscine.svg) -0.23px -0.21px / 36.48px 36.48px no-repeat; mask: url(../../guest/systeme/pictos/plume/accueil-piscine.svg) -0.23px -0.21px / 36.48px 36.48px no-repeat; }
+.dem-v2 .req-ico--flower::before { -webkit-mask: url(../../guest/systeme/pictos/plume/accueil-massages.svg) -0.68px -0.68px / 37.39px 37.39px no-repeat; mask: url(../../guest/systeme/pictos/plume/accueil-massages.svg) -0.68px -0.68px / 37.39px 37.39px no-repeat; }
+.dem-v2 .req-ico--car::before { -webkit-mask: url(../../guest/systeme/pictos/plume/accueil-transfert.svg) -0.99px -0.69px / 37.7px 37.7px no-repeat; mask: url(../../guest/systeme/pictos/plume/accueil-transfert.svg) -0.99px -0.69px / 37.7px 37.7px no-repeat; }
+.dem-v2 .req-ico--breakfast::before { -webkit-mask: url(../../guest/systeme/pictos/plume/resto-petit-dejeuner.svg) 0.72px -0.54px / 37.13px 37.13px no-repeat; mask: url(../../guest/systeme/pictos/plume/resto-petit-dejeuner.svg) 0.72px -0.54px / 37.13px 37.13px no-repeat; }
+.dem-v2 .req-ico--quad::before { -webkit-mask: url(../../guest/systeme/pictos/plume/exp-quad.svg) 2.2px 2px / 32.03px 32.03px no-repeat; mask: url(../../guest/systeme/pictos/plume/exp-quad.svg) 2.2px 2px / 32.03px 32.03px no-repeat; }
+.dem-v2 .req-ico--menage::before { -webkit-mask: url(../../guest/systeme/pictos/plume/services.svg) 0 0 / 36px 36px no-repeat; mask: url(../../guest/systeme/pictos/plume/services.svg) 0 0 / 36px 36px no-repeat; }
 .dem-v2 .req-title, .dem-v2 .req-meta, .dem-v2 .req-price, .dem-v2 .req-staff { white-space: nowrap; overflow: hidden; text-overflow: clip; }
 .dem-v2 .req-title { grid-column: 2; grid-row: 1; min-width: 0; font: 500 14px/1.25 var(--z-sans); letter-spacing: 0; }
 .dem-v2 .req-meta { grid-column: 2 / 4; grid-row: auto; min-width: 0; font: 400 12px/1.35 var(--z-sans); color: var(--taupe); }
 .dem-v2 .req-foot { grid-column: 2 / 4; grid-row: auto; min-width: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; overflow: hidden; font: 500 13px/1.2 var(--z-sans); }
 .dem-v2 .req-price { flex: none; font: 500 13px/1.2 var(--z-sans); font-variant-numeric: tabular-nums; overflow: visible; }
-.dem-v2 .req-dh { color: var(--taupe); font: 400 12px/1.2 var(--z-sans); }
+.dem-v2 .req-mad { color: var(--taupe); font: 400 12px/1.2 var(--z-sans); }
 .dem-v2 .req-staff { flex: 0 1 auto; min-width: 0; margin-left: auto; font: 500 13px/1.2 var(--z-sans); text-align: right; }
 .dem-v2 .req-staff-confirm { font: 500 12px/1.2 var(--z-sans); color: var(--taupe); }
 .dem-v2 .req-row .req-chip {
   grid-column: 3; grid-row: 1; justify-self: end; align-self: baseline;
-  display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 11px;
+  display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: var(--z-r);
   font: 500 12px/1 var(--z-sans); letter-spacing: 0; text-transform: none; white-space: nowrap;
 }
-.dem-v2 .status-envoyee { background: var(--pise-15); color: var(--pise); }
+.dem-v2 .status-envoyee { background: var(--lin); border: var(--z-line); color: var(--taupe); }
 .dem-v2 .status-confirmee { background: var(--palm-15); color: var(--palmeraie); }
 .dem-v2 .status-terminee { background: var(--sable); color: var(--taupe); }
 .dem-v2 .status-annulee { background: transparent; color: var(--taupe); box-shadow: inset 0 0 0 1px var(--sable); }
 .dem-v2 .req-actions { display: grid; grid-template-columns: 1.25fr .85fr .7fr; gap: 8px; padding: 0 10px 14px 60px; }
 .dem-v2 .req-actions button, .dem-v2 .req-actions a {
   display: flex; align-items: center; justify-content: center; height: 44px; min-width: 0; padding: 0 4px;
-  border-radius: 22px; border: var(--z-line); background: var(--lin); color: var(--encre);
+  border-radius: var(--z-r); border: var(--z-line); background: var(--lin); color: var(--encre);
   font: 500 13px/1 var(--z-sans); text-decoration: none; white-space: nowrap; cursor: pointer;
 }
-.dem-v2 .req-actions .is-on { background: var(--pise-15); border-color: transparent; color: var(--pise); }
+.dem-v2 .req-actions .is-on { background: var(--palmeraie); border-color: var(--palmeraie); color: var(--lin); }
 .dem-v2 .empty { padding: 18px 4px; font: 400 14px/1.3 var(--z-sans); color: var(--taupe); white-space: nowrap; }
 .dem-v2 .form-error { font: 400 13px/1.35 var(--z-sans); color: var(--pise); }
 .dem-v2 .under { display: flex; flex-direction: column; gap: 8px; }
 .dem-v2 .sync-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
 .dem-v2 .sync-row [data-stamp] { font: 400 12px/1 var(--z-sans); color: var(--taupe); white-space: nowrap; }
 .dem-v2 .sync-row button {
-  flex: none; height: 44px; padding: 0 16px; border: var(--z-line); border-radius: 22px; background: var(--lin);
+  flex: none; height: 44px; padding: 0 16px; border: var(--z-line); border-radius: var(--z-r); background: var(--lin);
   font: 500 13px/1 var(--z-sans); color: var(--encre); white-space: nowrap; cursor: pointer; text-decoration: none;
 }
 .dem-v2 .sync-row button:disabled { opacity: .55; }
@@ -805,13 +819,13 @@ body.page-demandes.zen { padding-bottom: 0; }
 .dem-v2 .statut-back { position: fixed; inset: 0; z-index: 70; background: rgba(35, 31, 27, .28); border: 0; padding: 0; }
 .dem-v2 .statut-sheet {
   position: fixed; left: 16px; right: 16px; bottom: calc(var(--nav) + 16px); z-index: 71;
-  display: flex; flex-direction: column; gap: 8px; background: var(--lin); border: var(--z-line); border-radius: 8px; padding: 16px;
+  display: flex; flex-direction: column; gap: 8px; background: var(--lin); border: var(--z-line); border-radius: var(--z-r); padding: 16px;
   max-width: 488px; margin: 0 auto;
 }
 .dem-v2 .statut-sheet .kicker { margin-bottom: 4px; }
 .dem-v2 .statut-list { display: flex; flex-direction: column; gap: 8px; }
 .dem-v2 .statut-sheet button {
-  width: 100%; height: 44px; border-radius: 22px; border: var(--z-line); background: var(--lin); color: var(--encre);
+  width: 100%; height: 44px; border-radius: var(--z-r); border: var(--z-line); background: var(--lin); color: var(--encre);
   font: 500 15px/1 var(--z-sans); white-space: nowrap; cursor: pointer;
 }
 .dem-v2 .statut-sheet button.is-current { background: var(--palmeraie); border-color: var(--palmeraie); color: var(--lin); }

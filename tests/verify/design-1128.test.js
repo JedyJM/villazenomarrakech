@@ -351,3 +351,22 @@ test("Massages & soins (maquettes ms-*.html) : onglets courts, ligne nom / horlo
   assert.doesNotMatch(html.replace(/<svg[\s\S]*?<\/svg>/g, ""), /\bDH\b/);
   noSecret("guest/massage.html", html.replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<dialog[\s\S]*?<\/dialog>/, ""));
 });
+
+test("Expériences (maquettes exp-quad / exp-cheval) : titre, sous-titre, onglets illustrés sans prix, lignes « Pour 1 / 2 personnes · 1 h · prix », Cheval sans total, phrase sous le bouton", () => {
+  const html = read("guest/activites.html");
+  for (const f of ["zeno.css", "zeno-services.css", "zeno-formulaire.css", "zeno-options.css", "zeno-barre.css", "zeno-pages.css", "activites.css", "shell.css"]) assert.ok(html.includes('href="systeme/' + f + "?v="), f);
+  assert.match(html, /<h1 class="page-title">Expériences<\/h1>/); assert.ok(html.includes('<p class="page-lead">Prise en charge à la villa</p>'));
+  const pic = (f) => read("guest/systeme/pictos/plume/" + f + ".svg").trim().replace("<svg ", '<svg class="plume-t" aria-hidden="true" ');
+  const tabs = [...html.matchAll(/<label class="meal-tab" role="tab"><input type="radio" name="activity" value="([a-z]+)" data-label="([^"]+)" data-duration="([^"]*)" data-sentence="[^"]+"(?: checked)?>(<svg class="plume-t"[\s\S]*?<\/svg>)<strong>([^<]+)<\/strong><\/label>/g)];
+  assert.deepEqual(tabs.map((m) => [m[1], m[2], m[3], m[5]]), [["quad", "Excursion en quad", "1 heure", "Quad"], ["dromadaire", "Balade à dos de dromadaire", "1 heure", "Dromadaire"], ["cheval", "Balade à cheval", "", "Cheval"]], "valeurs envoyées inchangées");
+  tabs.forEach((m, i) => assert.equal(m[4], pic(["exp-quad", "accueil-experiences", "exp-cheval"][i])));
+  assert.doesNotMatch(html.slice(html.indexOf('class="meal-tabs"'), html.indexOf('data-mix="quad"')), /MAD|Sur demande/, "onglets sans prix");
+  const rows = [...html.matchAll(/<span class="t">(Pour \d personnes?)<small>([^<]+)<\/small><\/span><span class="stepper"><button type="button" data-count="([a-z0-9]+)"/g)].map((m) => [m[1], m[2], m[3]]);
+  assert.deepEqual(rows, [["Pour 1 personne", "1 h · 300 MAD", "quad1"], ["Pour 2 personnes", "1 h · 350 MAD", "quad2"], ["Pour 1 personne", "1 h · 200 MAD", "drom1"], ["Pour 2 personnes", "1 h · 250 MAD", "drom2"]]);
+  for (const [n, p, s, wa] of [["quad1", 300, 1, "Quads 1 personne"], ["quad2", 350, 2, "Quads 2 personnes"], ["drom1", 200, 1, "Dromadaires 1 personne"], ["drom2", 250, 2, "Dromadaires 2 personnes"]]) assert.ok(html.includes(`name="${n}" value="0" data-price="${p}" data-seats="${s}" data-wa="${wa}"`), n);
+  assert.match(html, /<div class="optlist gap" data-horse-people hidden><div class="opt"><span class="t">Nombre de personnes<\/span>[\s\S]*?data-count="riders"[\s\S]*?name="riders" value="1"/);
+  for (const s of ["Ajouter une note", "Une précision ? (facultatif)", "<span>Total estimé</span>", '<p class="cash">En espèces, la veille, auprès de l’agent de sécurité.</p>']) assert.ok(html.includes(s), s);
+  for (const sel of ["data-activity-form", "data-request-page", 'data-panel="form"', "data-confirm", "data-confirm-list", "data-errors", 'id="date" name="date"', 'id="time" name="time"', "data-price-box", "data-price-total", "data-price-break", "data-comment-toggle", "data-comment", 'id="comment" name="comment"']) assert.ok(html.includes(sel), sel);
+  assert.doesNotMatch(html.replace(/<svg[\s\S]*?<\/svg>/g, ""), /\bDH\b/);
+  noSecret("guest/activites.html", html.replace(/<svg[\s\S]*?<\/svg>/g, ""));
+});

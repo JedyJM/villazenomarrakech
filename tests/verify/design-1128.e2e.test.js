@@ -538,3 +538,30 @@ test("Massages : Épilation envoyée, charge utile compatible (soins[], people p
     assert.deepEqual(P.errors, []);
   } finally { await P.ctx.close(); }
 });
+
+for (const [name, w, h] of [["iPhone 16", 390, 844], ["iPhone SE", 375, 667], ["Safari SE réel", 375, 549]]) {
+  test("Expériences maquette " + name + " : un écran par onglet, Quad / Dromadaire avec total MAD, Cheval sans total", async () => {
+    const { ctx, page, errors } = await open(w, h, "/guest/activites.html");
+    const fit = async (label) => { const f = await page.evaluate(() => { const s = document.querySelector(".screen"); return { scroll: s.scrollHeight - s.clientHeight, x: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      under: Math.round(document.querySelector(".foot .cash").getBoundingClientRect().bottom - document.querySelector(".app > .nav").getBoundingClientRect().top) }; });
+      assert.equal(f.scroll, 0, label); assert.equal(f.x, 0, label); assert.ok(f.under <= 0, label + " (" + f.under + ")"); };
+    assert.equal(await page.locator("[data-mix='quad']").isVisible(), true, "Quad ouvert par défaut (maquette)");
+    await page.click("[data-count='quad1'][data-dir='1']"); await page.click("[data-count='quad2'][data-dir='1']");
+    assert.equal(await page.locator("[data-sum-shown]").innerText(), "650 MAD");
+    await fit("Quad");
+    await page.click("label.meal-tab:has(input[value='dromadaire'])");
+    assert.equal(await page.locator("[data-mix='dromadaire']").isVisible(), true);
+    await page.click("[data-count='drom2'][data-dir='1']");
+    assert.equal(await page.locator("[data-sum-shown]").innerText(), "250 MAD");
+    await fit("Dromadaire");
+    await page.click("label.meal-tab:has(input[value='cheval'])");
+    assert.equal(await page.locator("[data-horse-people]").isVisible(), true);
+    assert.equal(await page.locator("[data-price-box]").isHidden(), true, "Cheval : pas de total");
+    await page.click("[data-count='riders'][data-dir='1']");
+    assert.equal(await page.locator("[data-riders-count]").innerText(), "2");
+    await page.click("[data-comment-toggle]");
+    await fit("Cheval + note");
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+}

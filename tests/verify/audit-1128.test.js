@@ -49,8 +49,9 @@ test("audit 28/11 point 8: service pages show MAD instead of DH, prices unchange
   const pairs = [...massage.matchAll(/data-price="(\d+)">\n<button[^>]*>.*?(?:<span class="pd">|<small>)(\d+) MAD/g)];
   assert.equal(pairs.length, 22);
   for (const m of pairs) assert.equal(m[1], m[2]);
-  const exp = [...activites.matchAll(/<span class="(?:pick|mix)-price">(\d+) MAD<\/span>/g)].map((m) => Number(m[1]));
-  assert.deepEqual(exp, [300, 200, 300, 350, 200, 250], "experience prices unchanged");
+  // Expériences au nouveau design (29/11) : onglets sans prix, prix sur les lignes « Pour 1 / 2 personnes · 1 h ».
+  const exp = [...activites.matchAll(/<small>1 h · (\d+) MAD<\/small>/g)].map((m) => Number(m[1]));
+  assert.deepEqual(exp, [300, 350, 200, 250], "experience prices unchanged");
   assert.match(read("guest/recap.html"), /Taux appliqué&nbsp;: 1&nbsp;€ = 10&nbsp;MAD/);
   assert.match(read("guest/transfert.html"), /Siège bébé<small class="baby-hint">50 MAD le siège<\/small>/);
   const req = read("guest/js/requests.js");

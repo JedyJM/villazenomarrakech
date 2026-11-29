@@ -53,9 +53,9 @@
   var others = null;
   function loadOthers(done, force) {
     if (!shell.cachedGet) { others = others || []; done(); return; }
-    shell.cachedGet("stays-stats", "action=stays-stats", function (data) {
+    shell.cachedGet("stays-stats", "action=stays-stats", function (data, meta) {
       others = (data && data.ok && data.stays) || others || [];
-      done();
+      done(meta || {});
     }, { force: !!force, valid: hasTotals });
   }
 
@@ -1279,7 +1279,7 @@
     if (page === "email") loadStays(bootEmail);
   }
 
-  window.AdminStays = { find: findStay, load: loadStays, all: allStays, sourceLabel: sourceLabel, channelOf: channelOf, sheet: sheetStay, post: postScript, testFlag: testFlag, showFailure: showFailure };
+  window.AdminStays = { find: findStay, load: loadStays, all: allStays, loadOthers: loadOthers, others: function () { return realOnly(others || []); }, sourceLabel: sourceLabel, channelOf: channelOf, sheet: sheetStay, post: postScript, testFlag: testFlag, showFailure: showFailure };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();

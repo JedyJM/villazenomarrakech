@@ -1078,6 +1078,15 @@
     var names = { breakfast: "Petit-déjeuner", lunch: "Déjeuner", dinner: "Dîner" };
     var windows = { breakfast: [7 * 60, 11 * 60 + 30], lunch: [12 * 60, 15 * 60 + 30], dinner: [19 * 60, 21 * 60] };
     var maxCount = 16;
+    var MAX_SALADS = 2;
+    function paintSaladLimit() {
+      var full = form.querySelectorAll("[data-salad][aria-pressed='true']").length >= MAX_SALADS;
+      form.querySelectorAll("[data-salad]").forEach(function (button) {
+        var blocked = full && button.getAttribute("aria-pressed") !== "true";
+        if (blocked) button.setAttribute("aria-disabled", "true");
+        else button.removeAttribute("aria-disabled");
+      });
+    }
     var maxKids = 10;
     // Guests prefilled from the booking (adults, 4–11, under 4) until the
     // guest changes a counter (opening « Modifier » alone does not lock them).
@@ -1337,6 +1346,7 @@
       return d.getFullYear() + "-" + m + "-" + day;
     }
     form.querySelector("[name='date']").min = tomorrowISO();
+    form.querySelector("[name='date']").setAttribute("data-date-floor", tomorrowISO());
     form.querySelectorAll(".care-cat").forEach(function (item) {
       item.addEventListener("toggle", function () {
         if (!item.open) return;
@@ -1350,8 +1360,12 @@
       if (tab) showMeal(tab.getAttribute("data-meal"));
       var salad = event.target.closest("[data-salad]");
       if (salad) {
+        // Salads at lunch and dinner: 2 to choose out of 3 (Jedy 29/11).
         var on = salad.getAttribute("aria-pressed") === "true";
-        salad.setAttribute("aria-pressed", on ? "false" : "true");
+        if (on || form.querySelectorAll("[data-salad][aria-pressed='true']").length < MAX_SALADS) {
+          salad.setAttribute("aria-pressed", on ? "false" : "true");
+        }
+        paintSaladLimit();
       }
       var egg = event.target.closest("[data-egg]");
       if (egg) {
@@ -1932,6 +1946,66 @@
     }
   }
 
+  /* Date fields bounded to the stay (Jedy 29/11 07:52 and 14:30): every
+     date field opens on the arrival date and only arrival → departure
+     (inclusive) can be chosen. The existing floor stays (today, or tomorrow
+     for meals): min = max(floor, arrival), max = departure. Prefill only an
+     empty field (or one still holding our own prefill). Checked again at
+     submit, before the form's own handler. No stay known: unchanged. */
+  function stayRange() {
+    var stay = currentStay();
+    if (!stay) return null;
+    var a = String(stay.arrival || "").slice(0, 10), d = String(stay.departure || "").slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(a) || !/^\d{4}-\d{2}-\d{2}$/.test(d) || d < a) return null;
+    return { arrival: a, departure: d };
+  }
+  function dateFloor(input) {
+    return input.getAttribute("data-date-floor") || todayISO();
+  }
+  function boundStayDates(root) {
+    var range = stayRange();
+    if (!range) return;
+    root.querySelectorAll("input[type='date']").forEach(function (input) {
+      var floor = dateFloor(input);
+      var min = floor > range.arrival ? floor : range.arrival;
+      input.min = min;
+      input.max = range.departure;
+      var mine = input.getAttribute("data-stay-prefill");
+      if ((!input.value || (mine && input.value === mine)) && min <= range.departure && input.value !== min) {
+        input.value = min;
+        input.setAttribute("data-stay-prefill", min);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    });
+  }
+  function bindStayDates(root) {
+    root.querySelectorAll("input[type='date']").forEach(function (input) {
+      input.addEventListener("input", function (event) {
+        if (event.isTrusted) input.removeAttribute("data-stay-prefill");
+      });
+    });
+    // Capture phase: runs before the form's own submit handler.
+    root.addEventListener("submit", function (event) {
+      var form = event.target;
+      var range = stayRange();
+      if (!range || !form || !form.querySelectorAll) return;
+      var bad = Array.prototype.filter.call(form.querySelectorAll("input[type='date']"), function (input) {
+        return input.value && (input.value < range.arrival || input.value > range.departure);
+      });
+      if (!bad.length) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      clearInvalid(form);
+      bad.forEach(function (input) { input.setAttribute("aria-invalid", "true"); });
+      showError(form.querySelector("[data-errors]"), text(
+        "Choisissez une date pendant votre séjour, du " + formatDate(range.arrival) + " au " + formatDate(range.departure) + ".",
+        "Please choose a date during your stay, from " + formatDate(range.arrival) + " to " + formatDate(range.departure) + "."));
+    }, true);
+    boundStayDates(root);
+    if (window.GuestStay && window.GuestStay.onChange) window.GuestStay.onChange(function () { boundStayDates(root); });
+  }
+
   function init() {
     var root = document.querySelector("[data-request-page]");
     if (!root) return;
@@ -2123,6 +2197,7 @@
       });
     }
     initServices(root);
+    bindStayDates(root);
   }
 
   if (window.paintVillaWhatsApp) window.paintVillaWhatsApp(TEST_MODE);

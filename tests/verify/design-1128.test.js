@@ -344,7 +344,7 @@ test("Massages & soins (maquettes ms-*.html) : onglets courts, ligne nom / horlo
   assert.match(html, /Nombre de personnes<\/span><span class="stepper" role="group" aria-labelledby="epil-people"><button type="button" data-epil-step="-1"/);
   const note = html.indexOf("data-comment-toggle"), bro = html.indexOf("data-brochure-open"), foot = html.indexOf('class="foot"');
   assert.ok(note > 0 && note < bro && bro < foot, "« Voir la brochure » sous la note, avant le total");
-  for (const s of ["À prévoir au moins 24 h à l’avance", "Ajouter une note", "Une précision ? (facultatif)", "<span>Total estimé</span>", "Espèces, auprès du praticien", "Voir la brochure"]) assert.ok(html.includes(s), s);
+  for (const s of ["À prévoir au moins 24 h à l’avance", "Ajouter une note", "Une précision ? (facultatif)", "<span>Total estimé</span>", "Règlement en espèces auprès du prestataire, à la fin du soin", "Voir la brochure"]) assert.ok(html.includes(s), s);
   for (const sel of ["data-massage-form", "data-request-page", 'data-panel="form"', "data-confirm", "data-confirm-list", "data-errors", 'id="date" name="date"', 'id="time" name="time"', "data-price-box", "data-price-total", "data-price-break",
     "data-comment-toggle", "data-comment", 'id="comment" name="comment"', "data-brochure", "data-brochure-pages", "data-brochure-close", "data-brochure-live", 'data-brochure-go="-1"', 'data-brochure-go="1"']) assert.ok(html.includes(sel), sel);
   assert.equal((html.match(/class="soin-pick/g) || []).length, 22); assert.equal((html.match(/<output data-soin-count>/g) || []).length, 22);

@@ -117,6 +117,7 @@
 .mpick>span:first-child,.mpick>.nm{flex:1;min-width:0}
 .mpick[aria-pressed=true] .tick{background:var(--pise);border-color:var(--pise);color:var(--lin)}
 .mpick[aria-pressed=false] .tick svg{visibility:hidden}
+.mpick[aria-disabled=true]{opacity:.45}
 .dish [data-meal-price]{display:none}
 .mrow .nm small span{font:inherit;color:inherit}
 textarea.note{display:block;resize:none;padding:13px 12px 0;line-height:1.2;font-family:var(--sans)}

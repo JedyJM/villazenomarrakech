@@ -40,19 +40,6 @@
     if (isEn()) return "€" + body.replace(",", ".");
     return body + "\u00A0€";
   }
-  function dirhams(eurosAmount) {
-    var cents = Math.round(Number(eurosAmount) * 100);
-    var dhCents = cents * EURO_DH;
-    var neg = dhCents < 0;
-    dhCents = Math.abs(dhCents);
-    var whole = Math.floor(dhCents / 100);
-    var frac = dhCents % 100;
-    var text = String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, "\u00A0");
-    if (frac) text += "," + (frac < 10 ? "0" : "") + frac;
-    // Récap: euros with the MAD equivalent (decisions 2026-11-28 08:18 / 08:46).
-    // The English page (not reworked yet) keeps its DH wording.
-    return (neg ? "−" : "") + text + (isEn() ? "\u00A0DH" : "\u00A0MAD");
-  }
   function pad(n) { return (n < 10 ? "0" : "") + n; }
   // Local date (+ time when given). hasTime is false when there is no
   // usable time: the row then shows the day only, never a made-up 00:00.
@@ -203,19 +190,123 @@
     return text;
   }
 
+  /* Mes demandes, cartes de la maquette mes-demandes-1128 : titre = nom de la
+     page du service, détail avec le nombre de personnes (Jedy 29/11 10 h 51),
+     date « Sam. 12 déc. · 14:35 », prix en € (29/11 11 h 28). */
+  var WEEKDAYS = ["Dim.", "Lun.", "Mar.", "Mer.", "Jeu.", "Ven.", "Sam."];
+  function cardWhen(item) {
+    var when = whenOf(item);
+    if (!when) return "";
+    var label = WEEKDAYS[when.getDay()] + " " + when.getDate() + "\u00A0" + MONTHS[when.getMonth()];
+    return when.hasTime ? label + " · " + clock(when) : label;
+  }
+  function cardTitle(item) {
+    switch (item.service) {
+      case "restauration": return "Restauration";
+      case "transfert": case "course": return "Transfert";
+      case "location_voiture": return "Location de voiture";
+      case "massage": return "Massages & soins";
+      case "piscine": return "Piscine & jacuzzi";
+      case "menage": return "Ménage";
+      case "activites": return "Expériences";
+    }
+    return "Demande";
+  }
+  function cardPicto(item) {
+    var s = item.service;
+    if (s === "restauration") return "restauration";
+    if (s === "transfert" || s === "course") return "transfert";
+    if (s === "location_voiture") return "location";
+    if (s === "massage" || s === "piscine" || s === "menage") return s;
+    if (s === "activites") {
+      var a = item.activity || item.sous_type || (item.local && item.local.activity) || "";
+      return a === "cheval" || a === "dromadaire" ? a : "quad";
+    }
+    return "menage";
+  }
+  function plural(n, one, many) {
+    return n + " " + (n > 1 ? many : one);
+  }
+  function persons(n) {
+    n = Number(n) || 0;
+    return n ? n + "\u00A0pers." : "";
+  }
+  // Party of the stay (adults + children): for services without a count
+  // of their own (ménage, piscine, location de voiture).
+  function stayParty(stay) {
+    if (!stay) return 0;
+    return (Number(stay.adults) || 0) + (Number(stay.children) || 0);
+  }
+  function mealPeople(item) {
+    var local = item.local || {};
+    var adults = Number(item.adults) || Number(local.adults) || 0;
+    var kids = Number(item.kids_4_11) || Number(local.enfants_4_11) || 0;
+    var babies = Number(item.kids_under_4) || Number(local.enfants_moins_4) || 0;
+    if (!adults && !kids && !babies) return persons(item.people || local.people);
+    var bits = [];
+    if (adults) bits.push(plural(adults, "adulte", "adultes"));
+    if (kids) bits.push(plural(kids, "enfant", "enfants"));
+    if (babies) bits.push(plural(babies, "bébé", "bébés"));
+    return bits.join(" · ");
+  }
+  function cardDetail(item, stay) {
+    var local = item.local || {};
+    var bits = [];
+    var s = item.service;
+    if (s === "restauration") {
+      var meal = item.meal || local.meal;
+      bits.push(meal === "breakfast" ? "Petit-déjeuner" : meal === "dinner" ? "Dîner" : "Déjeuner");
+      bits.push(mealPeople(item));
+    } else if (s === "transfert" || s === "course") {
+      var trip = item.trip_type || local.trip_type;
+      var dest = item.destination || local.destination || "";
+      if (s === "course" || trip === "city") bits.push(dest ? "Villa → " + dest : "Trajet en ville");
+      else bits.push(trip === "departure" ? "Villa → aéroport" : "Aéroport → villa");
+      var pax = Number(item.people) || Number(local.passengers) || 0;
+      if (pax) bits.push(plural(pax, "passager", "passagers"));
+    } else if (s === "massage") {
+      var soins = Array.isArray(local.soins) ? local.soins : [];
+      if (soins.length === 1) bits.push(soins[0].label || "1 soin");
+      else if (soins.length > 1) bits.push(soins.length + " soins");
+      else if (item.sous_type) bits.push(plural(String(item.sous_type).split("+").length, "soin", "soins"));
+      var most = soins.reduce(function (m, x) { return Math.max(m, Number(x.people) || 0); }, 0);
+      bits.push(persons(most || item.people));
+    } else if (s === "activites") {
+      bits.push(item.activity_label || local.activity_label || "Activité");
+      bits.push(persons(item.people || local.people || local.riders));
+    } else if (s === "piscine") {
+      var phrases = { piscine: "de la piscine", jacuzzi: "du jacuzzi", jardin: "du jardin" };
+      var areas = (Array.isArray(local.areas) ? local.areas : []).map(function (a) { return phrases[a]; }).filter(Boolean);
+      var last = areas.pop();
+      bits.push(last ? "Entretien " + (areas.length ? areas.join(", ") + " et " : "") + last : "Entretien");
+      bits.push(persons(stayParty(stay)));
+    } else if (s === "menage") {
+      bits.push((item.scope || local.scope) === "chambres" ? "Chambres uniquement" : "Toute la maison");
+      bits.push(persons(stayParty(stay)));
+    } else if (s === "location_voiture") {
+      bits.push((item.car_type || local.car_type) === "4x4" ? "4×4" : "Citadine");
+      bits.push(persons(stayParty(stay)));
+    } else {
+      bits.push(detailLine(item));
+    }
+    return bits.filter(Boolean).join(" · ");
+  }
+
   function demoPack() {
     return {
       stay: {
         arrival: "2026-11-21",
         departure: "2026-11-28",
+        adults: 2,
+        children: 2,
         pool: { days: 4, rate: 60, offert: false },
         jacuzzi: { days: 3, rate: 35, offert: true }
       },
       items: [
-        { service: "transfert", trip_type: "arrival", total: 350, unit: "dh", status: "Confirmée", when_date: "2026-11-27", when_time: "15:30", date_creation: "2026-11-24T10:00:00", date_confirmation: "2026-11-25 14:32" },
+        { service: "transfert", trip_type: "arrival", people: 4, total: 350, unit: "dh", status: "Confirmée", when_date: "2026-11-27", when_time: "15:30", date_creation: "2026-11-24T10:00:00", date_confirmation: "2026-11-25 14:32" },
         { service: "location_voiture", total: "", status: "Envoyée", start_date: "2026-11-23", pickup_time: "10:00", date_creation: "2026-11-21T13:00:00" },
         { service: "restauration", meal: "breakfast", people: 2, dish: "", total: 20, unit: "eur", status: "Envoyée", when_date: "2026-11-22", when_time: "10:00", date_creation: "2026-11-21T12:00:00" },
-        { service: "restauration", meal: "dinner", people: 4, dish: "Tajine d’agneau aux pruneaux", total: 80, unit: "eur", status: "Confirmée", when_date: "2026-11-21", when_time: "20:00", date_creation: "2026-11-21T09:00:00", date_confirmation: "2026-11-21 10:05" },
+        { service: "restauration", meal: "dinner", people: 4, adults: 2, kids_4_11: 1, kids_under_4: 1, dish: "Tajine d’agneau aux pruneaux", total: 80, unit: "eur", status: "Confirmée", when_date: "2026-11-21", when_time: "20:00", date_creation: "2026-11-21T09:00:00", date_confirmation: "2026-11-21 10:05" },
         { service: "piscine", total: "", status: "Envoyée", when_date: "2026-11-24", when_time: "", date_creation: "2026-11-21T08:30:00" },
         { service: "restauration", meal: "lunch", people: 4, dish: "Tajine d’agneau aux pruneaux", total: 80, unit: "eur", status: "Terminée", when_date: "2026-11-15", when_time: "13:00", date_creation: "2026-11-14T18:00:00" },
         { service: "activites", activity: "quad", sous_type: "quad", activity_label: "1 quad · 1 personne", total: 300, unit: "dh", status: "Terminée", when_date: "2026-11-14", when_time: "14:30", date_creation: "2026-11-13T16:00:00" },
@@ -307,6 +398,7 @@
     } catch (e) {}
     (items || []).forEach(function (item) {
       var record = local[item.id];
+      if (record && record.fields) item.local = record.fields;
       if (!record || (item.when_date && item.when_time)) return;
       var when = window.VZFields.when(record.service || item.service, record.fields || {});
       if (!item.when_date) item.when_date = when.date;
@@ -341,36 +433,39 @@
     var empty = root.querySelector("[data-demand-empty]");
     var dates = root.querySelector("[data-stay-dates]");
     var sum = root.querySelector("[data-demand-sum]");
+    var rate = root.querySelector("[data-demand-rate]");
     if (dates) dates.textContent = stayDates(data.stay);
     var waiting = data.items.filter(function (item) { return item.status === "Envoyée"; }).length;
     if (sum) {
       var n = data.items.length;
-      sum.textContent = n + " demande" + (n > 1 ? "s" : "") + " · " + waiting + " en attente";
+      sum.textContent = n ? n + " demande" + (n > 1 ? "s" : "") + " · " + waiting + " en attente" : "";
     }
     if (!data.items.length) {
       // « Aucune demande » only after a successful empty answer.
       if (empty) empty.hidden = !emptyIsSure;
       if (list) list.hidden = true;
-      if (sum && !emptyIsSure) sum.textContent = "";
+      if (rate) rate.hidden = true;
       return;
     }
     if (empty) empty.hidden = true;
     list.hidden = false;
+    var priced = false;
     list.innerHTML = data.items.map(function (item) {
       var status = item.status;
-      var chip = status === "Annulée" ? "status-annulee" : status === "Confirmée" ? "status-confirmee" : status === "Terminée" ? "status-terminee" : "status-envoyee";
+      var chip = status === "Confirmée" ? "ok" : status === "Terminée" ? "done" : status === "Annulée" ? "off" : "wait";
       var price = eurosOf(item);
-      var priceHtml = price == null ? "" : "<b>" + esc(euros(price)) + "</b>";
+      if (price != null) priced = true;
       var confirmed = confirmedText(item);
-      return '<li class="demand-card' + (confirmed ? " has-confirmed" : "") + '">' + iconSvg(kindOf(item))
-        + '<strong>' + esc(guestName(item)) + '</strong>'
-        + '<span class="status-chip ' + chip + '">' + esc(status) + '</span>'
-        + '<p class="demand-detail">' + esc(detailLine(item)) + '</p>'
-        + '<p class="demand-when">' + esc(whenText(item)) + '</p>'
-        + (confirmed ? '<p class="demand-confirmed">' + esc(confirmed) + '</p>' : '')
-        + priceHtml
+      return '<li class="dcard' + (status === "Annulée" ? " is-off" : "") + '" data-service="' + esc(item.service) + '">'
+        + '<span class="pl pl--' + cardPicto(item) + '" aria-hidden="true"></span>'
+        + '<strong>' + esc(cardTitle(item)) + '</strong>'
+        + '<span class="chip ' + chip + '">' + esc(status) + '</span>'
+        + '<span class="det">' + esc(cardDetail(item, data.stay)) + '</span>'
+        + '<span class="when">' + esc(cardWhen(item)) + (confirmed ? '<span class="vh"> · ' + esc(confirmed) + '</span>' : '') + '</span>'
+        + (price == null ? '' : '<span class="px">' + esc(euros(price)) + '</span>')
         + '</li>';
     }).join("");
+    if (rate) rate.hidden = !priced;
   }
 
   function offertSet(stay) {
@@ -497,7 +592,7 @@
         ? '<li class="recap-fee-line"><span>' + esc(text("Frais PayPal (4,4\u00A0% + 0,35\u00A0€)", "PayPal fee (4.4% + €0.35)")) + "</span><b>" + esc(euros(fee)) + "</b></li>"
         : "";
       bill.innerHTML = linesHtml + feeHtml
-        + '<li class="recap-sum" data-recap-total="' + grand + '"><span>' + esc(settledNow ? text("Total réglé", "Total settled") : text("Total à régler", "Total due")) + "</span><b><strong>" + esc(euros(grand)) + "</strong><small>" + esc(text("soit ", "or ") + dirhams(grand)) + "</small></b></li>";
+        + '<li class="recap-sum" data-recap-total="' + grand + '"><span>' + esc(settledNow ? text("Total réglé", "Total settled") : text("Total à régler", "Total due")) + "</span><b><strong>" + esc(euros(grand)) + "</strong></b></li>";
       if (feeNode) feeNode.hidden = true;
       if (payBtn) {
         var testPay = window.GuestRequests && window.GuestRequests.TEST_MODE;
@@ -549,7 +644,7 @@
     node.setAttribute("data-demand-state", "");
     node.setAttribute("role", "status");
     node.setAttribute("aria-live", "polite");
-    var head = root.querySelector(".demand-head") || root.querySelector("h1");
+    var head = root.querySelector("[data-demand-sum]") || root.querySelector(".demand-head") || root.querySelector("h1");
     var anchor = head && head.parentNode ? head : null;
     if (anchor) anchor.parentNode.insertBefore(node, anchor.nextSibling);
     else root.insertBefore(node, root.firstChild);

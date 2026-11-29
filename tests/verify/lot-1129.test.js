@@ -35,7 +35,8 @@ test("Item 7 — « DH » jamais affiché dans le portail invité FR (pages et s
     assert.doesNotMatch(src, /["'][^"'\n]*\bDH\b[^"'\n]*["']/, f);
   }
   const board = read("guest/js/stay-board.js");
-  assert.match(board, /isEn\(\) \? "\\u00A0DH" : "\\u00A0MAD"/);
+  // Pièce 3 (29/11 11 h 52) : le récap est tout en €, plus d'équivalent « soit … MAD / DH ».
+  assert.doesNotMatch(board, /\\u00A0DH"|\\u00A0MAD"/);
 });
 
 test("Item 8 — dates bornées au séjour : min/max, préremplissage sur l'arrivée, contrôle à l'envoi (avant le gestionnaire du formulaire)", () => {

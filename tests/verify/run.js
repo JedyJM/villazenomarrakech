@@ -27,6 +27,7 @@ const groups = [
   ["nouveau design 2026-11-28", ["tests/verify/design-1128.test.js", "tests/verify/design-1128.e2e.test.js"]],
   ["lot 2026-11-29 (pièce 1)", ["tests/verify/lot-1129.test.js", "tests/verify/lot-1129.e2e.test.js"]],
   ["lot 2026-11-29 (pièce 2)", ["tests/verify/lot-1129-p2.test.js", "tests/verify/lot-1129-p2.e2e.test.js"]],
+  ["lot 2026-11-29 (pièce 3)", ["tests/verify/lot-1129-p3.test.js", "tests/verify/lot-1129-p3.e2e.test.js"]],
 ];
 let pass = 0, fail = 0;
 const rows = [];

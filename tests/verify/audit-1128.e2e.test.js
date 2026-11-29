@@ -185,12 +185,12 @@ test("audit 28/11 point 8: MAD on services (screen, WhatsApp), récap in € wit
     await page.goto(srv.origin + "/guest/restauration.html");
     assert.match(await page.textContent("main"), /€/);
     assert.doesNotMatch(await page.textContent("main"), /\bMAD\b|\bDH\b/);
-    // Récap: € amounts, « soit … MAD », rate in MAD (pool heating 3 × 60 € = 180 €).
+    // Récap: tout en € (29/11 11 h 52), plus de « soit … MAD » ; seule mention « 1 € = 10 MAD » (pool heating 3 × 60 € = 180 €).
     await page.goto(srv.origin + "/guest/recap.html");
     await page.locator("[data-bill] .recap-sum").waitFor({ timeout: 15000 });
     const bill = await page.textContent("[data-bill]");
     assert.match(bill, /180 €/);
-    assert.match(bill, /soit 1 800 MAD/);
+    assert.doesNotMatch(bill, /soit|MAD/);
     assert.equal(await page.textContent(".recap-rate"), "Taux appliqué : 1 € = 10 MAD");
     assert.doesNotMatch(await page.textContent("main"), /\bDH\b/);
     await shot(page, "audit-p8-recap.png");

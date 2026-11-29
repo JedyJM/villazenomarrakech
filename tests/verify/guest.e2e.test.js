@@ -193,7 +193,7 @@ test("Mes demandes: the 8 demandes, real times (never 00:00), stable over 3 relo
     assert.doesNotMatch(text, /00:00/);
     assert.match(text, /15:30/);
     assert.match(text, /Location de voiture[\s\S]*10:00/);
-    assert.ok(await page.locator("[data-stay-dates]").innerText(), "stay dates shown");
+    assert.match(await page.locator("[data-demand-sum]").innerText(), /^8 demandes · \d+ en attente$/); // maquette mes-demandes-1128
     await shot(page, "mes-demandes-reload-" + i + ".png");
   }
 });

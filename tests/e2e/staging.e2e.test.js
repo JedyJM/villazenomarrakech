@@ -718,10 +718,10 @@ test("G12 several requests on the same stay: done → Encaissement → paid, ré
   assert.match(cash, /Déjeuner[\s\S]*37,50\s€/);
   assert.match(cash, /Dîner[\s\S]*50\s€/);
   assert.match(cash, /Déjà réglé aux prestataires[\s\S]*130\s€/);
-  assert.match(cash, /1\s€ = 10\sDH/);
+  assert.match(cash, /1\s€ = 10\sMAD/);
+  assert.doesNotMatch(cash, /\bDH\b/);
   await shot(A.page, "G12-10-encaissement");
-  await A.page.click("[data-pay]");
-  await A.page.click("[data-pay-confirm]");
+  await A.page.click("[data-pay]"); // v3 : pas d'étape « Confirmer »
   await A.page.locator(".cash-paid").waitFor({ timeout: 30000 });
   // 11. Récapitulatif: settled with the detail, the right columns and the rate.
   await G.page.goto(origin + "/guest/recap.html");

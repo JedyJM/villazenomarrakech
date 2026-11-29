@@ -198,9 +198,8 @@ test("LINK: Encaisser marked paid in admin → guest Récapitulatif shows it set
   const page = A.page;
   await page.goto(srv.origin + "/admin/encaissement.html?sejour=" + b.STAY_ID);
   await page.locator("[data-pay]").waitFor({ timeout: 15000 });
-  await page.click("[data-pay]");
-  await page.click("[data-pay-confirm]");
-  await page.locator("[data-pay-sheet]").waitFor({ state: "hidden", timeout: 10000 });
+  await page.click("[data-pay]"); // v3 : enregistré tout de suite, pas d'étape « Confirmer »
+  await page.locator(".cash-paid").waitFor({ timeout: 10000 });
   const row = resRow(b.STAY_ID);
   assert.ok(row.encaisse_le, "encaisse_le written");
   assert.ok(row.encaisse_mode);

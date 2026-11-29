@@ -1,12 +1,17 @@
-/* Admin Stats. French. Real Sheet data only (no sample figures). */
+/* Admin Stats. French. Real Sheet data only (no sample figures).
+   Maquettes validées (lot 29/11/2026) : Résumé v1, Séjours v3, Services v3,
+   Dépenses v2. Quatre onglets, bascule Mois | Année, € et MAD jamais
+   additionnés, aucun taux pour consolider les séjours. */
 (function () {
   "use strict";
 
   var shell = window.AdminShell || { TEST_MODE: true, SCRIPT_URL: "", session: function () { return "test"; } };
+  // Saisie d'une dépense en DH (depense.js) : taux déjà utilisé par cet écran.
+  // Jamais appliqué aux séjours (La Tour reste en MAD).
   var RATE = 10;
-  // Shown under the Séjours stats: tells which admin code the phone runs.
-  var BUILD = "2026-11-25 d";
   var STORE = "vz.admin.depenses";
+  // Historique : rien avant 2026 (pas de tendance vs 2025).
+  var FIRST_YEAR = 2026;
   var MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
   var MONTH_FULL = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
   var LETTERS = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
@@ -20,6 +25,8 @@
     fournitures: "Fournitures",
     reparations: "Réparations"
   };
+  // Ordre d'affichage de la maquette Dépenses v2.
+  var CAT_ORDER = ["salaires", "courses", "jardinier", "citerne", "menage", "fournitures", "reparations", "ordures"];
   var ICONS = {
     salaires: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="3"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a3 3 0 0 1 0 5.74"/>',
     citerne: '<path d="M12 3.2s6 6.1 6 10.2a6 6 0 0 1-12 0c0-4.1 6-10.2 6-10.2z"/>',
@@ -30,17 +37,30 @@
     fournitures: '<path d="M4 8l8-4 8 4-8 4-8-4z"/><path d="M4 8v8l8 4 8-4V8"/><path d="M12 12v8"/>',
     reparations: '<path d="M14.7 6.3a4 4 0 0 0-5.6 5.6L4 17l3 3 5.1-5.1a4 4 0 0 0 5.6-5.6l-2.2 2.2-2.2-2.2 2.4-2.4z"/>'
   };
-  var VIEWS = [["sejours", "Séjours"], ["services", "Services"], ["depenses", "Dépenses"]];
+  var SVG_LINE = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"';
+  var CHEVRON = '<svg class="ico" ' + SVG_LINE + ' aria-hidden="true"><path d="m6 9.5 6 6 6-6"/></svg>';
+  var PLUS = '<svg class="ico" ' + SVG_LINE + ' aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+  var CLIP = '<svg ' + SVG_LINE + ' aria-hidden="true"><path d="M21.44 11.05 12.25 20.24a6 6 0 1 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 1 1-2.83-2.83l8.49-8.48"/></svg>';
+  var VIEWS = [["resume", "Résumé"], ["sejours", "Séjours"], ["services", "Services"], ["depenses", "Dépenses"]];
   // Properties in Stats. One unit each. Services and Dépenses are Zen'O only.
   var ZENO = "Villa Zen'O";
-  var BIENS = [ZENO, "M avenue", "Villa la tour"];
-  var BIEN_FILTERS = [["Tous", "Tous"], [ZENO, "Zen’O"], ["M avenue", "M avenue"], ["Villa la tour", "La tour"]];
+  var TOUR = "Villa la tour";
+  var BIENS = [ZENO, "M avenue", TOUR];
+  var BIEN_FILTERS = [["Tous", "Tous"], [ZENO, "Zen’O"], ["M avenue", "M Avenue"], [TOUR, "La Tour"]];
+  var BIEN_SHORT = {};
+  BIEN_SHORT[ZENO] = "Zen’O";
+  BIEN_SHORT["M avenue"] = "M Avenue";
+  BIEN_SHORT[TOUR] = "La Tour";
   var SOURCES = ["Airbnb", "Booking", "Direct", "Agences", "Famille"];
-  var SOURCE_LABELS = { Airbnb: "Airbnb", Booking: "Booking.com", Direct: "Direct", Agences: "Agences", Famille: "Famille" };
+  var C_SRC = { Airbnb: "#9C4F33", Booking: "#2F3B2F", Direct: "#C9A87C", Autres: "#73685D" };
+  var DONUT_COL = ["#9C4F33", "#2F3B2F", "#C9A87C", "#73685D", "#E4D8C6"];
+  var C_REPAS = "#BC8670";
+  var C_HEAT = "#C9AE86";
   // statsStays: action=stays-stats (all properties), null until loaded.
-  // Year of the shared cache feeds (AdminShell.feeds: depenses-<year>).
-  var THIS_YEAR = new Date().getFullYear();
-  var state = { view: "sejours", year: THIS_YEAR, month: THIS_YEAR + "-12", sMonth: "", bien: "Tous", remoteStays: [], remoteDemandes: [], statsStays: null, loading: 2 };
+  var NOW = localIso(new Date());
+  var THIS_YEAR = Number(NOW.slice(0, 4));
+  // mode: "mois" | "annee" (shared by the four tabs). mon: 1–12.
+  var state = { view: "resume", mode: "mois", year: THIS_YEAR, mon: Number(NOW.slice(5, 7)), bien: "Tous", remoteStays: [], remoteDemandes: [], statsStays: null, exp: {}, expAsked: {}, loading: 3, details: false };
 
   function esc(value) {
     return String(value == null ? "" : value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -48,19 +68,13 @@
   function query(name) {
     try { return new URLSearchParams(window.location.search).get(name) || ""; } catch (e) { return ""; }
   }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function localIso(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
   function todayIso() {
     if (shell.TEST_MODE) return "2026-12-16";
-    var d = new Date();
-    var m = d.getMonth() + 1;
-    var day = d.getDate();
-    return d.getFullYear() + "-" + (m < 10 ? "0" : "") + m + "-" + (day < 10 ? "0" : "") + day;
+    return localIso(new Date());
   }
-  function pad(n) { return (n < 10 ? "0" : "") + n; }
-  function isoShift(iso, days) {
-    var p = String(iso).split("-");
-    var d = new Date(Date.UTC(Number(p[0]), Number(p[1]) - 1, Number(p[2]) + days));
-    return d.getUTCFullYear() + "-" + pad(d.getUTCMonth() + 1) + "-" + pad(d.getUTCDate());
-  }
+  function cap(text) { return text.charAt(0).toUpperCase() + text.slice(1); }
   function nights(a, b) {
     var pa = a.split("-");
     var pb = b.split("-");
@@ -75,13 +89,13 @@
     var n = Math.round(Number(cents) || 0);
     var neg = n < 0;
     n = Math.abs(n);
-    var whole = String(Math.floor(n / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, "\u00A0");
+    var whole = String(Math.floor(n / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
     var frac = n % 100;
     var text = whole;
     if (frac) text += "," + (frac < 10 ? "0" : "") + frac;
     return (neg ? "−" : "") + text;
   }
-  function money(cents) { return amountText(cents) + "\u00A0€"; }
+  function money(cents) { return amountText(cents) + " €"; }
   // Stay currency: EUR (default, and Zen'O), MAD (MAD / DH / Dhs), else the code.
   function curOf(stay) {
     var c = String((stay && stay.devise) || "").replace(/[\s.]/g, "").toUpperCase();
@@ -89,11 +103,14 @@
     if (c === "MAD" || c === "DH" || c === "DHS") return "MAD";
     return c;
   }
-  // Amount in its own currency. Never converted.
+  // Amount in its own currency. Never converted. « MAD », jamais « DH ».
   function moneyIn(cents, cur) {
     if (!cur || cur === "EUR") return money(cents);
-    return amountText(cents) + "\u00A0" + (cur === "MAD" ? "DH" : cur);
+    return amountText(cents) + " " + cur;
   }
+  // Whole units (the Stats screens never show cents).
+  function whole(cents) { return Math.round((Number(cents) || 0) / 100) * 100; }
+  function wholeIn(cents, cur) { return moneyIn(whole(cents), cur); }
   // Currencies of a rollup (or source row), EUR first, then MAD, then others.
   function curList(roll) {
     var keys = Object.keys(roll.cur || {});
@@ -104,31 +121,32 @@
       return ra - rb || (a < b ? -1 : (a > b ? 1 : 0));
     });
   }
-  // Everything is in euros (MAD converted at 1 € = 10 DH in apiStay); a
-  // currency other than EUR / MAD would still show on its own, never summed.
-  function perCur(roll, field, whole) {
-    return curList(roll).map(function (c) {
-      var v = roll.cur && roll.cur[c] ? roll.cur[c][field] : 0;
-      if (whole) v = Math.round((Number(v) || 0) / 100) * 100;
-      return moneyIn(v, c);
-    }).join(" · ");
+  // Currency shown for a filter. Tous: euros only (La Tour à part, in MAD).
+  // La Tour: its own currency (MAD). Other single property: EUR if any.
+  function dispCur(roll, bien) {
+    if (!bien || bien === "Tous") return "EUR";
+    var keys = Object.keys(roll.cur || {});
+    if (bien === TOUR) {
+      var other = keys.filter(function (c) { return c !== "EUR"; })[0];
+      return other || (keys.length ? "EUR" : "MAD");
+    }
+    return keys.indexOf("EUR") >= 0 || !keys.length ? "EUR" : curList(roll)[0];
+  }
+  function val(holder, field, cur) {
+    return holder && holder.cur && holder.cur[cur] ? (Number(holder.cur[cur][field]) || 0) : 0;
   }
   function dayText(iso) {
     var p = String(iso || "").split("-");
     if (p.length < 3) return "";
-    return Number(p[2]) + "\u00A0" + MONTHS[Number(p[1]) - 1];
-  }
-  function icon(name) {
-    return '<span class="stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[name] || ICONS.fournitures) + "</svg></span>";
+    return Number(p[2]) + " " + MONTHS[Number(p[1]) - 1];
   }
   function readExtra() {
     try { return JSON.parse(localStorage.getItem(STORE) || "{\"items\":[],\"gone\":[]}"); } catch (e) { return { items: [], gone: [] }; }
   }
+  function plural(n, word) { return n + " " + word + (n > 1 ? "s" : ""); }
+  function inRange(iso, period) { return iso >= period.start && iso < period.end; }
 
-  function zeros() {
-    return { repas: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], chauffage: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], massages: 0, transferts: 0, quad: 0, dromadaire: 0 };
-  }
-  function serviceYear(year) { return servicesFromSheet(year); }
+  /* ---------- Services (Zen'O): one entry per demande / chauffage ---------- */
   function euroCents(item) {
     var dh = Number(item.total);
     if (!isFinite(dh) || !dh) return 0;
@@ -151,47 +169,60 @@
     if (service.indexOf("restaur") >= 0 || service.indexOf("petit") >= 0 || service.indexOf("ner") >= 0 || service.indexOf("jeuner") >= 0) return "repas";
     return "";
   }
-  function servicesFromSheet(year) {
-    var book = zeros();
+  // Same sources and rules as before (demandes by service date, chauffage by
+  // encaisse_le), now dated to the day so a month or a week can be summed.
+  function serviceEntries() {
+    var out = [];
     (state.remoteDemandes || []).forEach(function (item) {
-      var when = String(item.date || "").slice(0, 7);
-      if (when.slice(0, 4) !== String(year)) return;
+      var when = String(item.date || "").slice(0, 10);
+      if (when.length < 7) return;
+      if (when.length === 7) when += "-01";
       var bucket = serviceBucket(item);
       if (!bucket) return;
-      var cents = euroCents(item);
-      var month = Number(when.slice(5, 7)) - 1;
-      if (bucket === "repas" && month >= 0 && month < 12) book.repas[month] += cents / 100;
-      else if (bucket === "massages") book.massages += cents / 100;
-      else if (bucket === "transferts") book.transferts += cents / 100;
-      else if (bucket === "quad") book.quad += cents / 100;
-      else if (bucket === "dromadaire") book.dromadaire += cents / 100;
+      out.push({ b: bucket, d: when, v: euroCents(item) });
     });
     (state.remoteStays || []).forEach(function (stay) {
-      var paid = String(stay.encaisse_le || "");
-      if (paid.slice(0, 4) !== String(year)) return;
+      var paid = String(stay.encaisse_le || "").slice(0, 10);
+      if (paid.length < 7) return;
+      if (paid.length === 7) paid += "-01";
       var off = {};
       var raw = stay.offerts;
       (Array.isArray(raw) ? raw : String(raw || "").split(",")).forEach(function (id) { if (id) off[String(id).trim()] = true; });
-      var month = Number(paid.slice(5, 7)) - 1;
-      if (month < 0 || month > 11) return;
-      if (!off.chauffage_piscine) book.chauffage[month] += ((stay.poolDays || 0) * (stay.poolRate || 0)) / 100;
-      if (!off.chauffage_jacuzzi) book.chauffage[month] += ((stay.jacuzziDays || 0) * (stay.jacuzziRate || 0)) / 100;
+      var heat = 0;
+      if (!off.chauffage_piscine) heat += (stay.poolDays || 0) * (stay.poolRate || 0);
+      if (!off.chauffage_jacuzzi) heat += (stay.jacuzziDays || 0) * (stay.jacuzziRate || 0);
+      if (heat) out.push({ b: "chauffage", d: paid, v: heat });
     });
-    return book;
+    return out;
   }
-  // Demandes of the year (by service date), from the Sheet only.
+  // Sums in cents over a period: repas, heat, massages, transferts, quad, dromadaire, activites, total.
+  function servicesIn(period, entries) {
+    var s = { repas: 0, heat: 0, massages: 0, transferts: 0, quad: 0, dromadaire: 0 };
+    (entries || serviceEntries()).forEach(function (e) {
+      if (!inRange(e.d, period)) return;
+      if (e.b === "chauffage") s.heat += e.v;
+      else s[e.b] += e.v;
+    });
+    s.activites = s.quad + s.dromadaire;
+    s.total = s.repas + s.heat + s.massages + s.transferts + s.activites;
+    return s;
+  }
+  // Demandes of a period (by service date), from the Sheet only.
   var TYPE_LABELS = [["restauration", "Restauration"], ["menage", "Ménage"], ["transfert", "Transfert"], ["activites", "Activités"], ["massage", "Massages"], ["piscine", "Piscine"]];
-  function demandStats(year) {
+  function demandStats(period) {
     var counts = {};
     var total = 0;
     TYPE_LABELS.forEach(function (t) { counts[t[0]] = 0; });
     realOnly(state.remoteDemandes).forEach(function (item) {
-      if (String(item.date || item.created || "").slice(0, 4) !== String(year)) return;
+      var when = String(item.date || item.created || "").slice(0, 10);
+      if (when.length === 7) when += "-01";
+      if (!inRange(when, period)) return;
       if (item.status === "Annulée") return;
       total += 1;
       var service = String(item.service || "").toLowerCase();
       TYPE_LABELS.forEach(function (t) { if (service.indexOf(t[0]) === 0) counts[t[0]] += 1; });
     });
+    // Délai de confirmation : jamais calculé (à brancher), affiché « — ».
     return { total: total, delayHours: null, types: TYPE_LABELS.map(function (t) { return [t[1], counts[t[0]]]; }) };
   }
   // Real data only: rows with origine "test" never count in Stats (the
@@ -208,8 +239,10 @@
     return realOnly(list).filter(function (row) { return !row.demo; });
   }
   function stays() { return allStays(); }
+  // Expenses of every loaded year (depenses-<year>) + local edits.
   function mergedExpenses() {
-    var base = realOnly(state.remoteExpenses);
+    var base = [];
+    Object.keys(state.exp).forEach(function (y) { base = base.concat(realOnly(state.exp[y])); });
     var extra = readExtra();
     var gone = {};
     var map = {};
@@ -220,9 +253,11 @@
     Object.keys(map).forEach(function (id) { if (!gone[id]) list.push(map[id]); });
     return list;
   }
-  function expenses() {
-    return mergedExpenses().filter(function (item) { return String(item.date || "").slice(0, 4) === String(state.year); });
+  function expensesIn(period) {
+    return mergedExpenses().filter(function (item) { return inRange(String(item.date || "").slice(0, 10), period); });
   }
+  function expCents(item) { return Math.round((Number(item.montant_eur) || 0) * 100); }
+  function sumExp(list) { return list.reduce(function (s, item) { return s + expCents(item); }, 0); }
 
   function bienOf(stay) { return stay.bien || ZENO; }
   function cancelled(stay) {
@@ -238,7 +273,23 @@
     }
     return { start: year + "-01-01", end: (year + 1) + "-01-01", days: yearDays(year) };
   }
+  function monthId(year, mon) { return year + "-" + pad(mon); }
+  function curPeriod() { return state.mode === "annee" ? periodOf(state.year, "") : periodOf(state.year, monthId(state.year, state.mon)); }
+  // Previous period (trend). null when history is missing (before 2026).
+  function prevPeriod() {
+    if (state.mode === "annee") {
+      if (state.year - 1 < FIRST_YEAR) return null;
+      return { period: periodOf(state.year - 1, ""), label: String(state.year - 1) };
+    }
+    var y = state.mon === 1 ? state.year - 1 : state.year;
+    var m = state.mon === 1 ? 12 : state.mon - 1;
+    if (y < FIRST_YEAR) return null;
+    return { period: periodOf(y, monthId(y, m)), label: MONTH_FULL[m - 1] };
+  }
+  function futureMonth(year, mon) { return monthId(year, mon) + "-01" > NOW; }
+  function periodFuture() { return curPeriod().start > NOW; }
   function selection(bien) { return bien === "Tous" || !bien ? BIENS.slice() : [bien]; }
+  function hasZeno(bien) { return bien === "Tous" || bien === ZENO || !bien; }
   function emptySource() { return { count: 0, nights: 0, brut: 0, frais: 0, net: 0, cur: {} }; }
   function curBucket(holder, cur) {
     if (!holder.cur[cur]) holder.cur[cur] = { count: 0, nights: 0, paidNights: 0, brut: 0, frais: 0, net: 0, adr: 0, revpar: 0 };
@@ -331,8 +382,6 @@
     r.avg = Math.round(r.avgStay);
     return r;
   }
-  // Zen'O year rollup for Services (panier) and Dépenses (marge).
-  function stayRollup(list) { return rollup(list, periodOf(state.year, ""), [ZENO]); }
   // agency: agence_nom, read too so "Autre agence" + "Famille" lands in Famille.
   function sourceKey(source, agency) {
     var s = String(source || "").toLowerCase();
@@ -343,202 +392,467 @@
     return "Agences"; // Villanovo, Marrakech Best Of, Autre agence…
   }
 
-  function tile(kicker, value, sub, subClass) {
-    return '<article class="stat-tile"><p class="kicker">' + esc(kicker) + '</p><strong>' + value + "</strong>" + (sub ? '<em class="' + (subClass || "") + '">' + sub + "</em>" : "") + "</article>";
+  /* ---------- Figures shared by the tabs ---------- */
+  // Recettes = net des séjours + services (services : Zen'O, en €).
+  function recettes(period, bien) {
+    var roll = rollup(stays(), period, selection(bien));
+    var cur = dispCur(roll, bien);
+    var net = val(roll, "net", cur);
+    var svc = cur === "EUR" && hasZeno(bien) ? servicesIn(period).total : 0;
+    return { roll: roll, cur: cur, net: net, svc: svc, rec: net + svc };
   }
-  // Whole euros, for the dense tables.
-  function euros(cents) { return money(Math.round((Number(cents) || 0) / 100) * 100); }
-  function pct(roll) { return roll.rate + " %"; }
-  function plural(n, word) { return n + " " + word + (n > 1 ? "s" : ""); }
-  function sourceCard(roll) {
-    return '<section class="block stat-source"><p class="kicker">Par source</p>' + SOURCES.map(function (name) {
-      var row = roll.by[name];
-      var main = row.cur[curList(row)[0]] || row;
-      var width = main.brut > 0 ? Math.round(main.frais / main.brut * 100) : 0;
-      return '<div class="src"><p class="src-top"><span>' + esc(SOURCE_LABELS[name]) + '</span><em>' + esc(plural(row.count, "séjour") + " · " + plural(row.nights, "nuit")) + "</em></p>"
-        + '<span class="src-bar" aria-hidden="true"><i style="width:' + width + '%"></i></span>'
-        + '<p class="src-nums"><span><small>Brut</small>' + esc(perCur(row, "brut")) + '</span><span><small>Frais</small>' + esc(perCur(row, "frais")) + '</span><span><small>Net</small>' + esc(perCur(row, "net")) + "</span></p></div>";
-    }).join("") + "</section>";
+  // Dépenses : Villa Zen'O seulement, en € (montant_eur).
+  function depensesOk(bien, cur) { return hasZeno(bien) && cur === "EUR"; }
+  // Zen'O year: net des séjours + services − dépenses (formule de la Marge).
+  function margeYear(year) {
+    var p = periodOf(year, "");
+    var roll = rollup(stays(), p, [ZENO]);
+    var rec = roll.net + servicesIn(p).total;
+    var spent = sumExp(expensesIn(p));
+    return { rec: rec, spent: spent, marge: rec - spent };
   }
-  function bienCard(list, period) {
-    var rows = BIENS.map(function (bien) {
-      var r = rollup(list, period, [bien]);
-      return "<tr><th>" + esc(bien) + "</th><td>" + r.nights + "</td><td>" + esc(pct(r)) + "</td><td>" + esc(perCur(r, "adr", true)) + "</td><td>" + esc(perCur(r, "brut", true)) + "</td><td>" + esc(perCur(r, "net", true)) + "</td></tr>";
-    }).join("");
-    return '<section class="block stat-table"><p class="kicker">Par bien</p><table><thead><tr><th></th><th>Nuits</th><th>Occ.</th><th>ADR</th><th>Brut</th><th>Net</th></tr></thead><tbody>' + rows + "</tbody></table></section>";
+  function trend(cur, prev, label, cost) {
+    if (!label || !prev) return { text: "—", cls: "na" };
+    var p = Math.round((cur - prev) / Math.abs(prev) * 100);
+    var good = cost ? p <= 0 : p >= 0;
+    return { text: (p > 0 ? "+" : (p < 0 ? "−" : "")) + Math.abs(p) + " % vs " + label, cls: good ? "up" : "dn" };
   }
-  function monthCard(list, sel) {
-    var rows = MONTHS.map(function (name, index) {
-      var id = state.year + "-" + pad(index + 1);
-      var r = rollup(list, periodOf(state.year, id), sel);
-      return '<tr data-smonth="' + id + '"><th>' + esc(name) + "</th><td>" + r.nights + "</td><td>" + esc(pct(r)) + "</td><td>" + esc(perCur(r, "adr", true)) + "</td><td>" + esc(perCur(r, "revpar", true)) + "</td><td>" + r.count + "</td><td>" + esc(perCur(r, "brut", true)) + "</td><td>" + esc(perCur(r, "net", true)) + "</td></tr>";
-    }).join("");
-    return '<section class="block stat-table"><p class="kicker">Par mois</p><table><thead><tr><th></th><th>Nuits</th><th>Occ.</th><th>ADR</th><th>RevPAR</th><th>Séj.</th><th>Brut</th><th>Net</th></tr></thead><tbody>' + rows + "</tbody></table></section>";
+  function trendPts(cur, prev, label) {
+    if (!label) return { text: "—", cls: "na" };
+    var d = cur - prev;
+    return { text: (d > 0 ? "+" : (d < 0 ? "−" : "")) + Math.abs(d) + " pts vs " + label, cls: d >= 0 ? "up" : "dn" };
   }
-  function bienSegment() {
-    return '<div class="segment is-4" role="group" aria-label="Bien">' + BIEN_FILTERS.map(function (item) {
+
+  /* ---------- Pieces of markup ---------- */
+  function kpi(label, value, t, opts) {
+    opts = opts || {};
+    var len = String(value).replace(/&[a-z]+;/g, " ").length;
+    var size = len >= 10 ? " xs" : (opts.sm || len >= 9 ? " sm" : "");
+    var cls = "card kpi" + (opts.hero ? " hero" : "");
+    var b = opts.na ? '<span class="na-v">—</span>' : "<b" + (size ? ' class="' + size.trim() + '"' : "") + ">" + value + "</b>";
+    var bar = opts.occ != null ? '<div class="occ"><i style="width:' + Math.max(0, Math.min(100, opts.occ)) + '%"></i></div>' : "";
+    var foot = opts.na ? '<span class="pl">à brancher</span>' : (t ? '<span class="t ' + t.cls + '">' + esc(t.text) + "</span>" : "");
+    return '<div class="' + cls + '"><span class="k">' + esc(label) + "</span>" + b + bar + foot + "</div>";
+  }
+  function tileC(label, value, sub, hero) {
+    return '<article class="kpi card' + (hero ? " hero" : "") + '"><p class="k">' + esc(label) + "</p><b>" + value + "</b>" + (sub ? '<p class="t">' + sub + "</p>" : "") + "</article>";
+  }
+  function chips() {
+    return '<div class="chips" role="group" aria-label="Choisir un bien">' + BIEN_FILTERS.map(function (item) {
       var on = item[0] === state.bien;
-      return '<button type="button" data-bien="' + esc(item[0]) + '" aria-pressed="' + (on ? "true" : "false") + '">' + esc(item[1]) + "</button>";
+      return '<button type="button" class="' + (on ? "on" : "") + '" data-bien="' + esc(item[0]) + '" aria-pressed="' + (on ? "true" : "false") + '">' + esc(item[1]) + "</button>";
     }).join("") + "</div>";
+  }
+  function periodLabel() {
+    return state.mode === "annee" ? "Année " + state.year : cap(MONTH_FULL[state.mon - 1]) + " " + state.year;
+  }
+  function perh() {
+    var aria = state.view === "resume" || state.view === "sejours" ? "Choisir la période" : (state.mode === "annee" ? "Choisir l’année" : "Choisir le mois");
+    return '<div class="perh"><button type="button" class="perbtn" data-open-period aria-label="' + aria + '">' + esc(periodLabel()) + CHEVRON + "</button>"
+      + '<div class="sw2" role="group" aria-label="Période">'
+      + '<button type="button" data-mode="mois" class="' + (state.mode === "mois" ? "on" : "") + '" aria-pressed="' + (state.mode === "mois") + '">Mois</button>'
+      + '<button type="button" data-mode="annee" class="' + (state.mode === "annee" ? "on" : "") + '" aria-pressed="' + (state.mode === "annee") + '">Année</button>'
+      + "</div></div>";
+  }
+  // Nice regular scale: [0, s, 2s…] covering max (values in whole units).
+  function niceGrid(max, steps) {
+    var raw = Math.max(max, 1) / steps;
+    var mag = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10));
+    var step = mag;
+    [1, 2, 2.5, 5, 10].some(function (k) { step = k * mag; return k * mag >= raw; });
+    var out = [];
+    for (var i = 0; i <= steps; i++) out.push(Math.round(step * i * 100) / 100);
+    return out;
+  }
+  function kLabel(v, unit) {
+    if (!v) return "0";
+    if (v >= 1000) return String(Math.round(v / 100) / 10).replace(".", ",") + " k" + (unit || "");
+    return String(v) + (unit ? " " + unit : "");
+  }
+  /* Inline SVG bar chart (no network). o: w, h, pl, pb, pt, gx, gy, ly,
+     series [{ vals, color }], labels, future [bool], hl (index or -1),
+     dim (others at 50 %), grid, unit, bw (share of a slot), futureColor, attrs. */
+  function barChart(o) {
+    var pr = 2;
+    var iw = o.w - o.pl - pr;
+    var ih = o.h - o.pb - o.pt;
+    var n = o.labels.length;
+    var slot = iw / n;
+    var mx = o.grid[o.grid.length - 1] || 1;
+    function y(v) { return o.pt + ih - Math.min(Math.max(v, 0), mx) / mx * ih; }
+    var g = [];
+    o.grid.forEach(function (gv) {
+      g.push('<line x1="' + o.pl + '" x2="' + (o.w - pr) + '" y1="' + y(gv).toFixed(1) + '" y2="' + y(gv).toFixed(1) + '" stroke="#E4D8C6" stroke-width="1"/>');
+      g.push('<text x="' + (o.pl - o.gx) + '" y="' + (y(gv) + o.gy).toFixed(1) + '" text-anchor="end" font-size="12" fill="#73685D">' + kLabel(gv, o.unit) + "</text>");
+    });
+    for (var i = 0; i < n; i++) {
+      var x0 = o.pl + i * slot + slot / 2;
+      var op = o.dim && o.hl >= 0 && i !== o.hl ? ' opacity=".5"' : "";
+      if (!o.future[i]) {
+        o.series.forEach(function (s, k) {
+          var bw = slot * o.bw;
+          var x = o.series.length === 2 ? (k === 0 ? x0 - bw - 1 : x0 + 1) : x0 - bw / 2;
+          var v = s.vals[i] || 0;
+          g.push('<rect x="' + x.toFixed(1) + '" y="' + y(v).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(0, o.pt + ih - y(v)).toFixed(1) + '" rx="1.5" fill="' + s.color + '"' + op + "/>");
+        });
+      }
+      var hi = i === o.hl;
+      var col = hi ? "#231F1B" : (o.future[i] && o.futureColor ? o.futureColor : "#73685D");
+      g.push('<text x="' + x0.toFixed(1) + '" y="' + o.ly + '" text-anchor="middle" font-size="12" font-weight="' + (hi ? "600" : "400") + '" fill="' + col + '">' + esc(o.labels[i]) + "</text>");
+    }
+    return "<svg " + o.attrs + ' viewBox="0 0 ' + o.w + " " + o.h + '" role="img" aria-label="' + esc(o.aria) + '">' + g.join("") + "</svg>";
+  }
+  function donut(parts, total, cur) {
+    var size = 128;
+    var thick = 16;
+    var r = size / 2 - thick / 2;
+    var c = size / 2;
+    var segs = [];
+    var sum = parts.reduce(function (s, p) { return s + p.v; }, 0);
+    if (!sum) {
+      segs.push('<circle cx="' + c + '" cy="' + c + '" r="' + r + '" fill="none" stroke="#E4D8C6" stroke-width="' + thick + '"/>');
+    } else {
+      var a = -Math.PI / 2;
+      parts.forEach(function (p) {
+        if (!p.v) return;
+        var da = p.v / sum * 2 * Math.PI;
+        var a1 = a + 0.025;
+        var a2 = a + da - 0.025;
+        if (a2 - a1 > 2 * Math.PI - 0.06) a2 = a1 + 2 * Math.PI - 0.06;
+        var x1 = c + r * Math.cos(a1), y1 = c + r * Math.sin(a1), x2 = c + r * Math.cos(a2), y2 = c + r * Math.sin(a2);
+        segs.push('<path d="M' + x1.toFixed(2) + " " + y1.toFixed(2) + "A" + r + " " + r + " 0 " + (a2 - a1 > Math.PI ? 1 : 0) + " 1 " + x2.toFixed(2) + " " + y2.toFixed(2) + '" fill="none" stroke="' + p.color + '" stroke-width="' + thick + '"/>');
+        a += da;
+      });
+    }
+    return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + " " + size + '" role="img" aria-label="Dépenses par catégorie">' + segs.join("")
+      + '<text x="' + c + '" y="' + (c + 3) + '" text-anchor="middle" font-family="Cardo" font-size="18" fill="#231F1B">' + esc(wholeIn(total, cur)) + "</text>"
+      + '<text x="' + c + '" y="' + (c + 20) + '" text-anchor="middle" font-size="12" fill="#73685D">dépenses</text></svg>';
   }
   // Shown instead of a panel while nothing real has come back.
   function emptyHtml() {
     if (state.loading) return '<p class="empty" data-no-data>Chargement des données…</p>';
     return '<p class="empty" data-no-data>Aucune donnée réelle</p>';
   }
-  function sejoursHtml() {
-    var list = stays();
-    if (!list.length) return emptyHtml();
-    var sel = selection(state.bien);
-    var period = periodOf(state.year, state.sMonth);
-    var roll = rollup(list, period, sel);
-    var avail = roll.nights + " nuits / " + roll.available + (roll.units > 1 ? " (" + roll.units + " biens)" : "");
-    var notes = [];
-    if (roll.todo) notes.push(plural(roll.todo, "séjour") + " Booking à compléter (montants ou départ manquants).");
-    var zenoList = list.filter(function (st) { return st.bien === ZENO && !cancelled(st); });
-    var absent = zenoList.filter(function (st) { return st.brutSource === "absent"; }).length;
-    // Direct / agences: tarif is what the guest pays; Booking: montant. Only
-    // Airbnb differs (room − reduction leaves out the guest fees).
-    var vide = zenoList.filter(function (st) { return st.brutSource === "vide" && st.source === "Airbnb"; }).length;
-    var warn = "";
-    if (absent && (state.bien === "Tous" || state.bien === ZENO)) warn = "Brut Zen’O provisoire (chambre − réduction) : le script Apps Script en ligne n’envoie pas total_voyageur. À republier, puis Actualiser.";
-    else if (vide && (state.bien === "Tous" || state.bien === ZENO)) notes.push(plural(vide, "séjour") + " Airbnb Zen’O sans total_voyageur dans le Sheet : brut = chambre − réduction pour ce" + (vide > 1 ? "s" : "") + " séjour" + (vide > 1 ? "s" : "") + ".");
-    if (roll.other && state.bien === "Tous") notes.push(plural(roll.other, "séjour") + " d’un bien inconnu non compté" + (roll.other > 1 ? "s" : "") + ".");
-    return bienSegment()
-      + (warn ? '<p class="stat-warn" role="status">' + esc(warn) + "</p>" : "")
-      + '<div class="stat-3">' + tile("Brut", esc(perCur(roll, "brut"))) + tile("Frais plateformes", esc(perCur(roll, "frais"))) + tile("Net (versé)", esc(perCur(roll, "net"))) + "</div>"
-      + '<div class="stat-3">' + tile("Occupation", esc(pct(roll)), esc(avail), "is-detail") + tile("ADR", esc(perCur(roll, "adr")), "brut / nuit") + tile("RevPAR", esc(perCur(roll, "revpar")), "brut / nuit dispo.") + "</div>"
-      + '<div class="stat-3">' + tile("Séjours", esc(String(roll.count)), esc("moy. " + String(roll.avgStay).replace(".", ",") + " nuits")) + tile("Arrivées", esc(String(roll.arrivals))) + tile("Départs", esc(String(roll.departures))) + "</div>"
-      + sourceCard(roll)
-      + (sel.length > 1 ? bienCard(list, period) : "")
-      + (state.sMonth ? "" : monthCard(list, sel))
-      + (notes.length ? '<p class="stat-note">' + esc(notes.join(" ")) + "</p>" : "")
-      + '<p class="stat-note">Nuits réparties par mois, futures comprises ; séjours annulés exclus. Tous les montants en euros ; dirhams convertis à 1\u00A0€ = 10\u00A0DH. Occupation = nuits / (jours × biens). ADR = brut / nuits payées (séjours offerts : nuits et occupation comptées, 0 € de revenu), RevPAR = brut / nuits disponibles. Brut = total payé par le voyageur (total_voyageur) ; à défaut, frais de chambre − réduction (Airbnb), montant (Booking), tarif (direct). Frais plateformes = brut − net versé (Airbnb : frais voyageur et hôte), commission + frais bancaires (Booking). La taxe de séjour Booking est encaissée à part et n’entre pas dans le net. Version admin ' + esc(BUILD) + ".</p>";
-  }
-  function serviceSums(book) {
-    var repas = book.repas.reduce(function (s, n) { return s + n; }, 0);
-    var heat = book.chauffage.reduce(function (s, n) { return s + n; }, 0);
-    var activites = (book.quad || 0) + (book.dromadaire || 0);
-    var total = repas + heat + (book.massages || 0) + (book.transferts || 0) + activites;
-    return { repas: repas, heat: heat, massages: book.massages || 0, transferts: book.transferts || 0, quad: book.quad || 0, dromadaire: book.dromadaire || 0, activites: activites, total: total };
-  }
-  function servicesHtml() {
-    if (!stays().length && !realOnly(state.remoteDemandes).length) return emptyHtml();
-    var book = serviceYear(state.year);
-    var sums = serviceSums(book);
-    var repas = sums.repas;
-    var heat = sums.heat;
-    var total = sums.total;
-    var roll = stayRollup(stays());
-    var demands = demandStats(state.year);
-    var basket = roll.count ? Math.round(total / roll.count) : 0;
-    var perStay = roll.count ? Math.round(demands.total / roll.count * 10) / 10 : 0;
-    var perText = String(perStay).replace(".", ",");
-    var max = 0;
-    book.repas.forEach(function (n, i) { max = Math.max(max, n, book.chauffage[i]); });
-    if (!max) max = 1;
-    var bars = book.repas.map(function (n, i) {
-      var h1 = Math.round(n / max * 100);
-      var h2 = Math.round(book.chauffage[i] / max * 100);
-      return '<span class="chart-col"><i><b style="height:' + h1 + '%"></b><b class="is-gold" style="height:' + h2 + '%"></b></i><em>' + LETTERS[i] + "</em></span>";
-    }).join("");
-    var maxType = 0;
-    demands.types.forEach(function (row) { if (row[1] > maxType) maxType = row[1]; });
-    if (!maxType) maxType = 1;
-    var types = demands.types.map(function (row) {
-      return '<p class="type-row"><span>' + esc(row[0]) + '</span><i><b style="width:' + Math.round(row[1] / maxType * 100) + '%"></b></i><em>' + row[1] + "</em></p>";
-    }).join("");
-    var actSub = "Quad " + money(sums.quad * 100) + " · Dromad. " + money(sums.dromadaire * 100);
-    return '<div class="stat-3">' + tile("Repas", esc(money(repas * 100))) + tile("Chauffage", esc(money(heat * 100))) + tile("Massages & soins", esc(money(sums.massages * 100))) + "</div>"
-      + '<div class="stat-3">' + tile("Transferts aéroport", esc(money(sums.transferts * 100))) + tile("Activités", esc(money(sums.activites * 100)), esc(actSub), "is-detail") + tile("Total services", esc(money(total * 100))) + "</div>"
-      + '<section class="block stat-chart"><p class="chart-legend"><span><i></i>Repas</span><span><i class="is-gold"></i>Chauffage</span></p><div class="chart">' + bars + "</div></section>"
-      + '<div class="stat-3">' + tile("Panier moyen", esc(money(basket * 100)), "par séjour") + tile("Demandes / séjour", esc(perText), esc(demands.total + " au total")) + tile("Délai confirmation", demands.delayHours == null ? "—" : esc(demands.delayHours + "\u00A0h"), "moyenne") + "</div>"
-      + '<section class="block"><p class="kicker">Demandes par type</p>' + types + "</section>"
-      + '<p class="stat-note">Services\u00A0: Villa Zen’O uniquement. Le taux d’occupation se trouve dans l’onglet Séjours. Coûts\u00A0: onglet Dépenses.</p>';
-  }
-  function expenseTitle(item) {
-    var name = CATS[item.categorie] || item.categorie || "Dépense";
-    return item.detail ? name + " · " + item.detail : name;
-  }
-  function depensesHtml() {
-    var all = expenses();
-    if (!all.length && !stays().length) return emptyHtml();
-    var monthItems = all.filter(function (item) { return String(item.date).slice(0, 7) === state.month; });
-    monthItems.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
-    var monthEur = monthItems.reduce(function (sum, item) { return sum + Math.round(item.montant_eur * 100); }, 0);
-    var roll = stayRollup(stays());
-    var services = serviceSums(serviceYear(state.year)).total * 100;
-    var spent = all.reduce(function (sum, item) { return sum + Math.round(item.montant_eur * 100); }, 0);
-    var marge = roll.net + services - spent;
-    var rows = monthItems.map(function (item) {
-      var facture = item.facture_url
-        ? '<button type="button" class="bill-link is-on" data-facture="' + esc(item.id) + '">Facture jointe</button>'
-        : '<span class="bill-link">Sans facture</span>';
-      return '<a class="exp" href="depense.html?id=' + encodeURIComponent(item.id) + '">' + icon(item.categorie)
-        + '<span class="exp-title">' + esc(expenseTitle(item)) + '</span>'
-        + '<span class="exp-sub">' + esc(dayText(item.date)) + "</span>"
-        + '<b>' + esc(money(Math.round(item.montant_eur * 100))) + "</b>" + facture + "</a>";
-    }).join("");
-    return '<div class="stat-2">' + tile("Dépenses du mois", esc(money(monthEur)), esc(monthItems.length + " écriture" + (monthItems.length > 1 ? "s" : "")))
-      + tile("Marge " + state.year, esc(money(marge)), "Net séjours + services − dépenses") + "</div>"
-      + '<section class="block exp-list">' + (rows || '<p class="empty">Aucune dépense ce mois.</p>') + "</section>";
+  function hasData() {
+    return stays().length || realOnly(state.remoteDemandes).length || mergedExpenses().length;
   }
 
-  function tools() {
-    if (state.view === "depenses") {
-      var parts = state.month.split("-");
-      var label = MONTH_FULL[Number(parts[1]) - 1] + " " + parts[0];
-      label = label.charAt(0).toUpperCase() + label.slice(1);
-      return '<button type="button" class="period" data-open-period>' + esc(label) + '</button><a class="add-link" href="depense.html?mois=' + esc(state.month) + '">+ Ajouter</a>';
+  /* ---------- Résumé v1 ---------- */
+  function resumeHtml() {
+    if (!hasData()) return chips() + perh() + emptyHtml();
+    var p = curPeriod();
+    var prev = prevPeriod();
+    var R = recettes(p, state.bien);
+    var cur = R.cur;
+    var roll = R.roll;
+    var depOk = depensesOk(state.bien, cur);
+    var spent = depOk ? sumExp(expensesIn(p)) : 0;
+    var benef = R.rec - spent;
+    var P = prev ? recettes(prev.period, state.bien) : null;
+    var pSpent = prev && depOk ? sumExp(expensesIn(prev.period)) : 0;
+    var lab = prev ? prev.label : "";
+    var html = '<div class="kpis">'
+      + kpi("Recettes", esc(wholeIn(R.rec, cur)), trend(R.rec, P && P.rec, lab))
+      + kpi("Dépenses", esc(wholeIn(spent, cur)), trend(spent, pSpent, lab, true), { na: !depOk })
+      + kpi("Bénéfice", esc(wholeIn(benef, cur)), trend(benef, P && (P.rec - pSpent), lab), { hero: true, na: !depOk })
+      + kpi("Occupation", esc(roll.rate + " %"), trendPts(roll.rate, P ? P.roll.rate : 0, lab), { occ: roll.rate })
+      + "</div>";
+    // La Tour (MAD), à part : jamais additionnée aux euros.
+    if (state.bien === "Tous") {
+      var tour = rollup(stays(), p, [TOUR]);
+      var tc = curList(tour).filter(function (c) { return c !== "EUR"; })[0];
+      var tnet = tc ? val(tour, "net", tc) : 0;
+      if (tnet > 0) html += '<div class="tour-line"><span>La Tour · <b>' + esc(wholeIn(tnet, tc)) + '</b> de recettes, à part</span><button type="button" class="go" data-bien="' + esc(TOUR) + '">Voir</button></div>';
     }
-    if (state.view === "services") return "";
-    if (state.sMonth) {
-      var m = MONTH_FULL[Number(state.sMonth.slice(5, 7)) - 1];
-      return '<button type="button" class="period" data-open-period>' + esc(m.charAt(0).toUpperCase() + m.slice(1) + " " + state.year) + "</button>";
+    // Recettes et dépenses, 12 mois de l'année affichée.
+    var rec = [], dep = [], fut = [];
+    var entries = serviceEntries();
+    var all = mergedExpenses();
+    for (var m = 1; m <= 12; m++) {
+      var mp = periodOf(state.year, monthId(state.year, m));
+      var mr = rollup(stays(), mp, selection(state.bien));
+      var svc = cur === "EUR" && hasZeno(state.bien) ? servicesIn(mp, entries).total : 0;
+      rec.push(Math.round((val(mr, "net", cur) + svc) / 100));
+      dep.push(depOk ? Math.round(all.filter(function (it) { return inRange(String(it.date || "").slice(0, 10), mp); }).reduce(function (s, it) { return s + expCents(it); }, 0) / 100) : 0);
+      fut.push(futureMonth(state.year, m));
     }
-    return '<button type="button" class="period" data-open-period>Année ' + state.year + "</button>";
+    var max = Math.max.apply(Math, rec.concat(dep));
+    var series = [{ vals: rec, color: "#2F3B2F" }];
+    if (depOk) series.push({ vals: dep, color: "#9C4F33" });
+    html += '<div class="card gcard"><div class="gh"><h2>Recettes et dépenses</h2><span class="sub">' + state.year + (cur === "EUR" ? "" : " · en " + esc(cur)) + "</span></div>"
+      + '<div class="legend"><span><i style="background:var(--palmeraie)"></i>Recettes</span>' + (depOk ? '<span><i style="background:var(--pise)"></i>Dépenses</span>' : "") + "</div>"
+      + barChart({ w: 328, h: 150, pl: 38, pb: 22, pt: 8, gx: 6, gy: 4, ly: 145, series: series, labels: LETTERS, future: fut, hl: state.mode === "mois" ? state.mon - 1 : -1, dim: true, grid: niceGrid(max, 2), unit: cur === "EUR" ? "€" : "", bw: depOk ? 0.34 : 0.5, futureColor: "#C9BBA8", attrs: 'width="100%" style="display:block;height:auto"', aria: "Recettes et dépenses sur 12 mois" })
+      + "</div>";
+    // Dépenses par catégorie (Zen'O seulement).
+    if (depOk) {
+      var byCat = {};
+      var list = expensesIn(p);
+      list.forEach(function (it) { byCat[it.categorie] = (byCat[it.categorie] || 0) + expCents(it); });
+      var cats = Object.keys(byCat).sort(function (a, b) { return byCat[b] - byCat[a]; });
+      var parts = cats.slice(0, 4).map(function (k) { return { label: CATS[k] || k || "Autres", v: byCat[k] }; });
+      var rest = cats.slice(4).reduce(function (s, k) { return s + byCat[k]; }, 0);
+      if (rest || !parts.length) parts.push({ label: "Autres", v: rest });
+      parts.forEach(function (pt, i) { pt.color = DONUT_COL[i === parts.length - 1 && pt.label === "Autres" ? 4 : i]; });
+      var tot = sumExp(list);
+      html += '<div class="card gcard"><div class="gh"><h2>Dépenses par catégorie</h2><a class="add" href="depense.html?mois=' + esc(monthId(state.year, state.mon)) + '" aria-label="Ajouter une dépense">' + PLUS + "Ajouter</a></div>"
+        + '<span class="sub gsub">Villa Zen’O seulement</span>'
+        + '<div class="dn-wrap">' + donut(parts, tot, "EUR") + '<div class="leg2">' + parts.map(function (pt) {
+          return '<p><i style="background:' + pt.color + '"></i><span>' + esc(pt.label) + "</span><b>" + (tot ? Math.round(pt.v / tot * 100) : 0) + " %</b></p>";
+        }).join("") + "</div></div></div>";
+    } else {
+      html += '<div class="card empty-card"><h2>Dépenses par catégorie</h2><p>Dépenses suivies pour Villa Zen’O seulement.</p><span class="pl">à brancher</span></div>';
+    }
+    // Recettes par source (net des séjours) : Autres = Agences + Famille.
+    var src = { Airbnb: val(roll.by.Airbnb, "net", cur), Booking: val(roll.by.Booking, "net", cur), Direct: val(roll.by.Direct, "net", cur), Autres: val(roll.by.Agences, "net", cur) + val(roll.by.Famille, "net", cur) };
+    var stot = 0;
+    Object.keys(src).forEach(function (k) { if (src[k] > 0) stot += src[k]; });
+    var pc = {};
+    Object.keys(src).forEach(function (k) { pc[k] = stot && src[k] > 0 ? Math.round(src[k] / stot * 100) : 0; });
+    html += '<div class="card gcard"><div class="gh"><h2>Recettes par source</h2></div>'
+      + '<div class="stack">' + (stot ? Object.keys(src).filter(function (k) { return src[k] > 0; }).map(function (k) { return '<i style="flex:' + src[k] + ";background:" + C_SRC[k] + '"></i>'; }).join("") : '<i style="flex:1;background:var(--sable)"></i>') + "</div>"
+      + '<div class="srcleg">' + Object.keys(src).map(function (k) { return '<span><i style="background:' + C_SRC[k] + '"></i>' + k + " <b>" + pc[k] + " %</b></span>"; }).join("") + "</div></div>";
+    // Détails (replié).
+    var rows = [["Net des séjours", wholeIn(R.net, cur)]];
+    if (cur === "EUR" && hasZeno(state.bien)) rows.push(["Services (repas, chauffage…)", wholeIn(R.svc, cur)]);
+    rows.push(["Frais des plateformes", wholeIn(val(roll, "frais", cur), cur)], ["Prix moyen par nuit", wholeIn(val(roll, "adr", cur), cur)], ["Revenu par nuit disponible", wholeIn(val(roll, "revpar", cur), cur)]);
+    html += '<div class="card"><button type="button" class="dbtn" data-details aria-expanded="' + state.details + '" aria-controls="stats-det">Détails<span>' + CHEVRON + "</span></button>"
+      + (state.details ? '<div class="dlist" id="stats-det">' + rows.map(function (r) { return "<p><span>" + esc(r[0]) + "</span><b>" + esc(r[1]) + "</b></p>"; }).join("") + "</div>" : '<div class="dlist" id="stats-det" hidden></div>') + "</div>";
+    return chips() + perh() + html;
   }
+
+  /* ---------- Séjours v3 (Mois = v1, Année = tableau « Par mois ») ---------- */
+  function warnings(list, roll) {
+    var out = [];
+    var zenoList = list.filter(function (st) { return st.bien === ZENO && !cancelled(st); });
+    var zen = state.bien === "Tous" || state.bien === ZENO;
+    if (zen && zenoList.some(function (st) { return st.brutSource === "absent"; })) out.push("Brut Zen’O provisoire : script à republier.");
+    else if (zen) {
+      var vide = zenoList.filter(function (st) { return st.brutSource === "vide" && st.source === "Airbnb"; }).length;
+      if (vide) out.push(plural(vide, "séjour") + " Airbnb sans total voyageur.");
+    }
+    if (roll.todo) out.push(plural(roll.todo, "séjour") + " Booking à compléter.");
+    if (roll.other && state.bien === "Tous") out.push(plural(roll.other, "séjour") + " d’un bien inconnu.");
+    return out.map(function (t) { return '<p class="warn" role="status">' + esc(t) + "</p>"; }).join("");
+  }
+  function sejoursHtml() {
+    var list = stays();
+    if (!list.length) return chips() + perh() + emptyHtml();
+    var sel = selection(state.bien);
+    var p = curPeriod();
+    var roll = rollup(list, p, sel);
+    var cur = dispCur(roll, state.bien);
+    var prev = prevPeriod();
+    var pr = prev ? rollup(list, prev.period, sel) : null;
+    var lab = prev ? prev.label : "";
+    var pv = function (f) { return pr ? val(pr, f, cur) : 0; };
+    var html = '<div class="kpis">'
+      + kpi("Brut", esc(wholeIn(val(roll, "brut", cur), cur)), trend(val(roll, "brut", cur), pv("brut"), lab))
+      + kpi("Frais plateformes", esc(wholeIn(val(roll, "frais", cur), cur)), trend(val(roll, "frais", cur), pv("frais"), lab, true), { sm: true })
+      + kpi("Net (versé)", esc(wholeIn(val(roll, "net", cur), cur)), trend(val(roll, "net", cur), pv("net"), lab), { hero: true })
+      + kpi("Occupation", esc(roll.rate + " %"), trendPts(roll.rate, pr ? pr.rate : 0, lab), { occ: roll.rate })
+      + "</div>"
+      + '<div class="meta"><p>' + esc(plural(roll.count, "séjour") + " · moy. " + String(roll.avgStay).replace(".", ",") + " nuits · " + roll.arrivals + " arr. · " + roll.departures + " dép.") + "</p>"
+      + "<p>" + esc("Prix moyen " + wholeIn(val(roll, "adr", cur), cur) + " · Rev. / nuit dispo. " + wholeIn(val(roll, "revpar", cur), cur)) + "</p></div>"
+      + warnings(list, roll);
+    html += '<div class="card gcard"><div class="gh"><h2>Par source</h2></div><div class="rows">' + SOURCES.map(function (k) {
+      var row = roll.by[k];
+      var name = k === "Booking" ? "Booking" : k;
+      if (!row.count) return '<div class="row"><span class="n">' + name + '</span><span class="v">—</span><span class="s">Aucun séjour</span><span class="v2"></span></div>';
+      var fr = val(row, "frais", cur);
+      return '<div class="row"><span class="n">' + name + '</span><span class="v">' + esc(wholeIn(val(row, "net", cur), cur)) + '</span><span class="s">' + esc(plural(row.count, "séjour") + " · " + plural(row.nights, "nuit")) + '</span><span class="v2">' + esc(fr ? wholeIn(fr, cur) + " de frais" : "Sans frais") + "</span></div>";
+    }).join("") + "</div></div>";
+    if (sel.length > 1) {
+      html += '<div class="card gcard"><div class="gh"><h2>Par bien</h2></div><div class="rows">' + BIENS.map(function (b) {
+        var r = rollup(list, p, [b]);
+        var c = dispCur(r, b);
+        if (!r.count) return '<div class="row"><span class="n">' + esc(BIEN_SHORT[b]) + '</span><span class="v">—</span><span class="s">Aucun séjour</span><span class="v2"></span></div>';
+        return '<div class="row"><span class="n">' + esc(BIEN_SHORT[b]) + '</span><span class="v">' + esc(wholeIn(val(r, "net", c), c)) + '</span><span class="s">' + esc(plural(r.nights, "nuit") + " · " + r.rate + " %") + '</span><span class="v2">' + esc("Prix moy. " + wholeIn(val(r, "adr", c), c)) + "</span></div>";
+      }).join("") + "</div></div>";
+    }
+    if (state.mode === "annee") {
+      var tn = 0, tv = 0;
+      var body = MONTHS.map(function (name, i) {
+        var id = monthId(state.year, i + 1);
+        if (futureMonth(state.year, i + 1)) return '<tr class="na" data-smonth="' + id + '"><th scope="row">' + esc(cap(name)) + "</th><td>—</td><td>—</td><td>—</td></tr>";
+        var r = rollup(list, periodOf(state.year, id), sel);
+        tn += r.nights;
+        tv += val(r, "net", cur);
+        return '<tr data-smonth="' + id + '"><th scope="row">' + esc(cap(name)) + "</th><td>" + r.nights + "</td><td>" + r.rate + " %</td><td>" + esc(wholeIn(val(r, "net", cur), cur)) + "</td></tr>";
+      }).join("");
+      html += '<div class="card gcard"><div class="gh"><h2>Par mois</h2></div><table class="mtab"><thead><tr><th scope="col">Mois</th><th scope="col">Nuits</th><th scope="col">Occ.</th><th scope="col">Net versé</th></tr></thead><tbody>' + body
+        + '</tbody><tfoot><tr><th scope="row">Total ' + state.year + "</th><td>" + tn + "</td><td>—</td><td>" + esc(wholeIn(tv, cur)) + "</td></tr></tfoot></table></div>";
+    }
+    return chips() + perh() + html;
+  }
+
+  /* ---------- Services v3 (Zen'O, Mois | Année) ---------- */
+  // Weeks (Monday–Sunday) of a month: [{ from, to, label }].
+  function weeksOf(year, mon) {
+    var out = [];
+    var n = daysIn(year, mon);
+    var d = 1;
+    while (d <= n) {
+      var dow = (new Date(Date.UTC(year, mon - 1, d)).getUTCDay() + 6) % 7;
+      var end = Math.min(n, d + (6 - dow));
+      out.push({ from: d, to: end, label: d === end ? String(d) : d + "–" + end });
+      d = end + 1;
+    }
+    return out;
+  }
+  function servicesHtml() {
+    if (!stays().length && !realOnly(state.remoteDemandes).length) return perh() + emptyHtml();
+    var p = curPeriod();
+    var future = periodFuture();
+    var entries = serviceEntries();
+    var s = servicesIn(p, entries);
+    var roll = rollup(stays(), p, [ZENO]);
+    var demands = demandStats(p);
+    var basket = roll.count ? Math.round(s.total / roll.count) : 0;
+    var perStay = roll.count ? Math.round(demands.total / roll.count * 10) / 10 : 0;
+    var e = function (c) { return future ? "—" : esc(wholeIn(c, "EUR")); };
+    var html = '<div class="kpis">'
+      + tileC("Repas", e(s.repas)) + tileC("Chauffage", e(s.heat))
+      + tileC("Massages & soins", e(s.massages)) + tileC("Transferts aéroport", e(s.transferts))
+      + tileC("Activités", e(s.activites), future ? "" : esc("Quad " + amountText(whole(s.quad)) + " · Drom. " + amountText(whole(s.dromadaire))))
+      + tileC("Total services", e(s.total), "", true) + "</div>";
+    var repas = [], heat = [], labels = [], fut = [], hl = -1, sub, aria;
+    if (state.mode === "annee") {
+      for (var m = 1; m <= 12; m++) {
+        var ms = servicesIn(periodOf(state.year, monthId(state.year, m)), entries);
+        repas.push(Math.round(ms.repas / 100));
+        heat.push(Math.round(ms.heat / 100));
+        fut.push(futureMonth(state.year, m));
+      }
+      labels = LETTERS;
+      if (state.year === THIS_YEAR) hl = Number(NOW.slice(5, 7)) - 1;
+      sub = "Zen’O · en €";
+      var last = fut.indexOf(true);
+      aria = "Repas et chauffage par mois, année " + state.year + (last > 0 ? ", jusqu’à " + MONTH_FULL[last - 1] : "");
+    } else {
+      weeksOf(state.year, state.mon).forEach(function (w) {
+        var from = monthId(state.year, state.mon) + "-" + pad(w.from);
+        var ws = servicesIn({ start: from, end: w.to === daysIn(state.year, state.mon) ? p.end : monthId(state.year, state.mon) + "-" + pad(w.to + 1) }, entries);
+        repas.push(Math.round(ws.repas / 100));
+        heat.push(Math.round(ws.heat / 100));
+        labels.push(w.label);
+        fut.push(from > NOW);
+      });
+      sub = "Par semaine · en €";
+      aria = "Repas et chauffage par semaine, " + MONTH_FULL[state.mon - 1] + " " + state.year;
+    }
+    html += '<div class="card gcard"><div class="gh"><h2>Repas et chauffage</h2><span class="sub">' + sub + "</span></div>"
+      + '<div class="legend"><span><i style="background:' + C_REPAS + '"></i>Repas</span><span><i style="background:' + C_HEAT + '"></i>Chauffage</span></div>'
+      + barChart({ w: 328, h: 72, pl: 32, pb: 18, pt: 6, gx: 5, gy: 3.5, ly: 69, series: [{ vals: repas, color: C_REPAS }, { vals: heat, color: C_HEAT }], labels: labels, future: fut, hl: hl, dim: false, grid: niceGrid(Math.max.apply(Math, repas.concat(heat)), 2), unit: "", bw: 0.3, attrs: 'width="328" height="72"', aria: aria })
+      + "</div>";
+    html += '<div class="card metrics"><p><span class="k">Panier moyen</span><b>' + (future ? "—" : esc(wholeIn(basket, "EUR"))) + '</b></p><p><span class="k">Demandes / séjour</span><b>' + (future ? "—" : esc(String(perStay).replace(".", ","))) + "</b></p></div>";
+    var maxType = 0;
+    demands.types.forEach(function (row) { if (row[1] > maxType) maxType = row[1]; });
+    html += '<div class="card gcard"><div class="gh"><h2>Demandes par type</h2><span class="sub">' + demands.total + " au total · délai " + (demands.delayHours == null ? "—" : esc(demands.delayHours + " h")) + "</span></div>"
+      + '<div class="types">' + demands.types.map(function (row) {
+        return '<div class="type"><span class="tlab"><span>' + esc(row[0]) + "</span><em>" + row[1] + '</em></span><span class="bar"><span class="fill" style="width:' + (maxType ? Math.round(row[1] / maxType * 100) : 0) + '%"></span></span></div>';
+      }).join("") + "</div></div>"
+      + '<p class="note">Occup. : Séjours. Coûts : Dépenses.</p>';
+    return perh() + html;
+  }
+
+  /* ---------- Dépenses v2 (Zen'O, Mois | Année) ---------- */
+  function expenseTitle(item) {
+    var name = CATS[item.categorie] || item.categorie || "Dépense";
+    var full = item.detail ? name + " · " + item.detail : name;
+    // Une ligne, jamais d'ellipse : un détail trop long est retiré.
+    return full.length > 26 ? name : full;
+  }
+  function catsBlock(list, cls) {
+    var by = {};
+    CAT_ORDER.forEach(function (k) { by[k] = 0; });
+    list.forEach(function (it) { if (it.categorie in by) by[it.categorie] += expCents(it); });
+    var max = 0;
+    CAT_ORDER.forEach(function (k) { if (by[k] > max) max = by[k]; });
+    return '<div class="cats roomy">' + CAT_ORDER.map(function (k) {
+      return '<div class="cat"><span class="tlab"><span>' + esc(CATS[k]) + "</span><em>" + esc(wholeIn(by[k], "EUR")) + '</em></span><span class="bar"><span class="fill" style="width:' + (max ? Math.round(by[k] / max * 100) : 0) + '%"></span></span></div>';
+    }).join("") + "</div>";
+  }
+  function depensesHtml() {
+    var yp = periodOf(state.year, "");
+    var yearItems = expensesIn(yp);
+    if (!yearItems.length && !stays().length) return perh() + emptyHtml();
+    var mg = margeYear(state.year);
+    var html = "";
+    if (state.mode === "mois") {
+      var mp = curPeriod();
+      var items = expensesIn(mp);
+      items.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+      html += '<div class="kpis">' + tileC("Dépenses du mois", esc(wholeIn(sumExp(items), "EUR")), esc(items.length + " écriture" + (items.length > 1 ? "s" : "")))
+        + tileC("Marge " + state.year, esc(wholeIn(mg.marge, "EUR")), "année · Zen’O") + "</div>";
+      html += '<div class="card gcard cats-card"><div class="gh"><h2>Par catégorie</h2><span class="sub">' + esc(cap(MONTH_FULL[state.mon - 1])) + " · en €</span></div>" + catsBlock(items) + "</div>";
+      html += '<div class="card gcard listcard"><div class="elist">' + (items.map(function (it) {
+        var bill = it.facture_url
+          ? '<button type="button" class="clipslot" data-facture="' + esc(it.id) + '" aria-label="Facture jointe">' + CLIP + "</button>"
+          : '<span class="clipslot" role="img" aria-label="Sans facture"></span>';
+        return '<a class="eline" href="depense.html?id=' + encodeURIComponent(it.id) + '"><svg class="picto" ' + SVG_LINE + ' aria-hidden="true">' + (ICONS[it.categorie] || ICONS.fournitures) + "</svg>"
+          + '<span class="ttl">' + esc(expenseTitle(it)) + '</span><span class="when">' + esc(dayText(it.date)) + "</span><b>" + esc(wholeIn(expCents(it), "EUR")) + "</b>" + bill + "</a>";
+      }).join("") || '<p class="empty">Aucune dépense ce mois.</p>') + "</div></div>";
+    } else {
+      html += '<div class="kpis trio">' + tileC("Recettes", esc(wholeIn(mg.rec, "EUR"))) + tileC("Dépenses", esc(wholeIn(mg.spent, "EUR"))) + tileC("Marge", esc(wholeIn(mg.marge, "EUR")), "", true) + "</div>";
+      var dep = [], fut = [];
+      for (var m = 1; m <= 12; m++) {
+        var p = periodOf(state.year, monthId(state.year, m));
+        dep.push(Math.round(sumExp(yearItems.filter(function (it) { return inRange(String(it.date || "").slice(0, 10), p); })) / 100));
+        fut.push(futureMonth(state.year, m));
+      }
+      var last = fut.indexOf(true);
+      html += '<div class="card gcard"><div class="gh"><h2>Dépenses</h2><span class="sub">Zen’O · en €</span></div>'
+        + barChart({ w: 328, h: 72, pl: 36, pb: 18, pt: 6, gx: 5, gy: 3.5, ly: 69, series: [{ vals: dep, color: "#9C4F33" }], labels: LETTERS, future: fut, hl: state.year === THIS_YEAR ? Number(NOW.slice(5, 7)) - 1 : -1, dim: false, grid: niceGrid(Math.max.apply(Math, dep), 3), unit: "", bw: 0.46, attrs: 'width="328" height="72"', aria: "Dépenses par mois, année " + state.year + (last > 0 ? ", jusqu’à " + MONTH_FULL[last - 1] : "") })
+        + "</div>";
+      html += '<div class="card gcard"><div class="gh"><h2>Par catégorie</h2><span class="sub">' + esc(wholeIn(mg.spent, "EUR")) + " au total</span></div>" + catsBlock(yearItems) + "</div>";
+    }
+    html += '<p class="note">Zen’O seulement · en €. Recettes : séjours + services.</p>';
+    return perh() + html;
+  }
+
   function panel() {
     if (state.view === "services") return servicesHtml();
     if (state.view === "depenses") return depensesHtml();
-    return sejoursHtml();
+    if (state.view === "sejours") return sejoursHtml();
+    return resumeHtml();
   }
-  var REFRESH_ICO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4.5h-4.5"/></svg>';
   function syncLine() {
-    var text = state.refreshing ? "Mise à jour…" : (shell.stampText ? shell.stampText(state.at) : "");
-    return '<p class="sync"><span data-stamp>' + esc(text) + '</span><button type="button" data-refresh' + (state.refreshing ? " disabled" : "") + ">Actualiser</button></p>";
+    var text = state.refreshing ? "Mise à jour…" : (shell.stampShort ? shell.stampShort(state.at) : (shell.stampText ? shell.stampText(state.at) : ""));
+    return '<div class="sync-row" data-sync><span data-stamp>' + esc(text) + '</span><button type="button" data-refresh' + (state.refreshing ? " disabled" : "") + ">Actualiser</button></div>";
+  }
+  function noteLine() {
+    if (state.view === "resume") {
+      var cur = dispCur(rollup(stays(), curPeriod(), selection(state.bien)), state.bien);
+      return '<p class="note">' + (cur === "EUR" ? "Montants en €. La Tour est en MAD, jamais additionné." : "Montants en dirhams (" + esc(cur) + "), jamais additionnés aux euros.") + "</p>";
+    }
+    if (state.view === "sejours") return '<p class="note">Séjours annulés exclus. € et MAD jamais additionnés.</p>';
+    return "";
   }
   function paint() {
     var root = document.querySelector("[data-stats]");
-    root.innerHTML = '<div class="stats-top"><h1>Stats</h1><div class="stats-tools">' + tools()
-      + '<button type="button" class="refresh-ico" data-refresh aria-label="Actualiser les données"' + (state.refreshing ? " disabled" : "") + ">" + REFRESH_ICO + "</button></div></div>"
-      + '<div class="segment" role="group" aria-label="Vue">' + VIEWS.map(function (item) {
+    root.className = "stats-v2 st-" + state.view + " is-" + state.mode;
+    var compact = state.view === "services" || state.view === "depenses";
+    root.innerHTML = '<header class="top"><h1>Stats</h1>'
+      + (state.view === "depenses" ? '<a class="addbtn" href="depense.html?mois=' + esc(monthId(state.year, state.mon)) + '" aria-label="Ajouter une dépense">Ajouter</a>' : "") + "</header>"
+      + '<div class="tabs4" role="tablist" aria-label="Vue">' + VIEWS.map(function (item) {
         var on = item[0] === state.view;
-        return '<button type="button" data-view="' + item[0] + '" aria-pressed="' + (on ? "true" : "false") + '">' + item[1] + "</button>";
+        return '<button type="button" role="tab" data-view="' + item[0] + '" aria-selected="' + (on ? "true" : "false") + '">' + item[1] + "</button>";
       }).join("") + "</div>"
-      + '<div class="stats-panel">' + panel() + "</div>"
-      + syncLine();
+      + panel()
+      + (compact ? '<div class="foot">' + syncLine() + "</div>" : syncLine() + noteLine());
   }
   function openPeriod() {
     var sheet = document.querySelector("[data-sheet]");
-    var html = "";
-    if (state.view === "depenses") {
-      html = '<p class="kicker">Mois</p>' + MONTH_FULL.map(function (name, index) {
-        var id = state.year + "-" + pad(index + 1);
-        return '<button type="button" class="statut-choice' + (id === state.month ? " is-current" : "") + '" data-month="' + id + '">' + esc(name.charAt(0).toUpperCase() + name.slice(1)) + "</button>";
-      }).join("");
-    } else {
-      html = '<p class="kicker">Année</p>' + [2027, 2026, 2025, 2024].map(function (year) {
-        return '<button type="button" class="statut-choice' + (year === state.year && !state.sMonth ? " is-current" : "") + '" data-year="' + year + '">Année ' + year + "</button>";
-      }).join("");
-      if (state.view === "sejours") {
-        html += '<p class="kicker">Mois ' + state.year + '</p><div class="period-months">' + MONTHS.map(function (name, index) {
-          var id = state.year + "-" + pad(index + 1);
-          return '<button type="button" class="statut-choice' + (id === state.sMonth ? " is-current" : "") + '" data-smonth="' + id + '">' + esc(name) + "</button>";
-        }).join("") + "</div>";
-      }
+    var html = '<p class="kicker">Année</p><div class="period-years">' + [2024, 2025, 2026, 2027].map(function (year) {
+      return '<button type="button" class="statut-choice' + (year === state.year ? " is-current" : "") + '" data-year="' + year + '">' + year + "</button>";
+    }).join("") + "</div>";
+    if (state.mode === "mois") {
+      html += '<p class="kicker">Mois ' + state.year + '</p><div class="period-months">' + MONTHS.map(function (name, index) {
+        return '<button type="button" class="statut-choice' + (index + 1 === state.mon ? " is-current" : "") + '" data-smonth="' + monthId(state.year, index + 1) + '">' + esc(name) + "</button>";
+      }).join("") + "</div>";
     }
     html += '<button type="button" class="ghost" data-sheet-close>Fermer</button>';
+    sheet.setAttribute("aria-label", state.mode === "mois" ? "Choisir le mois" : "Choisir l’année");
     sheet.innerHTML = html;
     sheet.hidden = false;
     document.querySelector("[data-sheet-back]").hidden = false;
@@ -549,10 +863,14 @@
   }
   function showPhoto(id) {
     var found = null;
-    expenses().forEach(function (item) { if (item.id === id) found = item; });
+    mergedExpenses().forEach(function (item) { if (item.id === id) found = item; });
     if (!found || !found.facture_url) return;
     document.querySelector("[data-photo-img]").src = found.facture_url;
     document.querySelector("[data-photo]").hidden = false;
+  }
+  function setYear(y) {
+    state.year = y;
+    loadExpenses(false);
   }
   function boot() {
     var root = document.querySelector("[data-stats]");
@@ -560,43 +878,52 @@
     var asked = query("vue");
     var askedBien = query("bien");
     BIEN_FILTERS.forEach(function (item) { if (item[0] === askedBien) state.bien = askedBien; });
-    if (asked === "services" || asked === "depenses" || asked === "sejours") state.view = asked;
+    VIEWS.forEach(function (v) { if (v[0] === asked) state.view = asked; });
+    if (query("periode") === "annee") state.mode = "annee";
     root.addEventListener("click", function (event) {
       var view = event.target.closest("[data-view]");
       if (view) { state.view = view.getAttribute("data-view"); paint(); return; }
       var bien = event.target.closest("[data-bien]");
       if (bien) { state.bien = bien.getAttribute("data-bien"); paint(); return; }
+      var mode = event.target.closest("[data-mode]");
+      if (mode) { state.mode = mode.getAttribute("data-mode"); paint(); return; }
       var row = event.target.closest("tr[data-smonth]");
-      if (row) { state.sMonth = row.getAttribute("data-smonth"); paint(); return; }
+      if (row) { state.mode = "mois"; state.mon = Number(row.getAttribute("data-smonth").slice(5, 7)); paint(); window.scrollTo(0, 0); return; }
+      if (event.target.closest("[data-details]")) { state.details = !state.details; paint(); return; }
       if (event.target.closest("[data-open-period]")) { openPeriod(); return; }
       if (event.target.closest("[data-refresh]")) { if (!state.refreshing) refresh(); return; }
       var facture = event.target.closest("[data-facture]");
       if (facture) { event.preventDefault(); showPhoto(facture.getAttribute("data-facture")); }
     });
     document.addEventListener("click", function (event) {
-      var year = event.target.closest("[data-year]");
-      if (year) { state.year = Number(year.getAttribute("data-year")); state.month = state.year + "-12"; state.sMonth = ""; closeSheet(); paint(); return; }
-      var smonth = event.target.closest(".period-months [data-smonth]");
-      if (smonth) { state.sMonth = smonth.getAttribute("data-smonth"); closeSheet(); paint(); return; }
-      var month = event.target.closest("[data-month]");
-      if (month) { state.month = month.getAttribute("data-month"); closeSheet(); paint(); return; }
+      var year = event.target.closest("[data-sheet] [data-year]");
+      if (year) { setYear(Number(year.getAttribute("data-year"))); if (state.mode === "mois") openPeriod(); else closeSheet(); paint(); return; }
+      var smonth = event.target.closest("[data-sheet] [data-smonth]");
+      if (smonth) { state.mon = Number(smonth.getAttribute("data-smonth").slice(5, 7)); closeSheet(); paint(); return; }
       if (event.target.closest("[data-sheet-close]") || event.target.hasAttribute("data-sheet-back")) closeSheet();
       if (event.target.closest("[data-photo-close]") || event.target.hasAttribute("data-photo")) document.querySelector("[data-photo]").hidden = true;
     });
     paint();
     load(false);
   }
-  /* Data from the daily cache (AdminShell.cachedGet): four feeds, shown at
-     once from the cache, refreshed over the network once a day or on
-     « Actualiser ». stays-stats = all properties (also in TEST_MODE so the
-     preview shows imported data); stays = Zen'O portal stays (services
-     chauffage, fallback); demandes; dépenses of the year. */
+  /* Data from the daily cache (AdminShell.cachedGet), shown at once from the
+     cache, refreshed over the network once a day or on « Actualiser ».
+     stays-stats = all properties (also in TEST_MODE so the preview shows
+     imported data); stays = Zen'O portal stays (services chauffage,
+     fallback); demandes; dépenses of the year shown and the year before
+     (tendance), one feed per year (depenses-<year>). */
   var FEEDS = [
     ["stays-stats", function () { return "action=stays-stats"; }, function (data) { if (data && data.ok && data.stays) state.statsStays = data.stays.map(apiStay); }],
     ["stays", function () { return "action=stays"; }, function (data) { if (data && data.ok) state.remoteStays = (data.stays || []).map(apiStay); }],
-    ["demandes", function () { return "action=demandes"; }, function (data) { if (data && data.ok) state.remoteDemandes = data.items || []; }],
-    ["depenses-" + state.year, function () { return "action=depenses&year=" + state.year; }, function (data) { if (data && data.ok) state.remoteExpenses = data.depenses || []; }]
+    ["demandes", function () { return "action=demandes"; }, function (data) { if (data && data.ok) state.remoteDemandes = data.items || []; }]
   ];
+  function expenseFeeds() {
+    var years = [state.year];
+    if (state.year - 1 >= FIRST_YEAR) years.push(state.year - 1);
+    return years.map(function (y) {
+      return ["depenses-" + y, function () { return "action=depenses&year=" + y; }, function (data) { if (data && data.ok) state.exp[y] = data.depenses || []; }];
+    });
+  }
   // Zen'O rows must carry totalVoyageur: a cached answer without it (older
   // script) is refetched instead of reused.
   function hasTotals(data) {
@@ -604,19 +931,33 @@
     for (var i = 0; i < list.length; i++) if (list[i] && list[i].portal !== false && !("totalVoyageur" in list[i])) return false;
     return true;
   }
+  function fetchFeed(feed, force, done) {
+    shell.cachedGet(feed[0], feed[1](), function (data, meta) {
+      feed[2](data);
+      if (meta && meta.at) stampFeed(feed[0], meta.at);
+      if (done) done(meta);
+      paint();
+    }, { force: force, valid: feed[0].indexOf("stays") === 0 ? hasTotals : null });
+  }
+  function loadExpenses(force) {
+    if (!shell.cachedGet) return;
+    expenseFeeds().forEach(function (feed) {
+      if (state.expAsked[feed[0]] && !force) return;
+      state.expAsked[feed[0]] = true;
+      fetchFeed(feed, force);
+    });
+  }
   function load(force) {
     if (!shell.cachedGet) { state.loading = 0; paint(); return; }
     state.loading = FEEDS.length;
     var first = {};
     FEEDS.forEach(function (feed) {
-      shell.cachedGet(feed[0], feed[1](), function (data, meta) {
-        feed[2](data);
-        if (meta && meta.at) stampFeed(feed[0], meta.at);
+      fetchFeed(feed, force, function (meta) {
         if (shell.loadError) shell.loadError(meta && meta.error ? meta.result : null, function () { load(true); });
         if (!first[feed[0]]) { first[feed[0]] = true; state.loading = Math.max(0, state.loading - 1); }
-        paint();
-      }, { force: force, valid: feed[0].indexOf("stays") === 0 ? hasTotals : null });
+      });
     });
+    loadExpenses(force);
   }
   // Oldest update among the feeds (what the stamp shows).
   function stampFeed(name, at) {
@@ -628,15 +969,14 @@
   function refresh() {
     state.refreshing = true;
     paint();
-    var left = FEEDS.length;
-    FEEDS.forEach(function (feed) {
-      shell.cachedGet(feed[0], feed[1](), function (data, meta) {
-        feed[2](data);
-        if (meta && meta.at) stampFeed(feed[0], meta.at);
+    var feeds = FEEDS.concat(expenseFeeds());
+    var left = feeds.length;
+    feeds.forEach(function (feed) {
+      state.expAsked[feed[0]] = true;
+      fetchFeed(feed, true, function () {
         left -= 1;
         if (!left) state.refreshing = false;
-        paint();
-      }, { force: true, valid: feed[0].indexOf("stays") === 0 ? hasTotals : null });
+      });
     });
   }
   function apiStay(stay) {
@@ -667,15 +1007,10 @@
       brut = Number(stay.totalVoyageur);
       frais = brut - net;
     }
-    // Stats are in euros only: dirham amounts (La tour, MAD / DH / Dhs)
-    // are converted at 1 € = 10 DH. Cents stay integers.
+    // Dirham amounts (La Tour : MAD / DH / Dhs) stay in MAD, never
+    // converted nor added to the euros (lot 29/11 : aucun taux pour
+    // consolider les stats). Cents stay integers.
     var devise = stay.devise ? curOf(stay) : "";
-    if (devise === "MAD") {
-      brut = Math.round((Number(brut) || 0) / RATE);
-      frais = Math.round((Number(frais) || 0) / RATE);
-      net = Math.round((Number(net) || 0) / RATE);
-      devise = "EUR";
-    }
     return {
       source: source, arrival: stay.arrival, departure: stay.departure, brut: brut, frais: frais, net: net,
       bien: stay.portal === false ? String(stay.bien || "Autre") : ZENO, devise: devise,
@@ -704,6 +1039,8 @@
     sourceKey: sourceKey,
     apiStay: apiStay,
     curOf: curOf,
-    moneyIn: moneyIn
+    moneyIn: moneyIn,
+    niceGrid: niceGrid,
+    weeksOf: weeksOf
   };
 })();

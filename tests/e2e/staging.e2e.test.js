@@ -870,7 +870,7 @@ test("A7 stats: « Famille Démo » stays out of the real stats", NEEDS_ADMIN, a
   const stats = (await adminGet({ action: "stays-stats" })).stays || [];
   assert.equal(stats.some((x) => x.id === DEMO), false);
   if (!REAL) assert.ok(stats.some((x) => x.id === "HMREAL0001"), "the real stay counts");
-  await A.page.goto(origin + "/admin/stats.html");
+  await A.page.goto(origin + "/admin/stats.html?vue=sejours"); // Brut : onglet Séjours (Résumé = recettes nettes)
   await A.page.locator("[data-refresh]:not([disabled])").first().waitFor({ timeout: 45000 });
   await A.page.waitForFunction(() => !/Aucune donnée réelle/.test(document.querySelector("main").innerText), null, { timeout: 30000 });
   if (!REAL) assert.match(await A.page.locator("main").innerText(), /1\s?600/, "brut of the real stay");

@@ -264,3 +264,17 @@ test("Dépenses « Du mois » : mois déjà enregistré repris, ligne remise à 
     assert.deepEqual(P.errors, []);
   } finally { await P.ctx.close(); }
 });
+
+// Pièce 10 : sans ?mois=, la page part de la vraie date du jour (29/11/2026
+// ici), jamais de la date d'exemple figée de Stats (16 déc. 2026).
+test("Dépenses sans mois : Ponctuelle datée du jour, « Du mois » sur le mois en cours", async () => {
+  const P = await open(390, 844, "/admin/depense.html?test=1");
+  try {
+    await P.page.locator("[data-one]").waitFor();
+    assert.equal((await P.page.textContent(".date-face")).replace(/\s/g, " "), "29 nov. 2026");
+    await P.page.click("[data-mode=mois]");
+    await P.page.locator("[data-month]").waitFor();
+    assert.equal(await P.page.textContent(".month h2"), "Novembre 2026");
+    assert.deepEqual(P.errors, []);
+  } finally { await P.ctx.close(); }
+});

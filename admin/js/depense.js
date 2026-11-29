@@ -46,8 +46,13 @@
   function query(name) {
     try { return new URLSearchParams(window.location.search).get(name) || ""; } catch (e) { return ""; }
   }
+  // Vraie date du jour (Africa/Casablanca sur le téléphone). Jamais la date
+  // d'exemple figée de Stats (16 déc. 2026, TEST_MODE) : « Du mois » ouvrait
+  // décembre et une dépense ponctuelle était datée du 16 décembre.
   function today() {
-    return stats && stats.todayIso ? stats.todayIso() : "2026-12-16";
+    if (calc && calc.todayIso) return calc.todayIso();
+    var d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   }
   function all() {
     return stats && stats.all ? stats.all() : [];

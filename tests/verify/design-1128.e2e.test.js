@@ -484,3 +484,57 @@ for (const [name, w, h] of [["iPhone 16", 390, 844], ["iPhone SE", 375, 667], ["
     assert.deepEqual(errors, []); await ctx.close();
   });
 }
+
+for (const [name, w, h] of [["iPhone 16", 390, 844], ["iPhone SE", 375, 667], ["Safari SE réel", 375, 549]]) {
+  test("Massages maquette " + name + " : un écran par onglet, « + » → compteur, soin encadré, Épilation zones × personnes, brochure", async () => {
+    const { ctx, page, errors } = await open(w, h, "/guest/massage.html");
+    const fit = async (label) => { const f = await page.evaluate(() => { const s = document.querySelector(".screen"); return { scroll: s.scrollHeight - s.clientHeight, x: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      under: Math.round(document.querySelector(".foot .cash").getBoundingClientRect().bottom - document.querySelector(".app > .nav").getBoundingClientRect().top) }; });
+      assert.equal(f.scroll, 0, label); assert.equal(f.x, 0, label); assert.ok(f.under <= 0, label + " (" + f.under + ")"); };
+    await fit("Massages");
+    await page.click("[data-soin='relaxant'] [data-add]");
+    assert.equal(await page.getAttribute("[data-soin='relaxant'] .soin-pick", "aria-pressed"), "true");
+    assert.equal(await page.locator("[data-soin='relaxant'] [data-add]").isVisible(), false, "« + » devient compteur");
+    await page.click("[data-soin='relaxant'] [data-soin-step='1']");
+    assert.equal(await page.locator("[data-sum-shown]").innerText(), "900 MAD");
+    assert.equal(await page.locator("[data-sup='massages']").innerText(), "1");
+    await fit("soin choisi");
+    for (const t of ["gommages", "visage", "ongles"]) { await page.click("[data-tab='" + t + "']"); await fit(t); }
+    await page.click("[data-tab='epilation']");
+    await page.click("[data-soin='duvet'] .soin-pick"); await page.click("[data-soin='dos'] .soin-pick");
+    await page.click("[data-epil-step='1']");
+    assert.equal(await page.locator("[data-epil-count]").innerText(), "2");
+    assert.deepEqual(await page.locator("[data-tab-panel='epilation'] .soin input[type='hidden']").evaluateAll((e) => [...new Set(e.map((x) => x.value))]), ["2"], "personnes recopiées sur chaque zone");
+    assert.equal(await page.locator("[data-sum-shown]").innerText(), "1300 MAD", "900 + (50 + 150) × 2");
+    await page.click("[data-comment-toggle]");
+    await fit("Épilation + note");
+    await page.click("[data-brochure-open]");
+    assert.equal(await page.evaluate(() => document.querySelector("[data-brochure]").open), true);
+    await page.click("[data-brochure-close]");
+    assert.equal(await page.getAttribute("[data-soin='duvet'] .soin-pick", "aria-pressed"), "true", "sélection gardée après la brochure");
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+}
+
+test("Massages : Épilation envoyée, charge utile compatible (soins[], people par zone = nombre de personnes, total = somme des zones × personnes)", async () => {
+  const H = require("./helpers");
+  const b = H.createBackend();
+  const P = await H.phone(srv.origin, b);
+  try {
+    await P.page.goto(srv.origin + "/guest/massage.html?stay=" + b.STAY_ID + "&k=" + b.key);
+    await P.page.waitForFunction(() => window.GuestStay.snapshot().state === "ok", null, { timeout: 20000 });
+    await P.page.click("[data-tab='epilation']");
+    await P.page.click("[data-soin='jambes'] .soin-pick"); await P.page.click("[data-soin='aisselles'] .soin-pick");
+    await P.page.click("[data-epil-step='1']"); await P.page.click("[data-epil-step='1']");
+    await H.setField(P.page, "[name='date']", H.day(3)); await H.setField(P.page, "[name='time']", "16:00");
+    await P.page.click("[data-massage-form] button[type='submit']");
+    await P.page.locator("[data-send-status].is-ok").waitFor({ timeout: 15000 });
+    const row = b.demandes()[b.demandes().length - 1];
+    assert.equal(row.service, "massage");
+    assert.deepEqual(row.details.soins.map((s) => [s.id, s.category, s.label, s.people, s.price]), [["jambes", "Épilation", "Jambes complètes", 3, 150], ["aisselles", "Épilation", "Aisselles", 3, 80]]);
+    assert.equal(Number(row.total_dh), (150 + 80) * 3);
+    assert.match(H.waText(P.wa[P.wa.length - 1]), /Jambes complètes × 3 · 450 MAD[\s\S]*Aisselles × 3 · 240 MAD[\s\S]*Total : 690 MAD/);
+    assert.deepEqual(P.errors, []);
+  } finally { await P.ctx.close(); }
+});

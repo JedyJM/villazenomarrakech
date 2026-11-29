@@ -325,3 +325,29 @@ test("Piscine & jacuzzi (maquettes piscine / piscine-sans-chauffage) : titre, ca
   assert.doesNotMatch(read("guest/js/requests.js"), /4 jours × 60 € = 240 €/, "plus d'exemple de chauffage fixe");
   noSecret("guest/piscine.html", html.replace(/<svg[\s\S]*?<\/svg>/g, ""));
 });
+
+test("Massages & soins (maquettes ms-*.html) : onglets courts, ligne nom / horloge + durée | prix, « + », Épilation zones × personnes, brochure sous la note, renommages affichés", () => {
+  const html = read("guest/massage.html");
+  for (const f of ["zeno.css", "zeno-services.css", "zeno-formulaire.css", "zeno-options.css", "zeno-barre.css", "zeno-pages.css", "massage.css", "shell.css"]) assert.ok(html.includes('href="systeme/' + f + "?v="), f);
+  assert.deepEqual([...html.matchAll(/<button type="button" role="tab" data-tab="([a-z]+)" aria-selected="(?:true|false)">([^<]+)<sup/g)].map((m) => m[2]), ["Massages", "Gommages", "Visage", "Ongles", "Épilation"]);
+  assert.deepEqual([...html.matchAll(/<div class="care-cat" data-category="([^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, "&")), ["Massages", "Gommages", "Soins visage & corps", "Manucure & pédicure", "Épilation"], "catégories envoyées inchangées");
+  assert.match(html, /<span class="nm">Massage découverte<\/span><span class="l3"><span class="dd"><svg class="ck"[^>]*>[\s\S]*?<\/svg>30 min<\/span><i class="sep"><\/i><span class="pd">300 MAD<\/span><\/span>/, "nom, horloge + durée | prix");
+  assert.equal((html.match(/<button type="button" class="addb" data-add/g) || []).length, 14, "« + » sur chaque soin (hors épilation)");
+  // Renommages affichés ; libellé envoyé au prestataire inchangé.
+  for (const [shown, sent] of [["Duvet, sourcils", "Duvet, sourcils ou menton"], ["Mains à l’orientale", "Beauté des mains à l’Orientale"], ["Pieds à l’orientale", "Beauté des pieds à l’Orientale"]]) {
+    assert.ok(html.includes('data-label="' + sent + '"'), "envoyé : " + sent);
+    assert.ok(html.includes(">" + shown + "<"), "affiché : " + shown);
+    assert.ok(!html.includes(">" + sent + "<"), "plus affiché : " + sent);
+  }
+  assert.equal((html.match(/<div class="soin zone"/g) || []).length, 8, "8 zones d'épilation à cocher");
+  assert.match(html, /<div class="svc grid2"/);
+  assert.match(html, /Nombre de personnes<\/span><span class="stepper" role="group" aria-labelledby="epil-people"><button type="button" data-epil-step="-1"/);
+  const note = html.indexOf("data-comment-toggle"), bro = html.indexOf("data-brochure-open"), foot = html.indexOf('class="foot"');
+  assert.ok(note > 0 && note < bro && bro < foot, "« Voir la brochure » sous la note, avant le total");
+  for (const s of ["À prévoir au moins 24 h à l’avance", "Ajouter une note", "Une précision ? (facultatif)", "<span>Total estimé</span>", "Espèces, auprès du praticien", "Voir la brochure"]) assert.ok(html.includes(s), s);
+  for (const sel of ["data-massage-form", "data-request-page", 'data-panel="form"', "data-confirm", "data-confirm-list", "data-errors", 'id="date" name="date"', 'id="time" name="time"', "data-price-box", "data-price-total", "data-price-break",
+    "data-comment-toggle", "data-comment", 'id="comment" name="comment"', "data-brochure", "data-brochure-pages", "data-brochure-close", "data-brochure-live", 'data-brochure-go="-1"', 'data-brochure-go="1"']) assert.ok(html.includes(sel), sel);
+  assert.equal((html.match(/class="soin-pick/g) || []).length, 22); assert.equal((html.match(/<output data-soin-count>/g) || []).length, 22);
+  assert.doesNotMatch(html.replace(/<svg[\s\S]*?<\/svg>/g, ""), /\bDH\b/);
+  noSecret("guest/massage.html", html.replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<dialog[\s\S]*?<\/dialog>/, ""));
+});

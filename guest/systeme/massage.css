@@ -1,0 +1,78 @@
+/* Villa Zen'O — Massages & soins (maquettes validées par Jedy : site/ms-massages.html, ms-mains.html, ms-epilation.html,
+   ms-brochure.html @cea576c). Feuilles : zeno.css, zeno-services.css, zeno-formulaire.css, zeno-options.css (copies
+   identiques), zeno-barre.css, zeno-pages.css ; ici, les 4e et 5e <style> des maquettes puis l'adaptation au formulaire réel. */
+/* --- maquettes ms-*.html : 4e et 5e <style>, tels quels --- */
+.seg5{grid-template-columns:repeat(5,auto);justify-content:space-between}
+.seg5 button{font-size:12.5px;padding:0}
+.seg5 sup{font-size:9px}
+.svc{flex:none}
+.opt .t{flex:1;min-width:0}.opt .pr{font:400 13.5px/1 var(--sans);color:var(--encre);font-variant-numeric:tabular-nums;width:62px;text-align:right;flex:none}
+.opt .ctl{width:96px;display:flex;justify-content:flex-end;flex:none}
+.opt.c .t small{display:none}
+.l2{display:flex;align-items:baseline;gap:8px;margin-top:3px}
+.du2{font:400 12px/1 var(--sans);color:var(--taupe);font-variant-numeric:tabular-nums;white-space:nowrap}
+.lead{flex:1;border-bottom:1px dotted #CDBFAE;transform:translateY(-3px);min-width:16px}
+.pc{font:400 16px/1 var(--serif);color:var(--encre);font-variant-numeric:tabular-nums;white-space:nowrap}
+.opt.c.one .l2{margin-top:0}.nm1{font:400 14px/1.15 var(--sans);white-space:nowrap}
+.opt.c .ctl{width:104px;padding-left:14px}
+.opt.d{height:56px;position:relative;isolation:isolate}
+.opt.d.sel::before{content:'';position:absolute;inset:3px -10px;background:var(--lin);border:1px solid var(--sable);border-radius:var(--r);z-index:-1}
+.l3{display:flex;align-items:center;gap:10px;margin-top:4px}
+.dd{display:inline-flex;align-items:center;gap:5px;font:400 12.5px/1 var(--sans);color:var(--taupe);width:64px;font-variant-numeric:tabular-nums}
+.ck{width:13px;height:13px;color:var(--pise)}
+.sep{width:1px;height:12px;background:var(--sable)}
+.pd{font:400 12.5px/1 var(--sans);color:var(--taupe);font-variant-numeric:tabular-nums}
+.opt .du{display:inline-block;width:96px}.opt small{font-variant-numeric:tabular-nums}
+.grid2 .opt .pr{width:auto;font-size:12.5px;color:var(--taupe)}
+.svc .opt{height:46px}
+.svc .opt .t{font-size:14px}
+.chk{width:24px;height:24px;border-radius:50%;border:1px solid var(--sable);display:grid;place-items:center;flex:none;color:var(--lin)}
+.chk.on{background:var(--pise);border-color:var(--pise)}.chk svg{width:14px;height:14px}
+.opt .r{display:flex;align-items:center;gap:10px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;column-gap:14px;flex:none}
+.grid2 .opt{height:42px}
+.svc .opt:first-child,.grid2 .opt:nth-child(2){border-top:0}.grid2 .opt{min-width:0}.grid2 .opt .t{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.grid2 .opt .t small{font:400 12.5px/1.2 var(--sans);color:var(--taupe);margin-top:3px}
+@media (max-height:620px){.svc .opt.d{height:41px}.svc .opt.d .l3{margin-top:2px}.svc .opt{height:38px}.svc .opt.c{height:41px}.svc .opt.c .l2{margin-top:1px}.grid2 .opt{height:34px}.svc .opt .t small{font-size:10.5px}}
+
+.addb{width:26px;height:26px;border-radius:50%;border:1px solid var(--pise);color:var(--pise);display:grid;place-items:center;font:300 15px/1 var(--sans);flex:none}.gob{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:38px;padding:0 16px;border-radius:999px;border:1px solid var(--palmeraie);color:var(--palmeraie);font:500 13.5px/1 var(--sans);text-decoration:none;margin-top:10px;align-self:center;flex:none}.note2{margin-bottom:0}.gob svg{width:16px;height:16px}@media (max-height:620px){.gob{height:30px;margin-top:5px;margin-bottom:6px}}.note2{height:clamp(44px,7svh,64px)}.svc .opt.d{height:clamp(40px,6.6svh,46px)}@media (max-height:620px){.addb{width:24px;height:24px}.note2{height:38px}.svc .opt.d{height:35px}.svc .opt.d .l3{margin-top:1px}.grid2 .opt{height:32px}}
+/* --- Adaptation (mêmes .soin / .soin-pick / data-soin-step que requests.js) --- */
+.care{flex:none}
+.seg5 button{white-space:nowrap}
+/* Ligne de soin : le nom (bouton soin-pick) occupe la ligne ; « + » choisit, le compteur remplace « + » ; soin choisi encadré. */
+.soin-pick.t{display:block;text-align:left;background:none;border:0;padding:0;color:inherit;font:400 14px/1.15 var(--sans);touch-action:manipulation;cursor:pointer}
+.soin-pick .nm{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.soin.opt.d:has(.soin-pick[aria-pressed=true])::before{content:'';position:absolute;inset:3px -10px;background:var(--lin);border:1px solid var(--sable);border-radius:var(--r);z-index:-1}
+.soin.opt.d:has(.soin-pick[aria-pressed=true]) .addb{display:none}
+.soin.opt.d:not(:has(.soin-pick[aria-pressed=true])) .stepper{display:none}
+.addb{background:none;touch-action:manipulation}
+/* Épilation : zones à cocher sur deux colonnes (la case entière coche), puis « Nombre de personnes ». */
+.grid2 .soin{min-width:0}
+.grid2 .soin>.opt{width:100%;background:none;border-top:0;padding:0;text-align:left;color:inherit;font:inherit;touch-action:manipulation;cursor:pointer}
+.soin-pick[aria-pressed=true] .chk{background:var(--pise);border-color:var(--pise)}
+.soin-pick[aria-pressed=false] .chk svg{visibility:hidden}
+/* « Voir la brochure » : bouton contour de la maquette (.gob). */
+button.gob{background:none;touch-action:manipulation}
+@media (min-height:621px){.foot .sum{margin-top:6px}}
+/* Visionneuse de la brochure (brochure.js, inchangé) au dessin de la maquette ms-brochure : plein écran sombre, « Fermer », pages
+   au doigt, points ; flèches gardées discrètes (clavier, lecteurs d'écran). */
+dialog.brochure{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;padding:0;background:#1E1A17;color:#F5EFE6;display:none;flex-direction:column}
+dialog.brochure[open]{display:flex}
+dialog.brochure::backdrop{background:#1E1A17}
+.brochure-head{display:flex;justify-content:space-between;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 16px 10px}
+.brochure-head h2{font:400 19px/1 var(--serif)}
+.brochure-close{font:500 13.5px/1 var(--sans);color:#E2C9A6;min-height:44px;padding:0 0 0 12px;background:none;border:0}
+.brochure-pages{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;padding:0 16px;align-items:center;list-style:none;scrollbar-width:none}
+.brochure-pages::-webkit-scrollbar{display:none}
+.brochure-page{flex:none;width:calc(100vw - 32px);scroll-snap-align:center}
+.brochure-page img{display:block;width:100%;height:auto;border-radius:4px}
+.brochure-foot{display:flex;justify-content:center;align-items:center;gap:14px;padding:8px 0 calc(12px + env(safe-area-inset-bottom))}
+.brochure-dots{display:flex;gap:7px}
+.brochure-dots i{width:6px;height:6px;border-radius:50%;background:#5A5048}.brochure-dots i.is-on{background:#E2C9A6}
+.brochure-arrow{width:44px;height:44px;background:none;border:0;color:#E2C9A6;font:300 26px/1 var(--sans)}
+.brochure-arrow:disabled{color:#5A5048}
+.visually-hidden{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+html.is-brochure,html.is-brochure body{overflow:hidden}
+.brochure-close:focus-visible{outline:none;text-decoration:underline;text-underline-offset:4px}
+/* Note ouverte : seul le champ reste, comme sur la maquette (le bouton « Ajouter une note » s'efface). */
+[data-comment-toggle]:has(+ [data-comment]:not([hidden])){display:none}
+[data-comment]{margin-top:var(--gap)}

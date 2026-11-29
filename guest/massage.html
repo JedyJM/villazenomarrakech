@@ -4,205 +4,194 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Massages &amp; soins | Villa Zen’O</title>
-<meta name="description" content="Massages et soins à la Villa Zen’O. Page non indexée.">
+<meta name="description" content="Réserver un massage ou un soin à la Villa Zen’O. Page non indexée.">
 <meta name="robots" content="noindex, nofollow">
-<meta name="format-detection" content="telephone=no">
-<meta name="theme-color" content="#f6f1ea">
+<meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
+<meta name="theme-color" content="#F5EFE6">
 <link rel="alternate" hreflang="fr" href="https://www.villazenomarrakech.com/guest/massage.html">
 <link rel="alternate" hreflang="en" href="https://www.villazenomarrakech.com/guest/en/">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/portal.css?v=20261128f">
+<link rel="preload" href="systeme/fonts/Cardo-Regular.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="systeme/fonts/DMSans-var.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="systeme/zeno.css?v=20261128f">
+<link rel="stylesheet" href="systeme/zeno-services.css?v=20261128f">
+<link rel="stylesheet" href="systeme/zeno-formulaire.css?v=20261128f">
+<link rel="stylesheet" href="systeme/zeno-options.css?v=20261128f">
+<link rel="stylesheet" href="systeme/zeno-barre.css?v=20261128f">
+<link rel="stylesheet" href="systeme/zeno-pages.css?v=20261128f">
+<link rel="stylesheet" href="systeme/massage.css?v=20261128f">
+<link rel="stylesheet" href="systeme/shell.css?v=20261128f">
 </head>
-<body class="page-request">
-<a class="skip-link" href="#contenu">Aller au contenu</a>
-<header class="site-header">
-<div class="wrap header-inner">
-<a class="logo" href="./">Villa Zen’O<small>Marrakech Palmeraie</small></a>
-<div class="lang-switch" aria-label="Langue">
-<a href="massage.html" hreflang="fr" lang="fr" aria-current="page">FR</a>
-<a href="en/" hreflang="en" lang="en">EN</a>
-</div>
-</div>
-</header>
-<main id="contenu" class="request" data-request-page>
-<div class="wrap">
-<a class="request-back" href="./">Accueil</a>
-<h1>Massages &amp; soins</h1>
-<div class="brochure-notes">
-<ul class="segment-notes" data-segment-notes>
-<li><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="stroke" cx="12" cy="12" r="9"/><path class="stroke" d="M12 7v5l3 2"/></svg><span>À prévoir au moins 24 h à l’avance</span></li>
-<li><svg viewBox="0 0 24 24" aria-hidden="true"><rect class="stroke" x="3" y="6" width="18" height="12" rx="2"/><circle class="stroke" cx="12" cy="12" r="2.2"/></svg><span>Espèces, auprès du praticien</span></li>
-</ul>
-<button type="button" class="brochure-open" data-brochure-open aria-haspopup="dialog" aria-controls="brochure"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><path class="stroke" d="M3.5 5.5c2.8-1 5.6-1 8.5.8 2.9-1.8 5.7-1.8 8.5-.8v13c-2.8-1-5.6-1-8.5.8-2.9-1.8-5.7-1.8-8.5-.8z"/><path class="stroke" d="M12 6.3v13"/></svg>Voir la brochure</button>
-</div>
-<section data-panel="form">
+<body class="sys-page page-request">
+<!-- Massages & soins (maquettes validées par Jedy : site/ms-massages.html, ms-mains.html, ms-epilation.html, ms-brochure.html @cea576c, dépôt villazeno-ios-check). Logique : requests.js (soins, prix, envoi) et brochure.js, inchangés ; l'habillage en bas de page n'affiche que ce qu'ils ont décidé (et, pour l'Épilation, recopie le nombre de personnes sur chaque zone). -->
+<div class="app">
+<main class="screen" id="contenu" data-request-page>
+<div class="page">
+<div class="page-head"><a class="back" href="./" aria-label="Accueil"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></a><h1 class="page-title">Massages &amp; soins</h1></div>
+<p class="page-lead">À prévoir au moins 24 h à l’avance</p>
+<section class="pane" data-panel="form">
 <form class="request-form" data-massage-form novalidate>
-<p class="form-error" data-errors hidden></p>
+<div class="seg seg5 gap" role="tablist" aria-label="Soins"><button type="button" role="tab" data-tab="massages" aria-selected="true">Massages<sup data-sup="massages"></sup></button><button type="button" role="tab" data-tab="gommages" aria-selected="false">Gommages<sup data-sup="gommages"></sup></button><button type="button" role="tab" data-tab="visage" aria-selected="false">Visage<sup data-sup="visage"></sup></button><button type="button" role="tab" data-tab="ongles" aria-selected="false">Ongles<sup data-sup="ongles"></sup></button><button type="button" role="tab" data-tab="epilation" aria-selected="false">Épilation<sup data-sup="epilation"></sup></button></div>
 <div class="care">
-<details class="care-cat" data-category="Massages" open>
-<summary><span class="care-name">Massages</span><span class="care-count" data-care-count hidden>0</span><span class="visually-hidden" data-care-live></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="chev-down" d="m6 9 6 6 6-6"/><path class="chev-up" d="m6 15 6-6 6 6"/></svg></summary>
-<div class="soin-list">
-<div class="soin" data-soin="decouverte" data-label="Massage découverte" data-minutes="30 min" data-price="300">
-<button type="button" class="soin-pick" aria-pressed="false"><span class="soin-copy"><strong>Massage découverte</strong><small>30 min · 300 MAD</small></span></button>
-<span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Massage découverte, 30 min">−</button><span data-soin-count>1</span><button type="button" data-soin-step="1" aria-label="Plus de personnes, Massage découverte, 30 min">+</button></span>
+<div class="care-cat" data-category="Massages" data-tab-panel="massages"><span class="vh" data-care-count hidden>0</span><span class="vh" data-care-live></span>
+<div class="svc"><div class="soin opt d" data-soin="decouverte" data-label="Massage découverte" data-minutes="30 min" data-price="300">
+<button type="button" class="soin-pick t" aria-pressed="false"><span class="nm">Massage découverte</span><span class="l3"><span class="dd"><svg class="ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v4.7l3 1.8"/></svg>30 min</span><i class="sep"></i><span class="pd">300 MAD</span></span></button>
+<button type="button" class="addb" data-add aria-label="Ajouter Massage découverte, 30 min">+</button>
+<span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Massage découverte, 30 min">−</button><output data-soin-count>1</output><button type="button" data-soin-step="1" aria-label="Plus de personnes, Massage découverte, 30 min">+</button></span>
 <input type="hidden" value="1">
 </div>
-<div class="soin" data-soin="relaxant" data-label="Massage relaxant ou tonique" data-minutes="60 min" data-price="450">
-<button type="button" class="soin-pick" aria-pressed="false"><span class="soin-copy"><strong>Massage relaxant ou tonique</strong><small>60 min · 450 MAD</small></span></button>
-<span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Massage relaxant ou tonique, 60 min">−</button><span data-soin-count>1</span><button type="button" data-soin-step="1" aria-label="Plus de personnes, Massage relaxant ou tonique, 60 min">+</button></span>
+<div class="soin opt d" data-soin="relaxant" data-label="Massage relaxant ou tonique" data-minutes="60 min" data-price="450">
+<button type="button" class="soin-pick t" aria-pressed="false"><span class="nm">Massage relaxant ou tonique</span><span class="l3"><span class="dd"><svg class="ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v4.7l3 1.8"/></svg>60 min</span><i class="sep"></i><span class="pd">450 MAD</span></span></button>
+<button type="button" class="addb" data-add aria-label="Ajouter Massage relaxant ou tonique, 60 min">+</button>
+<span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Massage relaxant ou tonique, 60 min">−</button><output data-soin-count>1</output><button type="button" data-soin-step="1" aria-label="Plus de personnes, Massage relaxant ou tonique, 60 min">+</button></span>
 <input type="hidden" value="1">
 </div>
-<div class="soin" data-soin="amincissant" data-label="Massage amincissant" data-minutes="45 min" data-price="450">
-<button type="button" class="soin-pick" aria-pressed="false"><span class="soin-copy"><strong>Massage amincissant</strong><small>45 min · 450 MAD</small></span></button>
-<span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Massage amincissant, 45 min">−</button><span data-soin-count>1</span><button type="button" data-soin-step="1" aria-label="Plus de personnes, Massage amincissant, 45 min">+</button></span>
+<div class="soin opt d" data-soin="amincissant" data-label="Massage amincissant" data-minutes="45 min" data-price="450">
+<button type="button" class="soin-pick t" aria-pressed="false"><span class="nm">Massage amincissant</span><span class="l3"><span class="dd"><svg class="ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v4.7l3 1.8"/></svg>45 min</span><i class="sep"></i><span class="pd">450 MAD</span></span></button>
+<button type="button" class="addb" data-add aria-label="Ajouter Massage amincissant, 45 min">+</button>
+<span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Massage amincissant, 45 min">−</button><output data-soin-count>1</output><button type="button" data-soin-step="1" aria-label="Plus de personnes, Massage amincissant, 45 min">+</button></span>
 <input type="hidden" value="1">
 </div>
-<div class="soin" data-soin="signature" data-label="Massage Signature" data-minutes="90 min" data-price="600">
-<button type="button" class="soin-pick" aria-pressed="false"><span class="soin-copy"><strong>Massage Signature</strong><small>90 min · 600 MAD</small></span></button>
-<span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Massage Signature, 90 min">−</button><span data-soin-count>1</span><button type="button" data-soin-step="1" aria-label="Plus de personnes, Massage Signature, 90 min">+</button></span>
+<div class="soin opt d" data-soin="signature" data-label="Massage Signature" data-minutes="90 min" data-price="600">
+<button type="button" class="soin-pick t" aria-pressed="false"><span class="nm">Massage Signature</span><span class="l3"><span class="dd"><svg class="ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v4.7l3 1.8"/></svg>90 min</span><i class="sep"></i><span class="pd">600 MAD</span></span></button>
+<button type="button" class="addb" data-add aria-label="Ajouter Massage Signature, 90 min">+</button>
+<span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Massage Signature, 90 min">−</button><output data-soin-count>1</output><button type="button" data-soin-step="1" aria-label="Plus de personnes, Massage Signature, 90 min">+</button></span>
+<input type="hidden" value="1">
+</div></div>
+</div>
+<div class="care-cat" data-category="Gommages" data-tab-panel="gommages" hidden><span class="vh" data-care-count hidden>0</span><span class="vh" data-care-live></span>
+<div class="svc"><div class="soin opt d" data-soin="gommage-50" data-label="Gommage à sec" data-minutes="50 min" data-price="450">
+<button type="button" class="soin-pick t" aria-pressed="false"><span class="nm">Gommage à sec</span><span class="l3"><span class="dd"><svg class="ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v4.7l3 1.8"/></svg>50 min</span><i class="sep"></i><span class="pd">450 MAD</span></span></button>
+<button type="button" class="addb" data-add aria-label="Ajouter Gommage à sec, 50 min">+</button>
+<span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Gommage à sec, 50 min">−</button><output data-soin-count>1</output><button type="button" data-soin-step="1" aria-label="Plus de personnes, Gommage à sec, 50 min">+</button></span>
 <input type="hidden" value="1">
 </div>
+<div class="soin opt d" data-soin="gommage-80" data-label="Gommage à sec" data-minutes="80 min" data-price="600">
+<button type="button" class="soin-pick t" aria-pressed="false"><span class="nm">Gommage à sec</span><span class="l3"><span class="dd"><svg class="ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v4.7l3 1.8"/></svg>80 min</span><i class="sep"></i><span class="pd">600 MAD</span></span></button>
+<button type="button" class="addb" data-add aria-label="Ajouter Gommage à sec, 80 min">+</button>
+<span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Gommage à sec, 80 min">−</button><output data-soin-count>1</output><button type="button" data-soin-step="1" aria-label="Plus de personnes, Gommage à sec, 80 min">+</button></span>
+<input type="hidden" value="1">
+</div></div>
 </div>
-</details>
-<details class="care-cat" data-category="Gommages">
-<summary><span class="care-name">Gommages</span><span class="care-count" data-care-count hidden>0</span><span class="visually-hidden" data-care-live></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="chev-down" d="m6 9 6 6 6-6"/><path class="chev-up" d="m6 15 6-6 6 6"/></svg></summary>
-<div class="soin-list">
-<div class="soin" data-soin="gommage-50" data-label="Gommage à sec" data-minutes="50 min" data-price="450">
-<button type="button" class="soin-pick" aria-pressed="false"><span class="soin-copy"><strong>Gommage à sec</strong><small>50 min · 450 MAD</small></span></button>
-<span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Gommage à sec, 50 min">−</button><span data-soin-count>1</span><button type="button" data-soin-step="1" aria-label="Plus de personnes, Gommage à sec, 50 min">+</button></span>
+<div class="care-cat" data-category="Soins visage &amp; corps" data-tab-panel="visage" hidden><span class="vh" data-care-count hidden>0</span><span class="vh" data-care-live></span>
+<div class="svc"><div class="soin opt d" data-soin="visage-academie" data-label="Soin visage Académie" data-minutes="60 min" data-price="500">
+<button type="button" class="soin-pick t" aria-pressed="false"><span class="nm">Soin visage Académie</span><span class="l3"><span class="dd"><svg class="ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v4.7l3 1.8"/></svg>60 min</span><i class="sep"></i><span class="pd">500 MAD</span></span></button>
+<button type="button" class="addb" data-add aria-label="Ajouter Soin visage Académie, 60 min">+</button>
+<span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Soin visage Académie, 60 min">−</button><output data-soin-count>1</output><button type="button" data-soin-step="1" aria-label="Plus de personnes, Soin visage Académie, 60 min">+</button></span>
 <input type="hidden" value="1">
 </div>
-<div class="soin" data-soin="gommage-80" data-label="Gommage à sec" data-minutes="80 min" data-price="600">
-<button type="button" class="soin-pick" aria-pressed="false"><span class="soin-copy"><strong>Gommage à sec</strong><small>80 min · 600 MAD</small></span></button>
-<span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Gommage à sec, 80 min">−</button><span data-soin-count>1</span><button type="button" data-soin-step="1" aria-label="Plus de personnes, Gommage à sec, 80 min">+</button></span>
+<div class="soin opt d" data-soin="visage-natus" data-label="Soin visage Natus" data-minutes="60 min" data-price="450">
+<button type="button" class="soin-pick t" aria-pressed="false"><span class="nm">Soin visage Natus</span><span class="l3"><span class="dd"><svg class="ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v4.7l3 1.8"/></svg>60 min</span><i class="sep"></i><span class="pd">450 MAD</span></span></button>
+<button type="button" class="addb" data-add aria-label="Ajouter Soin visage Natus, 60 min">+</button>
+<span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Soin visage Natus, 60 min">−</button><output data-soin-count>1</output><button type="button" data-soin-step="1" aria-label="Plus de personnes, Soin visage Natus, 60 min">+</button></span>
 <input type="hidden" value="1">
 </div>
+<div class="soin opt d" data-soin="visage-orientale" data-label="Soin visage et corps à l’Orientale" data-minutes="60 min" data-price="450">
+<button type="button" class="soin-pick t" aria-pressed="false"><span class="nm">Soin visage et corps à l’Orientale</span><span class="l3"><span class="dd"><svg class="ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v4.7l3 1.8"/></svg>60 min</span><i class="sep"></i><span class="pd">450 MAD</span></span></button>
+<button type="button" class="addb" data-add aria-label="Ajouter Soin visage et corps à l’Orientale, 60 min">+</button>
+<span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Soin visage et corps à l’Orientale, 60 min">−</button><output data-soin-count>1</output><button type="button" data-soin-step="1" aria-label="Plus de personnes, Soin visage et corps à l’Orientale, 60 min">+</button></span>
+<input type="hidden" value="1">
+</div></div>
 </div>
-</details>
-<details class="care-cat" data-category="Soins visage & corps">
-<summary><span class="care-name">Soins visage & corps</span><span class="care-count" data-care-count hidden>0</span><span class="visually-hidden" data-care-live></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="chev-down" d="m6 9 6 6 6-6"/><path class="chev-up" d="m6 15 6-6 6 6"/></svg></summary>
-<div class="soin-list">
-<div class="soin" data-soin="visage-academie" data-label="Soin visage Académie" data-minutes="60 min" data-price="500">
-<button type="button" class="soin-pick" aria-pressed="false"><span class="soin-copy"><strong>Soin visage Académie</strong><small>60 min · 500 MAD</small></span></button>
-<span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Soin visage Académie, 60 min">−</button><span data-soin-count>1</span><button type="button" data-soin-step="1" aria-label="Plus de personnes, Soin visage Académie, 60 min">+</button></span>
+<div class="care-cat" data-category="Manucure &amp; pédicure" data-tab-panel="ongles" hidden><span class="vh" data-care-count hidden>0</span><span class="vh" data-care-live></span>
+<div class="svc"><div class="soin opt d" data-soin="manucure" data-label="Manucure simple" data-price="200">
+<button type="button" class="soin-pick t" aria-pressed="false"><span class="nm">Manucure simple</span><span class="l3"><span class="pd">200 MAD</span></span></button>
+<button type="button" class="addb" data-add aria-label="Ajouter Manucure simple">+</button>
+<span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Manucure simple">−</button><output data-soin-count>1</output><button type="button" data-soin-step="1" aria-label="Plus de personnes, Manucure simple">+</button></span>
 <input type="hidden" value="1">
 </div>
-<div class="soin" data-soin="visage-natus" data-label="Soin visage Natus" data-minutes="60 min" data-price="450">
-<button type="button" class="soin-pick" aria-pressed="false"><span class="soin-copy"><strong>Soin visage Natus</strong><small>60 min · 450 MAD</small></span></button>
-<span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Soin visage Natus, 60 min">−</button><span data-soin-count>1</span><button type="button" data-soin-step="1" aria-label="Plus de personnes, Soin visage Natus, 60 min">+</button></span>
+<div class="soin opt d" data-soin="pedicure" data-label="Pédicure simple" data-price="250">
+<button type="button" class="soin-pick t" aria-pressed="false"><span class="nm">Pédicure simple</span><span class="l3"><span class="pd">250 MAD</span></span></button>
+<button type="button" class="addb" data-add aria-label="Ajouter Pédicure simple">+</button>
+<span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Pédicure simple">−</button><output data-soin-count>1</output><button type="button" data-soin-step="1" aria-label="Plus de personnes, Pédicure simple">+</button></span>
 <input type="hidden" value="1">
 </div>
-<div class="soin" data-soin="visage-orientale" data-label="Soin visage et corps à l’Orientale" data-minutes="60 min" data-price="450">
-<button type="button" class="soin-pick" aria-pressed="false"><span class="soin-copy"><strong>Soin visage et corps à l’Orientale</strong><small>60 min · 450 MAD</small></span></button>
-<span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Soin visage et corps à l’Orientale, 60 min">−</button><span data-soin-count>1</span><button type="button" data-soin-step="1" aria-label="Plus de personnes, Soin visage et corps à l’Orientale, 60 min">+</button></span>
+<div class="soin opt d" data-soin="mains-orientale" data-label="Beauté des mains à l’Orientale" data-price="250">
+<button type="button" class="soin-pick t" aria-pressed="false"><span class="nm">Mains à l’orientale</span><span class="l3"><span class="pd">250 MAD</span></span></button>
+<button type="button" class="addb" data-add aria-label="Ajouter Mains à l’orientale">+</button>
+<span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Beauté des mains à l’Orientale">−</button><output data-soin-count>1</output><button type="button" data-soin-step="1" aria-label="Plus de personnes, Beauté des mains à l’Orientale">+</button></span>
 <input type="hidden" value="1">
 </div>
-</div>
-</details>
-<details class="care-cat" data-category="Manucure & pédicure">
-<summary><span class="care-name">Manucure & pédicure</span><span class="care-count" data-care-count hidden>0</span><span class="visually-hidden" data-care-live></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="chev-down" d="m6 9 6 6 6-6"/><path class="chev-up" d="m6 15 6-6 6 6"/></svg></summary>
-<div class="soin-list">
-<div class="soin" data-soin="manucure" data-label="Manucure simple" data-price="200">
-<button type="button" class="soin-pick" aria-pressed="false"><span class="soin-copy"><strong>Manucure simple</strong><small>200 MAD</small></span></button>
-<span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Manucure simple">−</button><span data-soin-count>1</span><button type="button" data-soin-step="1" aria-label="Plus de personnes, Manucure simple">+</button></span>
+<div class="soin opt d" data-soin="pieds-orientale" data-label="Beauté des pieds à l’Orientale" data-price="300">
+<button type="button" class="soin-pick t" aria-pressed="false"><span class="nm">Pieds à l’orientale</span><span class="l3"><span class="pd">300 MAD</span></span></button>
+<button type="button" class="addb" data-add aria-label="Ajouter Pieds à l’orientale">+</button>
+<span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Beauté des pieds à l’Orientale">−</button><output data-soin-count>1</output><button type="button" data-soin-step="1" aria-label="Plus de personnes, Beauté des pieds à l’Orientale">+</button></span>
 <input type="hidden" value="1">
 </div>
-<div class="soin" data-soin="pedicure" data-label="Pédicure simple" data-price="250">
-<button type="button" class="soin-pick" aria-pressed="false"><span class="soin-copy"><strong>Pédicure simple</strong><small>250 MAD</small></span></button>
-<span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Pédicure simple">−</button><span data-soin-count>1</span><button type="button" data-soin-step="1" aria-label="Plus de personnes, Pédicure simple">+</button></span>
+<div class="soin opt d" data-soin="vernis" data-label="Pose vernis ou French" data-price="50">
+<button type="button" class="soin-pick t" aria-pressed="false"><span class="nm">Pose vernis ou French</span><span class="l3"><span class="pd">50 MAD</span></span></button>
+<button type="button" class="addb" data-add aria-label="Ajouter Pose vernis ou French">+</button>
+<span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Pose vernis ou French">−</button><output data-soin-count>1</output><button type="button" data-soin-step="1" aria-label="Plus de personnes, Pose vernis ou French">+</button></span>
+<input type="hidden" value="1">
+</div></div>
+</div>
+<div class="care-cat" data-category="Épilation" data-tab-panel="epilation" hidden><span class="vh" data-care-count hidden>0</span><span class="vh" data-care-live></span>
+<div class="svc grid2" style="margin-top:2px"><div class="soin zone" data-soin="jambes" data-label="Jambes complètes" data-price="150">
+<button type="button" class="soin-pick opt" aria-pressed="false"><span class="t">Jambes complètes<small>150 MAD</small></span><span class="chk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 12.5 4 4 8-9"/></svg></span></button>
+<span class="vh"><span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Jambes complètes">−</button><output data-soin-count>1</output><button type="button" data-soin-step="1" aria-label="Plus de personnes, Jambes complètes">+</button></span></span>
 <input type="hidden" value="1">
 </div>
-<div class="soin" data-soin="mains-orientale" data-label="Beauté des mains à l’Orientale" data-price="250">
-<button type="button" class="soin-pick" aria-pressed="false"><span class="soin-copy"><strong>Beauté des mains à l’Orientale</strong><small>250 MAD</small></span></button>
-<span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Beauté des mains à l’Orientale">−</button><span data-soin-count>1</span><button type="button" data-soin-step="1" aria-label="Plus de personnes, Beauté des mains à l’Orientale">+</button></span>
+<div class="soin zone" data-soin="demi-jambes" data-label="Demi-jambes" data-price="100">
+<button type="button" class="soin-pick opt" aria-pressed="false"><span class="t">Demi-jambes<small>100 MAD</small></span><span class="chk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 12.5 4 4 8-9"/></svg></span></button>
+<span class="vh"><span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Demi-jambes">−</button><output data-soin-count>1</output><button type="button" data-soin-step="1" aria-label="Plus de personnes, Demi-jambes">+</button></span></span>
 <input type="hidden" value="1">
 </div>
-<div class="soin" data-soin="pieds-orientale" data-label="Beauté des pieds à l’Orientale" data-price="300">
-<button type="button" class="soin-pick" aria-pressed="false"><span class="soin-copy"><strong>Beauté des pieds à l’Orientale</strong><small>300 MAD</small></span></button>
-<span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Beauté des pieds à l’Orientale">−</button><span data-soin-count>1</span><button type="button" data-soin-step="1" aria-label="Plus de personnes, Beauté des pieds à l’Orientale">+</button></span>
+<div class="soin zone" data-soin="dos" data-label="Dos" data-price="150">
+<button type="button" class="soin-pick opt" aria-pressed="false"><span class="t">Dos<small>150 MAD</small></span><span class="chk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 12.5 4 4 8-9"/></svg></span></button>
+<span class="vh"><span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Dos">−</button><output data-soin-count>1</output><button type="button" data-soin-step="1" aria-label="Plus de personnes, Dos">+</button></span></span>
 <input type="hidden" value="1">
 </div>
-<div class="soin" data-soin="vernis" data-label="Pose vernis ou French" data-price="50">
-<button type="button" class="soin-pick" aria-pressed="false"><span class="soin-copy"><strong>Pose vernis ou French</strong><small>50 MAD</small></span></button>
-<span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Pose vernis ou French">−</button><span data-soin-count>1</span><button type="button" data-soin-step="1" aria-label="Plus de personnes, Pose vernis ou French">+</button></span>
+<div class="soin zone" data-soin="bras" data-label="Bras" data-price="150">
+<button type="button" class="soin-pick opt" aria-pressed="false"><span class="t">Bras<small>150 MAD</small></span><span class="chk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 12.5 4 4 8-9"/></svg></span></button>
+<span class="vh"><span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Bras">−</button><output data-soin-count>1</output><button type="button" data-soin-step="1" aria-label="Plus de personnes, Bras">+</button></span></span>
 <input type="hidden" value="1">
 </div>
-</div>
-</details>
-<details class="care-cat" data-category="Épilation">
-<summary><span class="care-name">Épilation</span><span class="care-count" data-care-count hidden>0</span><span class="visually-hidden" data-care-live></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="chev-down" d="m6 9 6 6 6-6"/><path class="chev-up" d="m6 15 6-6 6 6"/></svg></summary>
-<div class="soin-list">
-<div class="soin" data-soin="jambes" data-label="Jambes complètes" data-price="150">
-<button type="button" class="soin-pick" aria-pressed="false"><span class="soin-copy"><strong>Jambes complètes</strong><small>150 MAD</small></span></button>
-<span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Jambes complètes">−</button><span data-soin-count>1</span><button type="button" data-soin-step="1" aria-label="Plus de personnes, Jambes complètes">+</button></span>
+<div class="soin zone" data-soin="epilation-visage" data-label="Visage" data-price="100">
+<button type="button" class="soin-pick opt" aria-pressed="false"><span class="t">Visage<small>100 MAD</small></span><span class="chk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 12.5 4 4 8-9"/></svg></span></button>
+<span class="vh"><span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Visage">−</button><output data-soin-count>1</output><button type="button" data-soin-step="1" aria-label="Plus de personnes, Visage">+</button></span></span>
 <input type="hidden" value="1">
 </div>
-<div class="soin" data-soin="demi-jambes" data-label="Demi-jambes" data-price="100">
-<button type="button" class="soin-pick" aria-pressed="false"><span class="soin-copy"><strong>Demi-jambes</strong><small>100 MAD</small></span></button>
-<span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Demi-jambes">−</button><span data-soin-count>1</span><button type="button" data-soin-step="1" aria-label="Plus de personnes, Demi-jambes">+</button></span>
+<div class="soin zone" data-soin="duvet" data-label="Duvet, sourcils ou menton" data-price="50">
+<button type="button" class="soin-pick opt" aria-pressed="false"><span class="t">Duvet, sourcils<small>50 MAD</small></span><span class="chk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 12.5 4 4 8-9"/></svg></span></button>
+<span class="vh"><span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Duvet, sourcils ou menton">−</button><output data-soin-count>1</output><button type="button" data-soin-step="1" aria-label="Plus de personnes, Duvet, sourcils ou menton">+</button></span></span>
 <input type="hidden" value="1">
 </div>
-<div class="soin" data-soin="dos" data-label="Dos" data-price="150">
-<button type="button" class="soin-pick" aria-pressed="false"><span class="soin-copy"><strong>Dos</strong><small>150 MAD</small></span></button>
-<span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Dos">−</button><span data-soin-count>1</span><button type="button" data-soin-step="1" aria-label="Plus de personnes, Dos">+</button></span>
+<div class="soin zone" data-soin="aisselles" data-label="Aisselles" data-price="80">
+<button type="button" class="soin-pick opt" aria-pressed="false"><span class="t">Aisselles<small>80 MAD</small></span><span class="chk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 12.5 4 4 8-9"/></svg></span></button>
+<span class="vh"><span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Aisselles">−</button><output data-soin-count>1</output><button type="button" data-soin-step="1" aria-label="Plus de personnes, Aisselles">+</button></span></span>
 <input type="hidden" value="1">
 </div>
-<div class="soin" data-soin="bras" data-label="Bras" data-price="150">
-<button type="button" class="soin-pick" aria-pressed="false"><span class="soin-copy"><strong>Bras</strong><small>150 MAD</small></span></button>
-<span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Bras">−</button><span data-soin-count>1</span><button type="button" data-soin-step="1" aria-label="Plus de personnes, Bras">+</button></span>
+<div class="soin zone" data-soin="maillot" data-label="Maillot" data-price="150">
+<button type="button" class="soin-pick opt" aria-pressed="false"><span class="t">Maillot<small>150 MAD</small></span><span class="chk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 12.5 4 4 8-9"/></svg></span></button>
+<span class="vh"><span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Maillot">−</button><output data-soin-count>1</output><button type="button" data-soin-step="1" aria-label="Plus de personnes, Maillot">+</button></span></span>
 <input type="hidden" value="1">
-</div>
-<div class="soin" data-soin="epilation-visage" data-label="Visage" data-price="100">
-<button type="button" class="soin-pick" aria-pressed="false"><span class="soin-copy"><strong>Visage</strong><small>100 MAD</small></span></button>
-<span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Visage">−</button><span data-soin-count>1</span><button type="button" data-soin-step="1" aria-label="Plus de personnes, Visage">+</button></span>
-<input type="hidden" value="1">
-</div>
-<div class="soin" data-soin="duvet" data-label="Duvet, sourcils ou menton" data-price="50">
-<button type="button" class="soin-pick" aria-pressed="false"><span class="soin-copy"><strong>Duvet, sourcils ou menton</strong><small>50 MAD</small></span></button>
-<span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Duvet, sourcils ou menton">−</button><span data-soin-count>1</span><button type="button" data-soin-step="1" aria-label="Plus de personnes, Duvet, sourcils ou menton">+</button></span>
-<input type="hidden" value="1">
-</div>
-<div class="soin" data-soin="aisselles" data-label="Aisselles" data-price="80">
-<button type="button" class="soin-pick" aria-pressed="false"><span class="soin-copy"><strong>Aisselles</strong><small>80 MAD</small></span></button>
-<span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Aisselles">−</button><span data-soin-count>1</span><button type="button" data-soin-step="1" aria-label="Plus de personnes, Aisselles">+</button></span>
-<input type="hidden" value="1">
-</div>
-<div class="soin" data-soin="maillot" data-label="Maillot" data-price="150">
-<button type="button" class="soin-pick" aria-pressed="false"><span class="soin-copy"><strong>Maillot</strong><small>150 MAD</small></span></button>
-<span class="stepper"><button type="button" data-soin-step="-1" aria-label="Moins de personnes, Maillot">−</button><span data-soin-count>1</span><button type="button" data-soin-step="1" aria-label="Plus de personnes, Maillot">+</button></span>
-<input type="hidden" value="1">
+</div></div>
+<div class="svc"><div class="opt" style="border-top:0"><span class="t" id="epil-people">Nombre de personnes</span><span class="stepper" role="group" aria-labelledby="epil-people"><button type="button" data-epil-step="-1" aria-label="Moins de personnes, épilation">−</button><output data-epil-count>1</output><button type="button" data-epil-step="1" aria-label="Plus de personnes, épilation">+</button></span></div></div>
 </div>
 </div>
-</details>
+<div class="f2 gap"><label class="field" for="date"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14.5" rx="1.6"/><path d="M8 3.6v3.6M16 3.6v3.6M4 10h16"/></svg><div><small>Date</small><span class="val ph" data-shown>jj/mm/aaaa</span><span class="picker"><span class="picker-value is-empty vh" data-picker-value>jj/mm/aaaa</span><input class="picker-native" id="date" name="date" type="date" lang="fr" required></span></div></label><label class="field" for="time"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.2"/><path d="M12 7.8v4.4l2.8 1.7"/></svg><div><small>Heure</small><span class="val ph" data-shown>hh:mm</span><span class="picker"><span class="picker-value is-empty vh" data-picker-value>hh:mm</span><input class="picker-native" id="time" name="time" type="time" lang="fr" step="60" required></span></div></label></div>
+<button type="button" class="addnote" data-comment-toggle>Ajouter une note</button>
+<div data-comment hidden><textarea class="note2" id="comment" name="comment" rows="2" aria-label="Note" placeholder="Une précision ? (facultatif)"></textarea></div>
+<button type="button" class="gob brochure-open" data-brochure-open aria-haspopup="dialog" aria-controls="brochure"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5.5c2.8-1 5.6-1 8.5.8 2.9-1.8 5.7-1.8 8.5-.8v13c-2.8-1-5.6-1-8.5.8-2.9-1.8-5.7-1.8-8.5-.8z"/><path d="M12 6.3v13"/></svg>Voir la brochure</button>
+<div class="foot">
+<p class="form-error" data-errors hidden></p>
+<div class="sum" data-price-box hidden><span>Total estimé</span><strong data-sum-shown></strong><p class="vh price-total" data-price-total></p><p class="vh price-break" data-price-break></p></div>
+<button class="btn" type="submit">Envoyer ma demande</button>
+<p class="cash">Espèces, auprès du praticien</p>
 </div>
-<div class="form-card care-when">
-<div class="field-row">
-<div class="field"><label for="date">Date</label><div class="picker"><span class="picker-value is-empty" data-picker-value>jj/mm/aaaa</span><input class="picker-native" id="date" name="date" type="date" lang="fr" required></div></div>
-<div class="field"><label for="time">Heure</label><div class="picker"><span class="picker-value is-empty" data-picker-value>hh:mm</span><input class="picker-native" id="time" name="time" type="time" lang="fr" step="60" required></div></div>
-</div>
-<button type="button" class="comment-toggle" data-comment-toggle>Ajouter une note</button>
-<div class="field" data-comment hidden><textarea id="comment" name="comment" rows="2" aria-label="Note"></textarea></div>
-</div>
-<div class="price-box" data-price-box hidden>
-<p class="price-total" data-price-total></p>
-<p class="price-break" data-price-break></p>
-</div>
-<button class="request-submit" type="submit"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12.04 2C6.58 2 2.15 6.4 2.15 11.83c0 1.74.46 3.44 1.34 4.94L2 22l5.39-1.4a10 10 0 0 0 4.65 1.18h.01c5.46 0 9.89-4.4 9.89-9.83C21.94 6.4 17.5 2 12.04 2zm5.76 13.95c-.24.68-1.4 1.3-1.94 1.38-.5.08-1.12.11-1.81-.11-.41-.14-.95-.32-1.64-.63-2.88-1.24-4.76-4.14-4.9-4.33-.14-.19-1.16-1.54-1.16-2.94s.73-2.08 1-2.37c.24-.26.64-.38.85-.38h.61c.2 0 .46-.04.72.55.27.64.9 2.2.98 2.36.08.16.13.35.03.56-.1.21-.15.34-.3.52-.14.18-.3.4-.43.53-.14.14-.29.3-.12.58.16.28.73 1.2 1.57 1.95 1.08.96 1.99 1.26 2.27 1.4.28.14.44.12.6-.07.17-.19.7-.81.89-1.09.19-.28.38-.23.64-.14.26.09 1.66.78 1.94.92.28.14.47.21.54.33.07.12.07.68-.17 1.36z"/></svg>Envoyer ma demande</button>
 </form>
 </section>
-<section class="confirm" data-confirm hidden>
+<section class="done" data-confirm hidden>
 <p class="label">Massages &amp; soins</p>
 <h2>Demande reçue</h2>
-<p class="request-lead">Nous vous confirmerons cette demande très rapidement.</p>
+<p class="lead request-lead">Nous vous confirmerons cette demande très rapidement.</p>
 <div class="confirm-card"><dl class="confirm-list" data-confirm-list></dl></div>
-<a class="request-submit" href="./">Retour à l’accueil</a>
+<a class="btn request-submit" href="./">Retour à l’accueil</a>
 </section>
 </div>
 </main>
+</div>
 <dialog class="brochure" id="brochure" data-brochure aria-labelledby="brochure-title">
 <div class="brochure-head">
 <h2 id="brochure-title">Brochure du spa</h2>
@@ -221,7 +210,7 @@
 <button type="button" class="brochure-arrow" data-brochure-go="1" aria-label="Page suivante">›</button>
 </div>
 </dialog>
-<script src="js/guest-shell.js?v=20261128f" data-home="./"></script>
+<script src="js/guest-shell.js?v=20261128f" data-home="./" data-variant="systeme"></script>
 <script src="../js/config.js"></script>
 <script src="js/portal.js?v=20261128f"></script>
 <script src="../js/vz-fields.js?v=20261128f"></script>
@@ -229,5 +218,40 @@
 <script src="js/guest-stay.js?v=20261128f"></script>
 <script src="js/requests.js?v=20261128f"></script>
 <script src="js/brochure.js?v=20261128f"></script>
+<script>
+/* Habillage de la maquette : onglets courts, « + » qui choisit le soin (même bouton soin-pick que requests.js), total et dates au
+   format de la maquette. Épilation : le « Nombre de personnes » est recopié sur chaque zone par ses propres boutons +/− (requests.js
+   calcule toujours prix × personnes par zone : total = somme des zones × personnes). Aucun prix calculé ici, rien d'envoyé. */
+(function(){
+var form=document.querySelector("[data-massage-form]");if(!form)return;
+var q=function(s,el){return (el||form).querySelector(s)},qa=function(s,el){return (el||form).querySelectorAll(s)};
+var JOURS=["Dim.","Lun.","Mar.","Mer.","Jeu.","Ven.","Sam."],MOIS=["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."];
+function put(el,t){if(el&&el.textContent!==t)el.textContent=t}
+function tab(name){qa("[data-tab]").forEach(function(b){b.setAttribute("aria-selected",b.getAttribute("data-tab")===name?"true":"false")});qa("[data-tab-panel]").forEach(function(p){p.hidden=p.getAttribute("data-tab-panel")!==name})}
+function epil(){return Number(q("[data-epil-count]").textContent)||1}
+form.addEventListener("click",function(e){
+ var t=e.target.closest("[data-tab]");if(t)tab(t.getAttribute("data-tab"));
+ var a=e.target.closest("[data-add]");if(a){q(".soin-pick",a.closest(".soin")).click();}
+ var s=e.target.closest("[data-epil-step]");if(s){var dir=s.getAttribute("data-epil-step"),n=Math.max(1,Math.min(8,epil()+Number(dir)));
+  if(n!==epil()){qa("[data-tab-panel='epilation'] .soin").forEach(function(z){var b=q("[data-soin-step='"+dir+"']",z);if(b&&!b.disabled)b.click()});}}
+ later();
+});
+var busy=false;
+function sync(){busy=false;
+ qa(".picker-native").forEach(function(i){var s=q("[data-shown]",i.closest(".field")),v=i.value;if(!s)return;
+  if(i.type==="date"&&/^\d{4}-\d{2}-\d{2}$/.test(v)){var x=new Date(+v.slice(0,4),+v.slice(5,7)-1,+v.slice(8,10));put(s,JOURS[x.getDay()]+" "+x.getDate()+" "+MOIS[x.getMonth()]);s.classList.remove("ph")}
+  else if(i.type==="time"&&v){put(s,v.slice(0,5));s.classList.remove("ph")}else{put(s,i.type==="date"?"jj/mm/aaaa":"hh:mm");s.classList.add("ph")}});
+ qa("[data-tab-panel]").forEach(function(p){var b=q("[data-care-count]",p);put(q("[data-sup='"+p.getAttribute("data-tab-panel")+"']"),b&&!b.hidden?b.textContent:"")});
+ var z=q("[data-tab-panel='epilation'] [data-soin-count]");if(z)put(q("[data-epil-count]"),z.textContent);
+ var n=epil();q("[data-epil-step='-1']").disabled=n<=1;q("[data-epil-step='1']").disabled=n>=8;
+ qa(".stepper").forEach(function(s){var o=s.querySelector("output");s.classList.toggle("on",!!o&&Number(o.textContent)>0)});
+ var t=q("[data-price-total]").textContent;put(q("[data-sum-shown]"),/^Total /.test(t)?t.slice(6):"");
+}
+function later(){if(!busy){busy=true;setTimeout(sync,0)}}
+new MutationObserver(later).observe(form,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["aria-pressed","aria-selected","hidden"]});
+["change","input"].forEach(function(ev){form.addEventListener(ev,later)});
+sync();
+})();
+</script>
 </body>
 </html>

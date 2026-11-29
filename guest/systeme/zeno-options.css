@@ -1,0 +1,11 @@
+/* Villa Zen’O — feuille commune des maquettes Expériences et Massages & soins (3e <style> identique dans exp-* et ms-*), copiée telle quelle. */
+.meal-tab .px{font:500 11px/1 var(--sans);color:var(--pise)}
+.meal-tab[aria-selected=true] .px{color:#E2C9A6}
+.opt{display:flex;align-items:center;justify-content:space-between;gap:10px;height:50px;border-bottom:1px solid var(--sable-2);flex:none}
+.opt:first-child{border-top:1px solid var(--sable-2)}
+.opt .t{font:400 14.5px/1.15 var(--sans)}.opt .t small{display:block;font:400 11.5px/1.2 var(--sans);color:var(--taupe);margin-top:2px}
+.opt .stepper button{width:26px;height:26px;font-size:15px}.opt .stepper output{min-width:20px;font-size:15px}
+.optlist{flex:none}
+.opt .stepper.dur output{min-width:58px;font-size:15px}
+.ask{font:400 12px/1.35 var(--sans);color:var(--taupe);flex:none}
+@media (max-height:620px){.opt{height:40px}.opt .stepper button{width:24px;height:24px}}

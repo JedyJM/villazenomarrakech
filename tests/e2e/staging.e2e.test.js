@@ -128,6 +128,16 @@ test.before(async () => {
       // A real (non-test) stay of this year, like the staging Sheet copy: Stats must show it, never the demo.
       stays: [{ booking_id: "HMREAL0001", nom: "Client Exemple", date_arrivee: new Date().getFullYear() + "-03-02", date_depart: new Date().getFullYear() + "-03-09", source: "Airbnb", bien: "Villa Zen'O", origine: "gmail", lien_actif: true, adultes: 2, airbnb_frais_chambre: 1400, airbnb_frais_service: 217, airbnb_gain: 1183, total_voyageur: 1600, devise: "EUR" }] });
     b.box.ctx.seedDemoStay_();
+    // Lot 29/11 : un départ et une arrivée Zen'O aujourd'hui, et les deux
+    // autres biens (M avenue en €, Villa la tour en MAD) écrits par la vraie
+    // fonction du script (save-other-stay), comme un import Gmail.
+    const day = helpers.day;
+    for (const r of [
+      { booking_id: "HMDEPART01", nom: "Client Départ", telephone: "+33600000031", date_arrivee: day(-3), date_depart: day(0), source: "Booking", bien: "Villa Zen'O", origine: "gmail", lien_actif: true, adultes: 2, booking_montant: 600, booking_net: 510, devise: "EUR" },
+      { booking_id: "HMARRIVE01", nom: "Client Arrivée", telephone: "+33600000032", date_arrivee: day(0), date_depart: day(3), source: "Airbnb", bien: "Villa Zen'O", origine: "gmail", lien_actif: true, adultes: 2, airbnb_frais_chambre: 900, airbnb_gain: 780, total_voyageur: 1000, devise: "EUR" },
+    ]) b.box.sheets["Réservations"].rows.push(require("../verify/backend").realRow(r));
+    b.box.ctx.saveOtherStay_({ booking_id: "OTHERMAV01", bien: "M avenue", source: "Airbnb", date_arrivee: day(0), date_depart: day(2), adultes: 2, airbnb_frais_chambre: 300, airbnb_frais_service: 45, airbnb_gain: 255 }, "gmail");
+    b.box.ctx.saveOtherStay_({ booking_id: "OTHERTOUR1", bien: "Villa la tour", source: "Booking", date_arrivee: day(0), date_depart: day(4), adultes: 4, booking_montant: 5000, booking_net: 4200 }, "gmail");
     adminToken = b.GOOGLE_TOKEN;
     guestK = b.keyOf(DEMO);
   }
@@ -159,6 +169,7 @@ async function adminGet(params) {
 }
 async function adminPost(body) {
   if (GUEST_ONLY) throw new Error("E2E: guest-only run, the admin API is not used");
+  if (!REAL) return JSON.parse(b.box.ctx.doPost({ postData: { contents: JSON.stringify(Object.assign({ token: adminToken, test: "1" }, body)) } }).text);
   const res = await fetch(EXEC, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(Object.assign({ token: adminToken, test: "1" }, body)), redirect: "follow" });
   return res.json();
 }
@@ -720,9 +731,29 @@ test("G12 several requests on the same stay: done → Encaissement → paid, ré
   assert.match(cash, /Déjà réglé aux prestataires[\s\S]*130\s€/);
   assert.match(cash, /1\s€ = 10\sMAD/);
   assert.doesNotMatch(cash, /\bDH\b/);
+  // Encaissement v3 : lignes repas avec leur quantité, tout en €, aucun
+  // compteur tant que Offert est coupé ; Offert → compteur (quantité ≥ 2),
+  // ligne à 0 € ; coupé → compteur parti, total revenu.
+  const names = (await A.page.locator(".bill .nm").allInnerTexts()).map((t) => t.replace(/\s+/g, " "));
+  for (const meal of ["Petit-déjeuner", "Déjeuner", "Dîner"]) assert.ok(names.some((n) => new RegExp("^" + meal + " · \\d+$").test(n)), meal + " avec sa quantité : " + names.join(" | "));
+  assert.ok((await A.page.locator(".bill .amt").allInnerTexts()).every((t) => /€$/.test(t.trim())), "montants en €");
+  assert.equal(await A.page.locator(".ofc").count(), 0, "pas de compteur tant que Offert est coupé");
+  await A.page.click("[data-off='petit_dejeuner']");
+  assert.equal(await A.page.locator("[data-off='petit_dejeuner']").getAttribute("aria-checked"), "true");
+  assert.equal(await A.page.locator("[data-line='petit_dejeuner'] .ofc").count(), 1, "Offert activé : compteur visible");
+  assert.match(await A.page.locator("[data-line='petit_dejeuner'] .ofc .os").innerText(), /^(\d+) sur \1 offerts?$/);
+  assert.match(await A.page.locator("[data-total]").innerText(), /^87,50\s€$/, "petit-déjeuner offert : 137,50 − 50");
+  await shot(A.page, "G12-10b-encaissement-offert");
+  await A.page.click("[data-off='petit_dejeuner']");
+  assert.equal(await A.page.locator(".ofc").count(), 0);
+  assert.match(await A.page.locator("[data-total]").innerText(), /^137,50\s€$/);
   await shot(A.page, "G12-10-encaissement");
+  assert.equal(await A.page.locator("[data-pay-sheet], [data-pay-confirm]").count(), 0, "pas d'étape de confirmation");
   await A.page.click("[data-pay]"); // v3 : pas d'étape « Confirmer »
   await A.page.locator(".cash-paid").waitFor({ timeout: 30000 });
+  const paidStay = (await adminGet({ action: "stays" })).stays.find((x) => x.id === DEMO);
+  assert.equal(Number(paidStay.encaisse_total_eur), 137.5, "enregistré dans le Sheet");
+  assert.ok(paidStay.encaisse_le, "date d'encaissement enregistrée");
   // 11. Récapitulatif: settled with the detail, the right columns and the rate.
   await G.page.goto(origin + "/guest/recap.html");
   await G.page.locator("[data-settled]:not([hidden])").waitFor({ timeout: 30000 });
@@ -777,10 +808,15 @@ test("Layout: no overlapping or overflowing text, French labels (Demandes, Aujou
 // ---------- Admin ----------
 test("A1 create a stay: guest link works with the prefilled guest count", NEEDS_ADMIN, async () => {
   await A.page.goto(origin + "/admin/nouveau.html");
+  // Nouvelle réservation (resa-A-ajuste) : sélecteur des trois biens, Zen'O par défaut.
+  await A.page.locator("[data-bien][aria-pressed='true']").waitFor({ timeout: 30000 });
+  assert.deepEqual(await A.page.locator("[data-bien]").evaluateAll((els) => els.map((e) => e.textContent.trim() + (e.getAttribute("aria-pressed") === "true" ? "*" : ""))), ["Villa Zen’O*", "M avenue", "Villa la tour"]);
+  assert.deepEqual(await A.page.locator("[data-face='arrivalTime'], [data-face='departureTime']").allTextContents(), ["Facultatif", "Facultatif"], "heures facultatives");
   await A.page.fill("[name='nom']", NOM_CREATION);
   await A.page.fill("[name='telephone']", "+33 6 00 00 00 11");
   await setField(A.page, "[name='arrival']", "2028-11-10");
   await setField(A.page, "[name='departure']", "2028-11-14");
+  await setField(A.page, "[name='arrivalTime']", "16:30");
   await A.page.click("[data-source='Direct']");
   await A.page.click("[data-guests-toggle]");
   await A.page.click("[data-step='kids4to11'][data-dir='1']");
@@ -790,6 +826,8 @@ test("A1 create a stay: guest link works with the prefilled guest count", NEEDS_
   await A.page.locator(".form-ok").waitFor({ timeout: 30000 });
   await A.page.waitForURL(/(sejour|email)\.html\?id=/, { timeout: 30000 });
   const id = new URL(A.page.url()).searchParams.get("id");
+  const created = (await adminGet({ action: "stays" })).stays.find((x) => x.id === id);
+  assert.deepEqual([created.nom, created.arrival, created.departure, created.arrivalTime, created.departureTime || ""], [NOM_CREATION, "2028-11-10", "2028-11-14", "16:30", ""], "heure d'arrivée enregistrée, départ laissé vide");
   await A.page.goto(origin + "/admin/sejour.html?id=" + id);
   // Fiche v2: the guest link is in « Envoyer le lien » (wa.me text).
   await A.page.locator("[data-wa][href]").waitFor({ timeout: 30000 });
@@ -822,14 +860,18 @@ test("A2 / S1 stay link: Désactiver → refused; invalid key refused", NEEDS_AD
   await P.ctx.close();
 });
 
-test("A3 extend a stay (Prolonger)", NEEDS_ADMIN, async () => {
+test("A3 extend a stay (Prolonger): +7 days to the link, re-activated, stay dates unchanged", NEEDS_ADMIN, async () => {
   const s = (await adminGet({ action: "stays" })).stays.find((x) => x.nom === NOM_CREATION);
+  assert.equal(s.lien_actif, false, "désactivé par A2");
   await A.page.goto(origin + "/admin/modifier.html?id=" + s.id);
   await A.page.click("[data-prolong]");
   await A.page.waitForFunction(() => /actif jusqu/i.test(document.querySelector("[data-link-ctx]").textContent), null, { timeout: 30000 });
   await shot(A.page, "A3-prolonge");
   const after = (await adminGet({ action: "stays" })).stays.find((x) => x.id === s.id);
   assert.equal(after.lien_actif, true);
+  const plus7 = (iso) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + 7); return d.toISOString().slice(0, 10); };
+  assert.equal(after.lien_expire_le, plus7(s.lien_expire_le || "2028-11-17"), "+7 jours au lien");
+  assert.deepEqual([after.arrival, after.departure], [s.arrival, s.departure], "dates du séjour inchangées");
 });
 
 test("A4 same-day freshness: a new request appears after « Actualiser »", NEEDS_ADMIN, async () => {
@@ -854,16 +896,87 @@ async function chainLite() {
   await sent(G.page);
 }
 
-test("A5 expenses: add, then the list shows it", NEEDS_ADMIN, async () => {
-  await A.page.goto(origin + "/admin/depense.html");
-  await A.page.locator("form, [data-depense-form]").first().waitFor({ timeout: 30000 });
-  await shot(A.page, "A5-depense");
+// Dépense v2e. Mois de 2028 (jamais dans les vraies stats), écritures
+// effacées à la fin (staging partagé).
+async function depenses2028() { return ((await adminGet({ action: "depenses", year: "2028" })).depenses || []).filter((d) => /^2028-1[12]-/.test(String(d.date))); }
+async function clearDepenses2028() { for (const d of await depenses2028()) await adminPost({ action: "delete-depense", id: d.id }); }
+test("A5 Dépense v2e: Ponctuelle saved; Du mois saved grouped, next month prefilled from it, Saidia 0", NEEDS_ADMIN, async () => {
+  await clearDepenses2028();
+  try {
+    // Du mois (novembre 2028) : lignes habituelles, Saidia à 0.
+    await A.page.goto(origin + "/admin/depense.html?mois=2028-11&mode=mois");
+    await A.page.locator("[data-month]").waitFor({ timeout: 30000 });
+    await A.page.waitForFunction(() => document.querySelector("#m-nader") && document.querySelector("#m-nader").value !== "", null, { timeout: 30000 });
+    await A.page.waitForLoadState("networkidle").catch(() => {});
+    assert.equal(await A.page.locator(".month h2").innerText(), "Novembre 2028");
+    assert.equal(await A.page.inputValue("#m-saidia"), "0", "Saidia à 0");
+    assert.doesNotMatch(await A.page.locator("main").innerText(), /\bDH\b/);
+    await A.page.fill("#m-nader", "3700");
+    await shot(A.page, "A5-01-depense-mois");
+    await A.page.click("[data-save-month]");
+    await A.page.waitForURL(/stats\.html\?vue=depenses/, { timeout: 60000 });
+    let rows = await depenses2028();
+    const ids = rows.map((d) => d.id).sort();
+    assert.deepEqual(ids, ["m-2028-11-citerne", "m-2028-11-fouzia", "m-2028-11-jardin", "m-2028-11-khalid", "m-2028-11-nader", "m-2028-11-youssef"], "un enregistrement par ligne, Saidia (0) non écrite");
+    assert.equal(Number(rows.find((d) => d.id === "m-2028-11-nader").montant_dh), 3700);
+    // Décembre 2028 : prérempli avec novembre (mois précédent).
+    await A.page.goto(origin + "/admin/depense.html?mois=2028-12&mode=mois");
+    await A.page.locator("[data-month]").waitFor({ timeout: 30000 });
+    await A.page.waitForFunction(() => document.querySelector("#m-nader") && document.querySelector("#m-nader").value.replace(/\s/g, "") === "3700", null, { timeout: 30000 });
+    assert.equal(await A.page.inputValue("#m-saidia"), "0");
+    await shot(A.page, "A5-02-depense-mois-suivant");
+    // Ponctuelle : Courses 123 MAD le 16 décembre 2028.
+    await A.page.goto(origin + "/admin/depense.html?mois=2028-12");
+    await A.page.locator("[data-one]").waitFor({ timeout: 30000 });
+    await A.page.click("[data-cat=courses]");
+    await A.page.fill("[name=amount]", "123");
+    await shot(A.page, "A5-03-depense-ponctuelle");
+    await A.page.click("button[type=submit]");
+    await A.page.waitForURL(/stats\.html\?vue=depenses/, { timeout: 60000 });
+    rows = await depenses2028();
+    const one = rows.find((d) => !/^m-/.test(d.id));
+    assert.ok(one, "dépense ponctuelle enregistrée");
+    assert.deepEqual([one.categorie, Number(one.montant_dh), Number(one.montant_eur), String(one.date).slice(0, 10)], ["courses", 123, 12.3, "2028-12-16"]);
+  } finally { await clearDepenses2028(); }
 });
 
-test("A6 settings: read", NEEDS_ADMIN, async () => {
-  await A.page.goto(origin + "/admin/reglages.html");
-  await A.page.locator("[data-jeu-test]").waitFor({ timeout: 30000 });
-  await shot(A.page, "A6-reglages");
+test("A6 Réglages v2b: hour saved, automatic WhatsApp off (no trigger, no WhatsApp call)", NEEDS_ADMIN, async () => {
+  const before = (await adminGet({ action: "get-reglages" })).reglages || {};
+  const wa0 = REAL ? 0 : b.whatsapp.length;
+  const trig0 = REAL ? [] : (b.box.calls.triggers || []).slice();
+  const posts = [];
+  const onReq = (r) => { if (r.method() === "POST" && /script\.google/.test(r.url())) { try { posts.push(JSON.parse(r.postData() || "{}").action); } catch (e) {} } };
+  A.page.on("request", onReq);
+  try {
+    await A.page.goto(origin + "/admin/reglages.html");
+    await A.page.locator("[data-heure]").waitFor({ timeout: 30000 });
+    await A.page.waitForLoadState("networkidle").catch(() => {});
+    assert.equal(await A.page.locator("[data-recap-off]").innerText(), "Envoi automatique pas encore activé.");
+    const heure = (await A.page.inputValue("[data-heure]")) === "07:45" ? "07:50" : "07:45";
+    await A.page.fill("[data-heure]", heure);
+    await A.page.locator("[data-heure]").dispatchEvent("change");
+    // Écriture attendue par le script (lue par l'API admin, jusqu'à 30 s).
+    let after = {};
+    for (let i = 0; i < 60; i++) {
+      after = (await adminGet({ action: "get-reglages" })).reglages || {};
+      if (after.recap_whatsapp_heure === heure) break;
+      await A.page.waitForTimeout(500);
+    }
+    await shot(A.page, "A6-reglages");
+    assert.equal(after.recap_whatsapp_heure, heure, "heure enregistrée dans le script");
+    assert.deepEqual(posts.filter((a) => a !== "save-reglages"), [], "seulement save-reglages (aucun déclencheur, aucun envoi)");
+    if (!REAL) {
+      assert.equal(b.whatsapp.length, wa0, "aucun appel WhatsApp");
+      assert.deepEqual(b.box.calls.triggers || [], trig0, "aucun déclencheur installé");
+    }
+    await A.page.reload();
+    await A.page.locator("[data-heure]").waitFor({ timeout: 30000 });
+    await A.page.waitForFunction((h) => document.querySelector("[data-heure]").value === h, heure, { timeout: 30000 });
+  } finally {
+    A.page.off("request", onReq);
+    // Staging partagé : l'heure d'avant est remise.
+    if (before.recap_whatsapp_heure) await adminPost({ action: "save-reglages", reglages: { recap_whatsapp_on: !!before.recap_whatsapp_on, recap_whatsapp_heure: before.recap_whatsapp_heure } });
+  }
 });
 
 test("A7 stats: « Famille Démo » stays out of the real stats", NEEDS_ADMIN, async () => {
@@ -881,10 +994,25 @@ test("A8 admin access: a forged token is refused", async () => {
   const r = REAL ? await (await fetch(EXEC + "?action=stays&token=forged")).json() : JSON.parse(b.box.ctx.doGet({ parameter: { action: "stays", token: "forged" } }).text);
   assert.deepEqual(r, { ok: false, error: "forbidden" });
   const X = await context();
+  const calls = [];
+  X.page.on("request", (r) => { if (/script\.google/.test(r.url())) calls.push(new URL(r.url()).searchParams.get("action") || r.method()); });
   await X.page.goto(origin + "/admin/demandes.html");
   await X.page.locator("[data-gate]").waitFor({ timeout: 30000 });
+  // Connexion v1c : marque, « Accès réservé », bouton Google 48 px, rien d'autre.
+  const v = await X.page.evaluate(() => ({
+    brand: (document.querySelector(".gate-brand") || {}).textContent, lead: (document.querySelector(".gate-lead") || {}).textContent,
+    btn: document.querySelector("[data-google]") ? document.querySelector("[data-google]").textContent.trim() : "",
+    btnH: document.querySelector("[data-google]") ? Math.round(document.querySelector("[data-google]").getBoundingClientRect().height) : 0,
+    nav: [...document.querySelectorAll(".bottom-nav")].filter((n) => n.getClientRects().length).length,
+    list: [...document.querySelectorAll("[data-list] .req-row")].length,
+  }));
+  assert.deepEqual(v, { brand: "Villa Zen’O", lead: "Accès réservé", btn: "Se connecter avec Google", btnH: 48, nav: 0, list: 0 });
+  assert.deepEqual(calls.filter((a) => a && a !== "GET"), [], "aucune lecture admin sans session");
   await shot(X.page, "A8-porte");
   await X.ctx.close();
+  // Avec la session : la connexion mène à Aujourd'hui.
+  await A.page.goto(origin + "/admin/index.html");
+  await A.page.waitForURL(/aujourdhui\.html/, { timeout: 30000 });
 });
 
 test("A9 / A12 « Importer Gmail »: answer created / updated / cancelled, no duplicate", NEEDS_ADMIN, async () => {
@@ -934,6 +1062,281 @@ test("A11 edit a stay: dates, guests, amount saved everywhere", NEEDS_ADMIN, asy
   const after = (await adminGet({ action: "stays" })).stays.find((x) => x.id === s.id);
   assert.deepEqual([after.departure, after.kidsUnder4, after.tarif, after.freeStay, after.lien_expire_le], ["2028-10-05", 1, 50000, false, "2028-10-08"]);
   await shot(A.page, "A11-modifie");
+});
+
+// ---------- Lot 29/11 : écrans admin (Aujourd'hui, Séjours, Stats, Fiche, Modifier) ----------
+const nbsp = (t) => String(t || "").replace(/[  ]/g, " ");
+async function adminReady(page) {
+  await page.locator("[data-sync] [data-refresh]:not([disabled])").first().waitFor({ timeout: 45000 });
+  await page.waitForLoadState("networkidle").catch(() => {});
+}
+// Each visible text on ONE line, never cut (admin rule), for the given selector.
+function oneLineIn(sel) {
+  const out = [];
+  document.querySelectorAll(sel).forEach((el) => {
+    if (!el.getClientRects().length) return;
+    const cs = getComputedStyle(el);
+    const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.3;
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    const ys = [...r.getClientRects()].filter((x) => x.width > 0).map((x) => x.top).sort((a, b) => a - b);
+    let lines = ys.length ? 1 : 0;
+    for (let i = 1; i < ys.length; i++) if (ys[i] - ys[i - 1] > lh * 0.6) lines++;
+    if (lines > 1 || cs.textOverflow === "ellipsis") out.push((el.className || el.tagName) + ": « " + el.textContent.trim().slice(0, 50) + " » " + lines + " lignes");
+  });
+  if (document.documentElement.scrollWidth > document.documentElement.clientWidth + 1) out.push("débordement horizontal");
+  return out;
+}
+
+test("E1 Aujourd'hui v2, filtre des trois biens: cartes, Gantt, totaux recalculés; Encaisser / Lien invité pour Zen'O seulement", NEEDS_ADMIN, async () => {
+  const page = A.page;
+  await page.goto(origin + "/admin/aujourdhui.html");
+  await adminReady(page);
+  await page.click("[data-bien='tous']");
+  const read = () => page.evaluate(() => {
+    const lines = (sel) => document.querySelector(sel).innerText.replace(/[  ]/g, " ").split("\n").map((x) => x.trim()).filter(Boolean);
+    return {
+      chips: [...document.querySelectorAll("[data-biens] button")].map((b) => b.textContent + (b.getAttribute("aria-pressed") === "true" ? "*" : "")),
+      labs: [...document.querySelectorAll(".g .lab")].map((l) => l.textContent),
+      depart: lines("[data-depart]"), arrive: lines("[data-arrive]"),
+      buttons: [...document.querySelectorAll("[data-depart] .btn, [data-arrive] .btn")].map((a) => a.textContent + "|" + a.getAttribute("href") + "|" + a.closest("[data-depart], [data-arrive]").innerText.includes("Villa Zen’O")),
+      moves: document.querySelector("[data-week-moves]").textContent.replace(/[  ]/g, " "),
+      occ: document.querySelector("[data-week-occ]").textContent.replace(/[  ]/g, " "),
+      bars: [...document.querySelectorAll(".g .bar:not(.off)")].length,
+    };
+  });
+  const all = await read();
+  assert.deepEqual(all.chips, ["Tous*", "Zen’O", "M Avenue", "La Tour"]);
+  assert.deepEqual(all.labs, ["Zen’OVilla", "M AvenueAppart.", "La TourVilla"]);
+  await shot(page, "E1-01-aujourdhui-tous");
+  const per = {};
+  for (const [key, chip, lab, long] of [["zeno", "Zen’O", "Zen’OVilla", "Villa Zen’O"], ["mavenue", "M Avenue", "M AvenueAppart.", "M Avenue"], ["tour", "La Tour", "La TourVilla", "Villa la Tour"]]) {
+    await page.click("[data-bien='" + key + "']");
+    const v = await read();
+    per[key] = v;
+    assert.ok(v.chips.includes(chip + "*"), key + " choisi");
+    assert.deepEqual(v.labs, [lab], key + " : une ligne au Gantt");
+    for (const card of [v.depart, v.arrive]) {
+      if (card.length > 2) assert.ok(card.some((t) => t === long || t === chip), key + " : carte du bien choisi " + JSON.stringify(card));
+    }
+    if (key !== "zeno") assert.deepEqual(v.buttons, [], key + " : ni Encaisser ni Lien invité");
+    assert.ok(v.buttons.every((x) => /\|true$/.test(x)), "boutons seulement sur une carte Zen'O : " + v.buttons);
+    assert.match(v.moves, /^\d+ arrivées? · \d+ départs?$/);
+    assert.match(v.occ, /^Occupation (\d+ %|—)$/);
+    await shot(page, "E1-02-aujourdhui-" + key);
+  }
+  // Totaux recalculés : la somme des trois biens = Tous.
+  const n = (t, re) => Number((t.match(re) || [0, 0])[1]);
+  for (const re of [/^(\d+) arrivée/, /· (\d+) départ/]) {
+    assert.equal(n(per.zeno.moves, re) + n(per.mavenue.moves, re) + n(per.tour.moves, re), n(all.moves, re), "Tous = Zen'O + M Avenue + La Tour (" + re + ")");
+  }
+  assert.equal(per.zeno.bars + per.mavenue.bars + per.tour.bars, all.bars, "barres du Gantt réparties par bien");
+  if (!REAL) {
+    // Données locales : départ et arrivée Zen'O aujourd'hui, M Avenue et La Tour arrivent.
+    assert.deepEqual(per.zeno.buttons.map((x) => x.split("|").slice(0, 2).join("|")).sort(), ["Encaisser|encaissement.html?sejour=HMDEPART01", "Lien invité|sejour.html?id=HMARRIVE01"]);
+    assert.ok(per.mavenue.arrive.includes("M Avenue") && per.tour.arrive.includes("Villa la Tour"), JSON.stringify([per.mavenue.arrive, per.tour.arrive]));
+  }
+  await page.click("[data-bien='tous']");
+  assert.deepEqual(await page.evaluate(oneLineIn, "main h1, main .label, main strong, main .meta, main .btn, main [data-week-moves], main [data-week-occ], .bottom-nav a > span:last-child"), []);
+  assert.deepEqual(A.errors, []);
+});
+
+test("E2 Demandes v2: onglets À confirmer / Aujourd'hui / Toutes, une demande ouverte, Offert enregistré puis retiré", NEEDS_ADMIN, async () => {
+  // Changer statut est déjà prouvé dans chaque chaîne G1–G11 (et G12) : ici les onglets et Offert.
+  const page = A.page;
+  await page.goto(origin + "/admin/demandes.html");
+  await adminReady(page);
+  const tabs = await page.locator("[data-filter]").evaluateAll((els) => els.map((e) => e.textContent.trim()));
+  assert.ok(tabs.some((t) => /^Aujourd/.test(t)) && tabs.some((t) => /^Toutes/.test(t)), JSON.stringify(tabs));
+  await page.click("[data-filter='aujourd']");
+  assert.equal(await page.locator("[data-filter='aujourd']").getAttribute("aria-pressed"), "true");
+  await page.click("[data-filter='toutes']");
+  const item = ((await adminGet({ action: "demandes" })).items || []).find((x) => x.stay === DEMO && x.service === "piscine" && x.status !== "Annulée");
+  assert.ok(item, "une demande piscine du séjour démo (A4)");
+  await page.click("[data-open='" + item.id + "']");
+  await shot(page, "E2-01-demandes-ouverte");
+  const off = page.locator("[data-offert='" + item.id + "']");
+  assert.equal(await off.count(), 1, "bouton Offert sur la demande ouverte");
+  {
+    await off.click();
+    for (let i = 0; i < 60 && !(await adminDemande(item.id)).offert; i++) await page.waitForTimeout(500);
+    assert.equal((await adminDemande(item.id)).offert, true, "Offert enregistré");
+    await off.click();
+    for (let i = 0; i < 60 && (await adminDemande(item.id)).offert; i++) await page.waitForTimeout(500);
+    assert.equal((await adminDemande(item.id)).offert, false, "Offert retiré");
+  }
+  assert.doesNotMatch(await page.locator("main").innerText(), /\bDH\b/, "MAD, jamais DH");
+  assert.deepEqual(A.errors, []);
+});
+
+test("E3 Séjours v7: quatre onglets, calendrier, un séjour Zen'O ouvre sa fiche", NEEDS_ADMIN, async () => {
+  const page = A.page;
+  await page.goto(origin + "/admin/sejours.html");
+  await adminReady(page);
+  assert.deepEqual(await page.locator("[data-tab-bien]").allInnerTexts(), ["Villa + Appart", "Villa", "Appart", "Tour"]);
+  for (const tab of ["villa", "appart", "tour", "combo"]) {
+    await page.click("[data-tab-bien='" + tab + "']");
+    assert.equal(await page.locator("[data-tab-bien='" + tab + "']").getAttribute("aria-selected"), "true");
+    await page.locator(".cal-v7 .cal-week").first().waitFor({ timeout: 15000 });
+    await shot(page, "E3-sejours-" + tab);
+  }
+  assert.equal(await page.locator("[data-view='liste'], .legend").count(), 0, "plus de Liste ni de légende");
+  // Mois de décembre 2028 (séjour démo, Zen'O) : la barre ouvre la fiche.
+  await page.click("[data-tab-bien='villa']");
+  for (let i = 0; i < 40 && !/Décembre 2028/.test(await page.locator("[data-cal-title]").innerText()); i++) await page.click("[data-cal-next]");
+  assert.equal(await page.locator("[data-cal-title]").innerText(), "Décembre 2028");
+  const bar = page.locator(".cal-v7 a.stay[href*='" + DEMO + "']").first();
+  await bar.click();
+  await page.waitForURL(/sejour\.html\?id=/, { timeout: 30000 });
+  await page.locator("main h1:has-text('Fiche séjour')").waitFor({ timeout: 30000 });
+  assert.deepEqual(A.errors, []);
+});
+
+test("E4 Stats: Résumé, Séjours, Services, Dépenses; La Tour en MAD, jamais additionnée aux €", NEEDS_ADMIN, async () => {
+  const page = A.page;
+  await page.goto(origin + "/admin/stats.html");
+  await adminReady(page);
+  await page.waitForFunction(() => document.querySelectorAll(".kpi").length >= 4, null, { timeout: 45000 });
+  assert.deepEqual(await page.locator(".tabs4 [role=tab]").allInnerTexts(), ["Résumé", "Séjours", "Services", "Dépenses"]);
+  const euros = (t) => Number(nbsp(t).replace(/[^\d,-]/g, "").replace(",", ".")) || 0;
+  const recettes = async (bien) => {
+    await page.click("[data-bien=\"" + bien + "\"]");
+    await page.waitForFunction((b) => document.querySelector(".chips button.on") && document.querySelector(".chips button.on").getAttribute("data-bien") === b, bien);
+    return nbsp(await page.locator(".kpi b, .kpi .na-v").first().innerText());
+  };
+  const tous = await recettes("Tous");
+  const zen = await recettes("Villa Zen'O");
+  const mav = await recettes("M avenue");
+  const tour = await recettes("Villa la tour");
+  assert.match(tous, /€/); assert.doesNotMatch(tous, /MAD/, "Tous : en € seulement");
+  assert.ok(Math.abs(euros(tous) - euros(zen) - euros(mav)) <= 1, "Tous = Zen'O + M Avenue (La Tour à part) : " + [tous, zen, mav].join(" | "));
+  assert.doesNotMatch(tour, /€/, "La Tour : jamais en €");
+  assert.doesNotMatch(await page.locator("main").innerText(), /€/, "filtre La Tour : aucun euro à l'écran");
+  if (!REAL) {
+    assert.match(tour, /MAD/);
+    await page.click("[data-bien='Tous']");
+    assert.match(nbsp(await page.locator(".tour-line").innerText()), /La Tour · [\d ]+ MAD de recettes, à part/);
+  }
+  await page.click("[data-bien='Tous']");
+  await shot(page, "E4-01-stats-resume");
+  for (const [tab, name] of [["sejours", "Séjours"], ["services", "Services"], ["depenses", "Dépenses"]]) {
+    await page.click(".tabs4 [role=tab]:has-text('" + name + "')");
+    assert.equal(await page.locator(".tabs4 [role=tab][aria-selected=true]").innerText(), name);
+    await page.locator("main .card, main .kpi, main .empty").first().waitFor({ timeout: 15000 });
+    const text = nbsp(await page.locator("main").innerText());
+    assert.doesNotMatch(text, /\bDH\b/, name + " : jamais DH");
+    // Aucun montant ne mélange les deux monnaies.
+    const mixed = await page.locator(".kpi b, .rows .v, .mtab td").evaluateAll((els) => els.map((e) => e.textContent).filter((t) => /€/.test(t) && /MAD/.test(t)));
+    assert.deepEqual(mixed, [], name + " : € et MAD jamais additionnés");
+    if (tab === "services") assert.deepEqual(await page.locator(".kpi .k").allInnerTexts(), ["Repas", "Chauffage", "Massages & soins", "Transferts aéroport", "Activités", "Total services"]);
+    await page.click("[data-mode='annee']");
+    await page.click("[data-mode='mois']");
+    await shot(page, "E4-stats-" + tab);
+  }
+  assert.deepEqual(A.errors, []);
+});
+
+test("E5 Fiche séjour v2: Envoyer le lien (wa.me construit, rien envoyé), Copier, Modifier, accès à l'Encaissement", NEEDS_ADMIN, async () => {
+  const page = A.page;
+  const s = (await adminGet({ action: "stays" })).stays.find((x) => x.nom === NOM_CREATION);
+  const waBefore = A.wa.length;
+  await page.goto(origin + "/admin/sejour.html?id=" + s.id);
+  await page.locator("[data-wa][href]").waitFor({ timeout: 30000 });
+  const href = await page.locator("[data-wa]").getAttribute("href");
+  const u = new URL(href);
+  assert.equal(u.origin + u.pathname, "https://wa.me/33600000011");
+  const text = u.searchParams.get("text");
+  assert.match(text, /^Bonjour .+, votre espace invité Villa Zen’O : https:\/\/\S+\/guest\/\?stay=[^&\s]+&k=[0-9a-f]{16}$/);
+  assert.ok(text.includes("stay=" + encodeURIComponent(s.id)) || text.includes("stay=" + s.id));
+  assert.equal(await page.locator("[data-wa]").getAttribute("target"), "_blank");
+  assert.equal(A.wa.length, waBefore, "rien ouvert ni envoyé tant qu'on n'appuie pas");
+  await page.click("[data-copy]");
+  await page.locator("[data-copy].is-copied").waitFor({ timeout: 5000 });
+  assert.equal(await page.locator("[data-copy-live]").textContent(), "Copié");
+  await shot(page, "E5-01-fiche");
+  assert.equal(await page.locator("[data-edit-link]").getAttribute("href"), "modifier.html?id=" + s.id);
+  assert.equal(await page.locator("[data-encaisser]").getAttribute("href"), "encaissement.html?sejour=" + s.id);
+  await page.click("[data-encaisser]");
+  await page.waitForURL(/encaissement\.html\?sejour=/, { timeout: 30000 });
+  await page.locator("[data-cash] .top-v2").waitFor({ timeout: 30000 });
+  assert.match(nbsp(await page.locator("[data-cash]").innerText()), /1 € = 10 MAD/);
+  await shot(page, "E5-02-encaissement");
+  await page.goBack();
+  await page.locator("[data-edit-link]").click();
+  await page.waitForURL(/modifier\.html\?id=/, { timeout: 30000 });
+  assert.equal(A.wa.length, waBefore, "aucun WhatsApp envoyé");
+  assert.deepEqual(A.errors, []);
+});
+
+test("E6 Modifier la réservation v1: préremplie, Enregistrer, Désactiver, 3 boutons 44 px, Annuler le séjour (feuille du bas) → annulée + lien coupé", NEEDS_ADMIN, async () => {
+  const page = A.page;
+  const s = (await adminGet({ action: "stays" })).stays.find((x) => x.nom === NOM_CREATION);
+  await page.goto(origin + "/admin/modifier.html?id=" + s.id);
+  await page.locator("[data-acts]:not([hidden])").waitFor({ timeout: 30000 });
+  assert.equal(await page.locator("main h1").innerText(), "Modifier la réservation");
+  assert.deepEqual([await page.inputValue("[name='nom']"), await page.inputValue("[name='arrival']"), await page.inputValue("[name='departure']"), await page.inputValue("[name='arrivalTime']")], [NOM_CREATION, "2028-11-10", "2028-11-14", "16:30"], "préremplie");
+  const rects = await page.locator(".acts-row button").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [e.textContent.trim(), Math.round(r.width * 10) / 10, Math.round(r.height)]; }));
+  assert.deepEqual(rects.map((r) => r[0]), ["Prolonger", "Désactiver", "Annuler le séjour"]);
+  assert.ok(rects.every((r) => r[1] === rects[0][1] && r[2] === 44), "même taille, 44 px : " + JSON.stringify(rects));
+  assert.deepEqual(await page.evaluate(oneLineIn, "main h1, main .back span, main label, main .val, main .btn-save, main .acts-row button, main [data-link-ctx]"), []);
+  await shot(page, "E6-01-modifier");
+  // Enregistrer : heure de départ ajoutée, gardée partout.
+  await setField(page, "[name='departureTime']", "11:00");
+  await page.click("[data-save]");
+  await page.locator(".form-ok").waitFor({ timeout: 30000 });
+  let row = (await adminGet({ action: "stays" })).stays.find((x) => x.id === s.id);
+  assert.deepEqual([row.departureTime, row.arrival, row.departure], ["11:00", "2028-11-10", "2028-11-14"]);
+  // Désactiver (sans confirmation).
+  await page.goto(origin + "/admin/modifier.html?id=" + s.id);
+  await page.locator("[data-acts]:not([hidden])").waitFor({ timeout: 30000 });
+  await page.click("[data-stop]");
+  await page.waitForFunction(() => /désactivé/i.test(document.querySelector("[data-link-ctx]").textContent), null, { timeout: 30000 });
+  assert.equal((await adminGet({ action: "stays" })).stays.find((x) => x.id === s.id).lien_actif, false);
+  // Annuler le séjour : feuille du bas, Retour ne fait rien, puis confirmé.
+  await page.click("[data-cancel]");
+  await page.locator("[data-cancel-sheet] .cs-sheet").waitFor();
+  assert.equal(await page.locator(".cs-sheet h2").innerText(), "Annuler le séjour ?");
+  await shot(page, "E6-02-annuler-feuille");
+  await page.click(".cs-ghost");
+  assert.equal(await page.locator("[data-cancel-sheet]").isHidden(), true);
+  assert.notEqual((await adminGet({ action: "stays" })).stays.find((x) => x.id === s.id).statut, "annulée", "Retour : rien d'envoyé");
+  await page.click("[data-cancel]");
+  await page.click("[data-cancel-go]");
+  await page.waitForURL(/sejours\.html/, { timeout: 30000 });
+  row = (await adminGet({ action: "stays" })).stays.find((x) => x.id === s.id);
+  assert.deepEqual([row && row.statut, row && row.lien_actif], ["annulée", false], "statut annulée + lien désactivé");
+  const P = await context();
+  await P.page.goto(origin + "/guest/demandes.html?stay=" + s.id + "&k=" + s.k);
+  await P.page.waitForURL(/expire\.html/, { timeout: 30000 });
+  await P.ctx.close();
+  assert.deepEqual(A.errors, []);
+});
+
+test("E7 Nouvelle réservation M avenue: pas de nom ni téléphone, ligne « autres biens » (stats), rien dans Réservations", NEEDS_ADMIN, async () => {
+  const page = A.page;
+  const before = (await adminGet({ action: "stays" })).stays.length;
+  await page.goto(origin + "/admin/nouveau.html");
+  await page.locator("[data-bien][aria-pressed='true']").waitFor({ timeout: 30000 });
+  await page.click("[data-bien='M avenue']");
+  assert.equal(await page.locator("[name='nom']").isHidden(), true, "autres biens : ni nom ni téléphone");
+  await setField(page, "[name='arrival']", "2028-09-03");
+  await setField(page, "[name='departure']", "2028-09-06");
+  await page.click("[data-source='Booking']");
+  await page.fill("[name='total']", "300");
+  await page.fill("[name='commission']", "45");
+  await page.fill("[name='bank']", "6");
+  await shot(page, "E7-nouvelle-mavenue");
+  await page.click("[data-save]");
+  await page.waitForURL(/sejours\.html/, { timeout: 30000 });
+  assert.equal((await adminGet({ action: "stays" })).stays.length, before, "rien dans Réservations");
+  if (!REAL) {
+    const rows = b.box.sheets["Réservations autres biens"].rows;
+    const head = rows[0];
+    const r = rows.find((x) => x[head.indexOf("date_arrivee")] === "2028-09-03");
+    assert.ok(r, "ligne autres biens");
+    assert.deepEqual(["bien", "nuits", "brut", "net", "devise", "origine"].map((h) => r[head.indexOf(h)]), ["M avenue", 3, 300, 249, "EUR", "test"]);
+  }
+  assert.deepEqual(A.errors, []);
 });
 
 // ---------- Security / robustness ----------

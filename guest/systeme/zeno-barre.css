@@ -8,6 +8,7 @@
   --t-label:500 12px/1 var(--sans); --t-nav:500 12px/1.1 var(--sans); --t-btn:500 15px/1 var(--sans); --t-note:400 12px/1.3 var(--sans);
 }
 @media (max-height:700px){:root{--t-h1:400 24px/1.05 var(--serif); --t-h2:400 16px/1.15 var(--serif)}}
+@media (max-height:600px){:root{--s4:8px; --s3:8px}}
 .nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--lin);border-top:var(--line);padding:6px 2px calc(4px + env(safe-area-inset-bottom))}
 .nav a{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;height:auto;min-height:48px;padding-top:2px;text-decoration:none;color:var(--taupe);font:var(--t-nav);letter-spacing:normal;text-align:center;position:relative;white-space:nowrap}
 .nav a span{display:block}

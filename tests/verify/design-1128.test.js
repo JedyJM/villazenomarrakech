@@ -370,3 +370,21 @@ test("Expériences (maquettes exp-quad / exp-cheval) : titre, sous-titre, onglet
   assert.doesNotMatch(html.replace(/<svg[\s\S]*?<\/svg>/g, ""), /\bDH\b/);
   noSecret("guest/activites.html", html.replace(/<svg[\s\S]*?<\/svg>/g, ""));
 });
+
+test("Accès (maquette acces.html) : sans fil d'Ariane ni phrase d'intro, deux cartes d'itinéraire, bandeau Attention (11,5 px sur petit écran), plan agrandissable, liens Google Maps et Waze inchangés", () => {
+  const html = read("guest/acces.html");
+  for (const f of ["zeno.css", "zeno-services.css", "zeno-barre.css", "zeno-pages.css", "acces.css", "shell.css"]) assert.ok(html.includes('href="systeme/' + f + "?v="), f);
+  assert.match(html, /<meta name="format-detection" content="telephone=no, date=no, address=no, email=no">/);
+  assert.match(html, /<h1 class="page-title">Accès à la villa<\/h1>/);
+  assert.doesNotMatch(html, /Accueil \/ Votre arrivée|Retrouvez facilement votre chemin/, "ni fil d'Ariane ni intro");
+  assert.deepEqual([...html.matchAll(/<h3><strong>([^<]+)<\/strong><\/h3>/g)].map((m) => m[1]), ["Itinéraire 1", "Itinéraire 2"]);
+  for (const s of ["Votre itinéraire", "Environ 20 min", "Recommandé", "Par la pharmacie", "Par Bab Atlas", "20 min", "21 min", "Au feu, pharmacie sur votre gauche : tournez à gauche, puis tout droit.",
+    "Sur la N8 jusqu’au rond-point Bab Atlas, puis à gauche.", "<b>Attention :</b> ne prenez jamais la piste le long du Palais Namaskar, même si le GPS la propose."]) assert.ok(html.includes(s), s);
+  assert.match(html, /<a class="p" href="https:\/\/www\.google\.com\/maps\/dir\/\?api=1&amp;origin=31\.6347,-8\.0089&amp;destination=31\.676719,-7\.909583&amp;waypoints=31\.650133,-7\.929123&amp;travelmode=driving">[\s\S]*?Google Maps<\/a>/);
+  assert.match(html, /<a class="s" href="https:\/\/www\.waze\.com\/ul\?ll=31\.676719,-7\.909583&amp;navigate=yes">[\s\S]*?Waze<\/a>/);
+  assert.match(html, /data-open-map[\s\S]*?<img src="assets\/acces-carte\.webp"/); assert.match(html, /<dialog class="route-lightbox" id="route-lightbox"/);
+  const css = read("guest/systeme/acces.css");
+  assert.match(css, /\.att\{[^}]*color:#A3261C;font:400 12\.5px\/1\.35/); assert.match(css, /@media \(max-height:620px\)\{[^\n]*\.att\{padding:6px 10px;font-size:11\.5px\}/, "alerte 11,5 px (maquette validée, 28/11 11:29)");
+  assert.match(html, /<script src="js\/guest-shell\.js\?v=[0-9a-z]+" data-home="\.\/" data-variant="systeme"><\/script>/);
+  noSecret("guest/acces.html", html.replace(/<svg[\s\S]*?<\/svg>/g, ""));
+});

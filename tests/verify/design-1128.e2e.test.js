@@ -565,3 +565,44 @@ for (const [name, w, h] of [["iPhone 16", 390, 844], ["iPhone SE", 375, 667], ["
     await ctx.close();
   });
 }
+
+for (const [name, w, h, att] of [["iPhone 16", 390, 844, "12.5px"], ["iPhone SE", 375, 667, "12.5px"], ["Safari SE réel", 375, 549, "11.5px"]]) {
+  test("Accès maquette " + name + " : un écran, bandeau rouge " + att + ", plan agrandi puis fermé, Contacts, Accès marqué dans la barre", async () => {
+    const { ctx, page, errors } = await open(w, h, "/guest/acces.html");
+    const m = await page.evaluate(() => { const s = document.querySelector(".screen"), att = document.querySelector(".att"); return { scroll: s.scrollHeight - s.clientHeight, x: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      under: Math.round(document.querySelector(".go4").getBoundingClientRect().bottom - document.querySelector(".app > .nav").getBoundingClientRect().top), att: getComputedStyle(att).fontSize, color: getComputedStyle(att).color,
+      btn: [...document.querySelectorAll(".go4 a")].map((a) => Math.round(a.getBoundingClientRect().height)), current: document.querySelector(".app > .nav [aria-current]").textContent.trim() }; });
+    assert.equal(m.scroll, 0); assert.equal(m.x, 0); assert.ok(m.under <= 0);
+    assert.equal(m.att, att); assert.equal(m.color, "rgb(163, 38, 28)");
+    assert.ok(m.btn.every((b) => b >= 40)); assert.equal(m.current, "Accès");
+    await page.click("[data-open-map]");
+    assert.equal(await page.evaluate(() => document.getElementById("route-lightbox").open), true);
+    await page.click("[data-close-map]");
+    assert.equal(await page.evaluate(() => document.getElementById("route-lightbox").open), false);
+    await page.click(".app > .nav [data-open-contacts]");
+    assert.equal(await page.locator("#contacts-dialog .contact-row").count(), 9);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+}
+
+// Fenêtre Contacts (maquette contacts.html) : la même sur toutes les pages au nouveau design.
+test("Contacts : même fenêtre (3 rubriques, 9 numéros, boutons 44 px) sur les 12 pages au nouveau design", async () => {
+  const pages = ["", "restauration.html", "transfert.html", "menage.html", "piscine.html", "massage.html", "activites.html", "acces.html", "villa.html", "wifi.html", "loisirs.html", "marrakech.html"];
+  const seen = new Set();
+  for (const p of pages) {
+    const { ctx, page, errors } = await open(375, 549, "/guest/" + p);
+    await page.click(".app > .nav [data-open-contacts]");
+    const r = await page.evaluate(() => { const d = document.getElementById("contacts-dialog"), rows = [...d.querySelectorAll(".contact-row")];
+      return JSON.stringify({ open: d.open, sections: [...d.querySelectorAll(".contacts-body h3")].map((x) => x.textContent), nums: rows.map((x) => x.querySelector(".num").textContent),
+        h: [...new Set(rows.map((x) => Math.round(x.getBoundingClientRect().height)))], btn: [...new Set(rows.map((x) => Math.round(x.querySelector("svg").getBoundingClientRect().width)))],
+        scroll: d.querySelector(".contacts-card").scrollHeight - d.querySelector(".contacts-card").clientHeight }); });
+    seen.add(r);
+    assert.deepEqual(errors, [], p);
+    await ctx.close();
+  }
+  assert.equal(seen.size, 1, "une seule fenêtre Contacts : " + [...seen].join(" / "));
+  const one = JSON.parse([...seen][0]);
+  assert.deepEqual(one.sections, ["La villa", "Chauffeur privé", "Urgences"]);
+  assert.equal(one.nums.length, 9); assert.deepEqual(one.btn, [44]);
+});

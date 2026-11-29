@@ -1,0 +1,35 @@
+/* Villa Zen'O — Accès à la villa (maquette validée par Jedy : site/acces.html @c096688). Feuilles : zeno.css, zeno-services.css
+   (copies identiques), zeno-barre.css, zeno-pages.css ; ici le 2e <style> de la maquette, tel quel, puis l'adaptation. */
+.it-head{display:flex;justify-content:space-between;align-items:center;flex:none}
+.it-head .h2{font:400 19px/1 var(--serif)}
+.pill{font:500 11.5px/1 var(--sans);padding:5px 9px;border-radius:999px;background:#E6EBE3;color:var(--palmeraie);white-space:nowrap}
+.rt{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:none}
+.rt>div{border:1px solid var(--sable);border-radius:var(--r);background:var(--lin);padding:9px 10px 10px}
+.rt>div.on{border-color:var(--palmeraie)}
+.rt .n{display:flex;justify-content:space-between;align-items:center;gap:4px}
+.rt .n strong{font:400 16px/1.1 var(--serif);white-space:nowrap}
+.rt .n .pill{font-size:10px;padding:3px 7px}
+.rt .via{display:block;margin-top:5px;font:500 13px/1.2 var(--sans);color:var(--pise)}
+.rt .min{display:block;font:500 13px/1.2 var(--sans);color:var(--encre);margin-top:1px}
+.rt p{font:400 11.5px/1.35 var(--sans);color:var(--taupe);margin-top:4px}
+.att{display:flex;gap:9px;align-items:flex-start;background:#F6E3DF;border-radius:var(--r);padding:8px 11px;color:#A3261C;font:400 12.5px/1.35 var(--sans);flex:none}
+.att svg{width:18px;height:18px;flex:none;margin-top:1px}
+.att b{font-weight:600}
+.map4{flex:1;min-height:110px;border-radius:var(--r);overflow:hidden;border:1px solid var(--sable)}
+.map4 img{width:100%;height:100%;object-fit:cover;object-position:50% 78%;display:block}
+.go4{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:none}
+.go4 a{height:46px;border-radius:var(--r);display:flex;align-items:center;justify-content:center;gap:8px;font:500 14px/1 var(--sans);text-decoration:none}
+.go4 a.p{background:var(--palmeraie);color:var(--lin)}.go4 a.s{border:1px solid var(--palmeraie);color:var(--palmeraie)}
+.go4 svg{width:17px;height:17px}
+@media (max-height:620px){.rt>div{padding:6px 8px 7px}.rt p{font-size:11px}.rt .via,.rt .min{font-size:12px}.att{padding:6px 10px;font-size:11.5px}.go4 a{height:40px}.it-head .h2{font-size:17px}}
+/* --- Adaptation (titres sémantiques, plan agrandissable, liens réels) --- */
+.it-head .h2{margin:0}
+.rt h3{font:400 16px/1.1 var(--serif);margin:0;white-space:nowrap}
+.map4{display:flex}
+.route-map-btn{display:flex;flex:1;min-height:0;width:100%;padding:0;border:0;background:none;cursor:zoom-in}
+.go4 a{touch-action:manipulation}
+.route-lightbox{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;padding:calc(10px + env(safe-area-inset-top)) 0 0;background:#1E1A17;display:none;flex-direction:column}
+.route-lightbox[open]{display:flex}
+.route-lightbox::backdrop{background:#1E1A17}
+.route-lightbox .sheet-close{align-self:flex-end;min-height:44px;padding:0 16px;font:500 13.5px/1 var(--sans);color:#E2C9A6;background:none;border:0}
+.route-lightbox img{flex:1;min-height:0;width:100%;object-fit:contain}

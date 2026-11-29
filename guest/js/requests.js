@@ -2164,6 +2164,17 @@
     var en = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
     return d.getDate() + " " + (isEn() ? en : fr)[d.getMonth()] + " " + d.getFullYear();
   }
+  // « 12 → 19 décembre · 7 nuits » ; « 28 décembre → 4 janvier » quand le mois change (maquette accueil-plume).
+  function paintPlumeDates(card, times, stay) {
+    var a = gateDate(stay.arrival), d = gateDate(stay.departure);
+    var months = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+    var sameMonth = a.getMonth() === d.getMonth() && a.getFullYear() === d.getFullYear();
+    if (times[0]) times[0].textContent = a.getDate() + (sameMonth ? "" : " " + months[a.getMonth()]);
+    if (times[1]) times[1].textContent = d.getDate() + " " + months[d.getMonth()];
+    var nights = Math.round((d.getTime() - a.getTime()) / 86400000);
+    var span = card.querySelector("[data-stay-nights]");
+    if (span) span.textContent = nights > 0 ? " · " + nights + (nights > 1 ? " nuits" : " nuit") : "";
+  }
   function validWelcome(stay) {
     return !!(stay && gateDate(stay.arrival) && gateDate(stay.departure));
   }
@@ -2172,7 +2183,11 @@
     if (!card || !validWelcome(stay)) return false;
     var name = window.VZFields.firstName(stay) || text("Invité", "Guest");
     var title = card.querySelector("h1");
-    if (title) {
+    // Accueil au nouveau design (FR, data-welcome-plume) : « Marhaba, Léa » et « 12 → 19 décembre · 7 nuits ».
+    var plume = card.hasAttribute("data-welcome-plume");
+    if (title && plume) {
+      title.textContent = "Marhaba, " + name;
+    } else if (title) {
       title.textContent = "";
       var em = document.createElement("em");
       em.textContent = "Marhaba";
@@ -2184,6 +2199,7 @@
     var times = card.querySelectorAll(".stay-range time");
     if (times[0]) { times[0].setAttribute("datetime", String(stay.arrival).slice(0, 10)); times[0].textContent = welcomeDate(stay.arrival); }
     if (times[1]) { times[1].setAttribute("datetime", String(stay.departure).slice(0, 10)); times[1].textContent = welcomeDate(stay.departure); }
+    if (plume) paintPlumeDates(card, times, stay);
     card.setAttribute("aria-label", text(
       "Marhaba " + name + ", bienvenue à la Villa Zen’O. Arrivée le " + welcomeLong(stay.arrival) + ", départ le " + welcomeLong(stay.departure) + ".",
       "Marhaba " + name + ", welcome to Villa Zen’O. Arrival " + welcomeLong(stay.arrival) + ", departure " + welcomeLong(stay.departure) + "."

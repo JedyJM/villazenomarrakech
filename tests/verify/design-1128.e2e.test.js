@@ -239,3 +239,50 @@ test("La Villa v2h 375×549 (Safari SE réel) : titres sur une ligne, cibles ≥
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+// Accueil (maquette accueil-plume, 29/11) : un écran sans défilement, tuiles égales, textes sur une ligne, dates peintes au format de la maquette.
+for (const [name, w, h, tile, minFont] of [["iPhone 16", 390, 844, "171.0x93.8", 11.5], ["iPhone SE", 375, 667, "163.5x82.8", 11.5], ["Safari SE réel", 375, 549, "164.5x73.3", 11]]) {
+  test("Accueil accueil-plume " + name + " : un écran, 8 tuiles égales, titres sur une ligne, prénom et dates du séjour, Contacts", async () => {
+    const b = await browser();
+    const ctx = await b.newContext(Object.assign({}, devices["iPhone 15"], { viewport: { width: w, height: h }, screen: { width: w, height: h }, locale: "fr-FR" }));
+    await ctx.route("**/*", (r) => (r.request().url().startsWith(srv.origin) ? r.continue() : r.abort()));
+    await ctx.addInitScript(() => {
+      localStorage.setItem("villazeno.stay", "demo"); localStorage.setItem("villazeno.stayKey", "x");
+      localStorage.setItem("villazeno.stayPack", JSON.stringify({ id: "demo", k: "x", at: Date.now(), stay: { prenom: "Camille", arrival: "2026-12-28", departure: "2027-01-04" }, items: [] }));
+    });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(srv.origin + "/guest/");
+    await page.evaluate(() => document.fonts.ready);
+    await page.locator(".stay-card[data-stay-ready]").waitFor();
+    const m = await page.evaluate(() => {
+      const lines = (e) => { const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; };
+      const s = document.querySelector(".screen"), nav = document.querySelector(".app > .nav");
+      const texts = [...document.querySelectorAll(".tile h3, .tile p, .quick strong, .quick span, .hero-name, .hero-sub, .hero-dates")];
+      return { scroll: s.scrollHeight - s.clientHeight, x: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        sizes: [...new Set([...document.querySelectorAll(".tile")].map((t) => { const r = t.getBoundingClientRect(); return r.width.toFixed(1) + "x" + r.height.toFixed(1); }))],
+        multi: texts.filter((e) => lines(e) !== 1).map((e) => e.textContent), clipped: texts.filter((e) => e.scrollWidth > e.clientWidth + 0.5).map((e) => e.textContent),
+        font: Math.min(...texts.map((e) => parseFloat(getComputedStyle(e).fontSize))),
+        under: Math.round(document.querySelector(".home-cards").getBoundingClientRect().bottom - nav.getBoundingClientRect().top),
+        nav: [...nav.querySelectorAll("a, button")].map((e) => [e.textContent.trim(), Math.round(e.getBoundingClientRect().height)]),
+        current: nav.querySelector("[aria-current]") && nav.querySelector("[aria-current]").textContent.trim(),
+        lang: [...document.querySelectorAll(".lang-switch a")].map((e) => Math.round(e.getBoundingClientRect().height)),
+        name: document.querySelector(".hero-name").textContent, dates: document.querySelector(".hero-dates").textContent, badge: document.querySelectorAll(".mini-example").length };
+    });
+    assert.equal(m.scroll, 0, "aucun défilement"); assert.equal(m.x, 0, "aucun débordement horizontal");
+    assert.deepEqual(m.sizes, [tile], "8 tuiles de même taille");
+    assert.deepEqual(m.multi, [], "titres et sous-titres sur une ligne"); assert.deepEqual(m.clipped, [], "aucun texte rogné");
+    assert.ok(m.font >= minFont, "police ≥ " + minFont + " px (maquette) : " + m.font);
+    assert.ok(m.under <= 0, "cartes au-dessus de la barre");
+    assert.deepEqual(m.nav.map((n) => n[0]), ["Accueil", "Demandes", "Accès", "Contacts", "Mehdi"]);
+    assert.ok(m.nav.every((n) => n[1] >= 44), "cibles de la barre ≥ 44 px"); assert.equal(m.current, "Accueil");
+    assert.deepEqual(m.lang, [44, 44], "FR/EN : cibles 44 px");
+    assert.equal(m.name, "Marhaba, Camille"); assert.equal(m.dates, "28 décembre → 4 janvier · 7 nuits"); assert.equal(m.badge, 0);
+    await page.click(".app > .nav [data-open-contacts]");
+    assert.equal(await page.evaluate(() => document.getElementById("contacts-dialog").open), true, "Contacts s'ouvre");
+    assert.equal(await page.locator("#contacts-dialog .contact-row").count(), 9);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+}

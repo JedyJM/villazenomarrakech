@@ -294,9 +294,10 @@ test("5. home: renamed tiles (verb + object), Wi-Fi & TV and Loisirs cards, « M
     const tiles = await page.locator(".services .tile").evaluateAll((els) => els.map((e) => e.querySelector("h3").textContent + " · " + e.querySelector("p").textContent));
     assert.deepEqual(tiles, ["Transfert · Réserver un chauffeur", "Restauration · Commander un repas", "Massages & soins · Réserver un soin", "Expériences · Réserver une activité",
       "Piscine & jacuzzi · Demander l’entretien", "Services · Demander le ménage", "Marrakech · Découvrir nos adresses", "La Villa · Consulter le guide"]);
-    const cards = await page.locator(".home-cards .tile").evaluateAll((els) => els.map((e) => e.querySelector("h3").textContent + " · " + e.querySelector("p").textContent));
+    const cards = await page.locator(".home-cards a").evaluateAll((els) => els.map((e) => e.querySelector("strong").textContent + " · " + e.querySelector("span").textContent));
     assert.deepEqual(cards, ["Wi-Fi & TV · Se connecter", "Loisirs · Profiter des jeux"]);
-    const mehdi = page.locator(".bottom-nav [data-guest-whatsapp]");
+    // Accueil au nouveau design (29/11) : barre du système (.app > .nav), même entrée Mehdi.
+    const mehdi = page.locator(".app > .nav [data-guest-whatsapp]");
     assert.equal((await mehdi.innerText()).trim(), "Mehdi");
     assert.equal(await mehdi.getAttribute("aria-label"), "Écrire à Mehdi, votre hôte, sur WhatsApp");
     assert.equal(await mehdi.locator("svg").count(), 1, "WhatsApp icon kept");
@@ -325,7 +326,7 @@ test("6. « Famille Démo » (staging seed): guest link works with prefilled gue
   try {
     await G.page.goto(srv.origin + "/guest/?stay=FAMDEMO2812&k=" + b.keyOf("FAMDEMO2812"));
     await stayReady(G.page);
-    assert.match(await G.page.locator(".stay-card h1").innerText(), /Marhaba Famille,/);
+    assert.equal((await G.page.locator(".stay-card h1").innerText()).trim(), "Marhaba, Famille");
     const dates = await G.page.locator(".stay-range time").evaluateAll((els) => els.map((e) => e.getAttribute("datetime")));
     assert.deepEqual(dates, ["2028-12-01", "2028-12-15"]);
     await shot(G.page, "func-6-famille-demo.png");

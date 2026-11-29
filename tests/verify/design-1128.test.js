@@ -194,3 +194,38 @@ test("Rappel admin aux prestataires : même phrase avant le lien de confirmation
   assert.match(js, /function relanceHref\(item\) \{[\s\S]*?"\\n\\nMerci de confirmer en cliquant sur le lien :\\n" \+ confirmUrl\(item\);/);
   assert.doesNotMatch(js, /Confirmer :\\n/);
 });
+
+test("Accueil (maquette accueil-plume) : en-tête, 8 tuiles + 2 cartes dans l'ordre, pictos copiés tels quels, liens et scripts conservés", () => {
+  const html = read("guest/index.html");
+  assert.match(html, /<html lang="fr">/);
+  assert.match(html, /<meta name="format-detection" content="telephone=no, date=no, address=no, email=no">/);
+  assert.match(html, /<link rel="stylesheet" href="systeme\/systeme\.css\?v=[0-9a-z]+">\n<link rel="stylesheet" href="systeme\/accueil\.css\?v=[0-9a-z]+">\n<link rel="stylesheet" href="systeme\/shell\.css\?v=[0-9a-z]+">/);
+  assert.match(html, /<header class="hero stay-card" id="accueil" data-welcome-plume aria-label="[^"]+">/);
+  assert.match(html, /<source media="\(max-height: 620px\)" srcset="assets\/hero-se-jour\.jpg">/);
+  assert.ok(fs.statSync(path.join(root, "guest/assets/hero-se-jour.jpg")).size === 129667, "photo SE recadrée copiée");
+  assert.match(html, /<span class="brand" translate="no">Villa Zen’O<\/span><span class="brand-sub">Palmeraie · Marrakech<\/span>/);
+  assert.match(html, /<h1 class="hero-name">Marhaba, Invité<\/h1>/);
+  assert.match(html, /<p class="hero-sub">Bienvenue à la <span translate="no">Villa Zen’O<\/span><\/p>/);
+  assert.match(html, /<p class="hero-dates stay-range"><b><time datetime="2026-12-12">12<\/time> → <time datetime="2026-12-19">19 décembre<\/time><\/b><span data-stay-nights> · 7 nuits<\/span><\/p>/);
+  assert.match(html, /<nav class="lang-switch" aria-label="Langue"><a href="\.\/" hreflang="fr" lang="fr" aria-current="page">FR<\/a><a href="en\/" hreflang="en" lang="en">EN<\/a><\/nav>/, "sélecteur FR/EN visible (14:16)");
+  const tiles = [...html.matchAll(/<li><a class="tile" href="([a-z]+\.html)">(<svg class="plume"[\s\S]*?<\/svg>)<div><h3>([^<]+)<\/h3><p>([^<]+)<\/p><\/div><\/a><\/li>/g)];
+  assert.deepEqual(tiles.map((m) => [m[1], m[3].replace(/&amp;/g, "&"), m[4]]), [
+    ["transfert.html", "Transfert", "Réserver un chauffeur"], ["restauration.html", "Restauration", "Commander un repas"],
+    ["massage.html", "Massages & soins", "Réserver un soin"], ["activites.html", "Expériences", "Réserver une activité"],
+    ["piscine.html", "Piscine & jacuzzi", "Demander l’entretien"], ["menage.html", "Services", "Demander le ménage"],
+    ["marrakech.html", "Marrakech", "Découvrir nos adresses"], ["villa.html", "La Villa", "Consulter le guide"]]);
+  const files = ["transfert", "restauration", "massages", "experiences", "piscine", "services", "marrakech", "la-villa"];
+  tiles.forEach((m, i) => assert.equal(m[2], read("guest/systeme/pictos/plume/accueil-" + files[i] + ".svg").trim().replace("<svg ", '<svg class="plume" aria-hidden="true" '), "accueil-" + files[i] + ".svg à l'identique"));
+  const cards = [...html.matchAll(/<a href="([a-z]+\.html)" data-card="([a-z]+)"><div><strong>([^<]+)<\/strong><span>([^<]+)<\/span><\/div>(<svg class="plume-q"[\s\S]*?<\/svg>)<\/a>/g)];
+  assert.deepEqual(cards.map((m) => [m[1], m[3].replace(/&amp;/g, "&"), m[4]]), [["wifi.html", "Wi-Fi & TV", "Se connecter"], ["loisirs.html", "Loisirs", "Profiter des jeux"]]);
+  cards.forEach((m) => assert.equal(m[5], read("guest/systeme/pictos/plume/accueil-" + m[2] + ".svg").trim().replace("<svg ", '<svg class="plume-q" aria-hidden="true" ')));
+  assert.match(html, /<div class="quick quick-c home-cards"/);
+  assert.match(html, /<script src="js\/guest-shell\.js\?v=[0-9a-z]+" data-home="\.\/" data-variant="systeme"><\/script>/);
+  for (const s of ["wifi-config.js", "qrcode.js", "config.js", "portal.js", "vz-fields.js", "vz-api.js", "guest-stay.js", "requests.js"]) assert.ok(html.includes(s), "script conservé : " + s);
+  assert.ok(html.includes('id="wifi-qr-dialog"'), "fenêtre QR conservée");
+  assert.doesNotMatch(html, /class="bottom-nav"|<dialog class="contacts-dialog"/, "barre et Contacts : guest-shell.js (variante système)");
+  noSecret("guest/index.html", html.replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<dialog class="qr-dialog"[\s\S]*?<\/dialog>/, ""));
+  // L'anglais garde l'ancienne carte (aucun changement de guest/en/).
+  assert.match(read("guest/en/index.html"), /class="stay-card"/);
+  assert.doesNotMatch(read("guest/en/index.html"), /data-welcome-plume/);
+});

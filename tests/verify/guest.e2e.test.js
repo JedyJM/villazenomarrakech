@@ -34,11 +34,12 @@ test("private link: /guest/?stay=&k= → home with the real name and stay dates"
   await stayReady(page);
   await page.locator(".stay-card[data-stay-ready]").waitFor();
   const title = await page.locator(".stay-card h1").innerText();
-  assert.match(title, /Marhaba Léa,/);
+  assert.equal(title.trim(), "Marhaba, Léa"); // Accueil au nouveau design (maquette accueil-plume)
   assert.doesNotMatch(title, /Invité/);
   assert.equal(await page.locator(".mini-example").count(), 0, "no Exemple badge");
   const dates = await page.locator(".stay-range time").evaluateAll((els) => els.map((e) => e.getAttribute("datetime")));
   assert.deepEqual(dates, [b.addDays(-1), b.addDays(7)]);
+  assert.match(await page.locator(".hero-dates").innerText(), /^\d{1,2}( [a-zéû]+)? → \d{1,2} [a-zéû]+ · 8 nuits$/, "dates au format de la maquette");
   await shot(page, "guest-home.png");
 });
 

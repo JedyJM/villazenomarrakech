@@ -1,0 +1,9 @@
+/* Villa Zen'O — Piscine & jacuzzi (maquettes validées par Jedy : site/piscine.html, piscine-sans-chauffage.html @c096688).
+   Feuilles : zeno.css, zeno-services.css (copies identiques), zeno-barre.css, zeno-pages.css ; ici, le propre à la page. */
+/* Chauffage réservé : une ligne par équipement, au style du texte de la carte (.heat span). */
+.heat ul{list-style:none;margin-top:2px}
+.heat li{font:400 12px/1.3 var(--sans);color:var(--taupe)}
+.heat li b{color:var(--encre);font-weight:500}
+/* Choix à entretenir (plusieurs possibles) : la coche ne s'affiche que sur un choix retenu. */
+.pick{touch-action:manipulation}
+.pick[aria-pressed=false] .ok{display:none}

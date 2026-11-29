@@ -935,16 +935,41 @@
     return "Chauffage " + label + " · " + days + " jour" + (days > 1 ? "s" : "") + " × " + rate + "\u00A0€ = " + (days * rate) + "\u00A0€";
   }
 
+  /* Piscine & jacuzzi (maquettes piscine / piscine-sans-chauffage, 29/11) :
+     chauffage réservé du séjour (stay.pool / stay.jacuzzi de action=list),
+     sinon « Eau chauffée sur demande ». Avant : un exemple fixe
+     (« 4 jours × 60 € ») s'affichait pour tous, car heating restait vide. */
+  function reservedHeat(label, item) {
+    if (!item || !(Number(item.days) > 0) || (!(Number(item.rate) > 0) && !item.offert)) return null;
+    var days = Number(item.days);
+    var rate = Number(item.rate) || 0;
+    var when = days + " jour" + (days > 1 ? "s" : "");
+    return { label: label, text: item.offert ? when + " · offert" : when + " × " + rate + "\u00A0€ = " + (days * rate) + "\u00A0€" };
+  }
   function paintHeating(root) {
-    var heating = getGuestFromStay().heating || {};
     var list = root.querySelector("[data-heating-list]");
     var empty = root.querySelector("[data-heating-empty]");
+    var title = root.querySelector("[data-heating-title]");
     if (!list) return;
-    var lines = [heatingLine("piscine", heating.pool), heatingLine("jacuzzi", heating.jacuzzi)].filter(Boolean);
-    if (!lines.length) lines = ["Chauffage piscine · 4 jours × 60 € = 240 €"];
-    if (empty) empty.hidden = true;
-    list.hidden = false;
-    list.innerHTML = lines.map(function (line) { return "<li><span>" + line + "</span></li>"; }).join("");
+    function paint() {
+      var snap = window.GuestStay ? window.GuestStay.snapshot() : null;
+      var stay = snap && snap.stay;
+      var lines = stay ? [reservedHeat("Piscine", stay.pool), reservedHeat("Jacuzzi", stay.jacuzzi)].filter(Boolean) : [];
+      if (title) title.textContent = lines.length ? "Chauffage réservé" : "Eau chauffée sur demande";
+      if (empty) empty.hidden = !!lines.length;
+      list.hidden = !lines.length;
+      list.textContent = "";
+      lines.forEach(function (line) {
+        var li = document.createElement("li");
+        var b = document.createElement("b");
+        b.textContent = line.label;
+        li.appendChild(b);
+        li.appendChild(document.createTextNode(" · " + line.text));
+        list.appendChild(li);
+      });
+    }
+    paint();
+    if (window.GuestStay) window.GuestStay.onChange(paint);
   }
 
   var MONEY_RE = /€|\b(eur|euros?|dhs?|mad)\b/i;

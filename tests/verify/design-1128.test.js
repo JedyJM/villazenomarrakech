@@ -309,3 +309,19 @@ test("Services (maquette services.html) : carte Ménage, choix dessinés, phrase
   assert.match(html, /<script src="js\/guest-shell\.js\?v=[0-9a-z]+" data-home="\.\/" data-variant="systeme"><\/script>/);
   noSecret("guest/menage.html", html.replace(/<svg[\s\S]*?<\/svg>/g, ""));
 });
+
+test("Piscine & jacuzzi (maquettes piscine / piscine-sans-chauffage) : titre, carte chauffage, choix dessinés multiples, phrase sous le bouton, crochets conservés", () => {
+  const html = read("guest/piscine.html");
+  for (const f of ["zeno.css", "zeno-services.css", "zeno-barre.css", "zeno-pages.css", "piscine.css", "shell.css"]) assert.ok(html.includes('href="systeme/' + f + "?v="), f);
+  const pic = (f, cls) => read("guest/systeme/pictos/plume/" + f + ".svg").trim().replace("<svg ", '<svg class="' + cls + '" aria-hidden="true" ');
+  assert.match(html, /<h1 class="page-title">Piscine &amp; jacuzzi<\/h1>/);
+  assert.ok(html.includes("Demander l’entretien, sans frais"));
+  assert.ok(html.includes('<div class="card heat gap heating" data-service-extra>' + pic("accueil-piscine", "plume-h") + '<div><strong data-heating-title>Eau chauffée sur demande</strong><span data-heating-empty>Piscine 60 €/jour · jacuzzi 35 €/jour<br>À demander 48 h à l’avance</span><ul data-heating-list hidden></ul></div></div>'));
+  const picks = [...html.matchAll(/<button type="button" class="pick" data-clean="([a-z]+)" data-label="([^"]+)" aria-pressed="false"><span class="ok">[\s\S]*?<\/span>(<svg class="plume-p"[\s\S]*?<\/svg>)([^<]+)<\/button>/g)];
+  assert.deepEqual(picks.map((m) => [m[1], m[2], m[4]]), [["piscine", "Piscine", "Piscine"], ["jacuzzi", "Jacuzzi", "Jacuzzi"], ["jardin", "Jardin", "Jardin"]]);
+  picks.forEach((m, i) => assert.equal(m[3], pic(["accueil-piscine", "piscine-jacuzzi", "piscine-jardin"][i], "plume-p")));
+  for (const s of ["À entretenir", "Ajouter une note", "Une précision pour l’équipe ? (facultatif)", '<p class="confirm">Nous vous confirmerons votre demande très rapidement.</p>']) assert.ok(html.includes(s), s);
+  for (const sel of ["data-pool-form", "data-request-page", 'data-panel="form"', "data-confirm", "data-confirm-list", "data-errors", 'id="date" name="date"', 'id="time" name="time"', "data-comment-toggle", "data-comment", 'id="comment" name="comment"']) assert.ok(html.includes(sel), sel);
+  assert.doesNotMatch(read("guest/js/requests.js"), /4 jours × 60 € = 240 €/, "plus d'exemple de chauffage fixe");
+  noSecret("guest/piscine.html", html.replace(/<svg[\s\S]*?<\/svg>/g, ""));
+});

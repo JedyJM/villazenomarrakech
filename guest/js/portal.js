@@ -75,6 +75,9 @@ window.paintVillaWhatsApp = paintVillaWhatsApp;
     var labelCopy = copyButton.getAttribute("data-label-copy") || "Copy";
     var labelCopied = copyButton.getAttribute("data-label-copied") || "Copied";
     var actionNode = copyButton.querySelector("[data-wifi-action]");
+    // Wi-Fi & TV v1b: icon-only button, « Copié » announced (not shown), back after 1.5 s.
+    var statusCopied = copyButton.getAttribute("data-status-copied");
+    var resetMs = Number(copyButton.getAttribute("data-reset-ms")) || 1800;
     var resetTimer = 0;
 
     function setCopied(ok) {
@@ -82,7 +85,7 @@ window.paintVillaWhatsApp = paintVillaWhatsApp;
       copyButton.classList.toggle("is-copied", ok);
       if (statusNode) {
         statusNode.textContent = ok
-          ? (isEn ? "Password copied." : "Mot de passe copié.")
+          ? (statusCopied || (isEn ? "Password copied." : "Mot de passe copié."))
           : (isEn ? "The password could not be copied." : "Le mot de passe n’a pas pu être copié.");
       }
       window.clearTimeout(resetTimer);
@@ -90,7 +93,8 @@ window.paintVillaWhatsApp = paintVillaWhatsApp;
         resetTimer = window.setTimeout(function () {
           if (actionNode) actionNode.textContent = labelCopy;
           copyButton.classList.remove("is-copied");
-        }, 1800);
+          if (statusCopied && statusNode) statusNode.textContent = "";
+        }, resetMs);
       }
     }
 

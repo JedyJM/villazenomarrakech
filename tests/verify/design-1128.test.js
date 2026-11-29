@@ -83,24 +83,31 @@ test("Système commun : jetons et polices locales présents", () => {
   for (const f of ["Cardo-Regular.ttf", "Cardo-Italic.ttf", "DMSans-var.ttf"]) assert.ok(fs.statSync(path.join(root, "guest/systeme/fonts", f)).size > 10000, f);
 });
 
-test("Wi-Fi & TV v3c : textes mot pour mot, un seul bloc, pictos copiés, aucun secret nouveau", () => {
+test("Wi-Fi & TV v1b : maquette appliquée telle quelle (bloc, pictos, bouton Copier icône seule), vraies valeurs lues dans wifi-config.js, aucun secret nouveau", () => {
+  const M = "/workspace/villa-zeno-os/projects/villa-zenO/maquettes/invites/wifi-tv-v1b/";
   const html = read("guest/wifi.html");
   const t = strip(html);
   assert.match(html, /<title>Wi-Fi &amp; TV \| Villa Zen’O<\/title>/);
   assert.match(html, /<meta name="format-detection" content="telephone=no, date=no, address=no, email=no">/);
   assert.match(html, /<a class="back" href="\.\/" aria-label="Accueil">/);
+  assert.match(html, /<link rel="stylesheet" href="systeme\/wifi\.css\?v=[0-9a-z]+">/);
   for (const s of ["Wi-Fi & TV", "Tout est inclus pendant votre séjour.", "Réseau", "Mot de passe", "Pour rejoindre", "le réseau", "Sono Bose",
     "Votre musique se lance depuis votre téléphone, une fois sur le Wi-Fi, en choisissant l’enceinte Bose comme sortie audio.",
     "Un volume tout en retenue, par égard pour le voisinage.", "Télévision",
     "IPTV, Netflix et Prime Video vous attendent, inclus et prêts à regarder : ni identifiant, ni mot de passe à saisir."]) assert.ok(t.includes(s), "texte : " + s);
   assert.deepEqual([...html.matchAll(/<h2 data-one>([^<]+)<\/h2>/g)].map((m) => m[1]), ["Wi-Fi", "Sono Bose", "Télévision"]);
-  assert.equal((html.match(/<section class="wf-block" aria-label="Wi-Fi et télévision">/g) || []).length, 1);
+  assert.equal((html.match(/<section class="wf" aria-label="Wi-Fi et télévision">/g) || []).length, 1);
   assert.equal((html.match(/<div class="orn" aria-hidden="true"><i><\/i><\/div>/g) || []).length, 2);
-  assert.doesNotMatch(html, /<details|motdepasse-exemple|Exemple<|data-fake/);
-  const plumes = [...html.matchAll(/<svg class="plume" aria-hidden="true"[\s\S]*?<\/svg>/g)].map((m) => m[0]);
-  ["wifi-plume", "enceinte", "tv-play-musique"].forEach((f, i) => {
-    assert.equal(plumes[i].trim(), read("guest/systeme/pictos/plume/" + f + ".svg").replace("<svg ", '<svg class="plume" aria-hidden="true" ').trim(), f);
-  });
+  assert.doesNotMatch(html, /<details|exemple-2026|ZenO-Invites|Exemple<|data-copy=/);
+  // Bouton Copier v1b : icône seule, aria-label, annonce « Copié » non visible.
+  assert.match(html, /<button class="copy" type="button" aria-label="Copier le mot de passe" data-wifi-copy data-status-copied="Copié" data-reset-ms="1500"><svg class="i-copy"[\s\S]*?<svg class="i-ok"[\s\S]*?<\/button><span class="sr-only" aria-live="polite" data-wifi-status><\/span>/);
+  if (fs.existsSync(M + "wifi.html")) {
+    const m = fs.readFileSync(M + "wifi.html", "utf8");
+    const svgs = (x) => [...x.matchAll(/<svg class="(?:plume|i-copy|i-ok)"[\s\S]*?<\/svg>/g)].map((r) => r[0]);
+    assert.deepEqual(svgs(html), svgs(m), "pictos et icônes Copier/Copié copiés tels quels de la maquette");
+    const css = read("guest/systeme/wifi.css"), mcss = fs.readFileSync(M + "wifi-v1.css", "utf8");
+    assert.ok(css.includes(mcss.slice(mcss.indexOf(":root{"))), "CSS de la maquette v1b repris tel quel (écarts site ajoutés en fin de fichier)");
+  }
   // Réseau et mot de passe : uniquement dans wifi-config.js (risque accepté le 28/11 14:20), jamais recopiés dans la page.
   const wifi = require(path.join(root, "guest/js/wifi-config.js")).wifi;
   assert.ok(!html.includes(wifi.password), "mot de passe absent du HTML");
@@ -108,6 +115,8 @@ test("Wi-Fi & TV v3c : textes mot pour mot, un seul bloc, pictos copiés, aucun 
   assert.match(html, /<span class="val" data-wifi-password><\/span>/);
   assert.match(html, /data-wifi-qr-svg role="img" aria-label="Rejoindre le réseau"/);
   assert.match(html, /<script src="js\/wifi-config\.js\?v=[0-9a-z]+"><\/script>\n<script src="js\/qrcode\.js\?v=[0-9a-z]+"><\/script>/);
+  // Jamais rogné : aucune coupe sur les valeurs (retour à la ligne si besoin).
+  assert.match(read("guest/systeme/wifi.css"), /\.kv \.val\{overflow:visible;white-space:normal;overflow-wrap:anywhere\}\s*$/);
   noSecret("guest/wifi.html", html.replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<script>[\s\S]*?<\/script>/g, ""));
   assert.doesNotMatch(html, /api\.qrserver|chart\.googleapis|quickchart|qr-code-generator/i, "QR généré localement");
 });

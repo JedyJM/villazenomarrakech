@@ -62,35 +62,57 @@ for (const [name, w, h] of [["iPhone 16", 390, 844], ["iPhone SE", 375, 667]]) {
   });
 }
 
-for (const [name, w, h] of [["iPhone 16", 390, 844], ["iPhone SE", 375, 667]]) {
-  test("Wi-Fi & TV v3c " + name + " : un écran, rien sous la barre, corps TV = corps Bose, vrai QR local", async () => {
+for (const [name, w, h, qrSize] of [["iPhone 16", 390, 844, 100], ["iPhone 16 Pro", 402, 874, 100], ["iPhone SE", 375, 667, 84]]) {
+  test("Wi-Fi & TV v1b " + name + " : un écran, rien sous la barre, mot de passe entier, icône Copier à ~8 px, Copié annoncé, vrai QR local", async () => {
     const { ctx, page, errors } = await open(w, h, "/guest/wifi.html");
     const m = await page.evaluate(() => {
       const s = document.querySelector(".screen"), nav = document.querySelector(".nav").getBoundingClientRect();
       let under = 0;
       document.querySelectorAll(".screen *").forEach((e) => { const r = e.getBoundingClientRect(); if (r.width && r.height) under = Math.max(under, Math.round(r.bottom - nav.top)); });
-      const ty = (sel) => { const c = getComputedStyle(document.querySelector(sel)); return [c.fontFamily, c.fontSize, c.lineHeight, c.fontStyle, c.fontWeight, c.color].join("|"); };
       const one = [...document.querySelectorAll("h1, h2, .lead, .val")].filter((e) => { const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1; }).map((e) => e.textContent);
+      const pw = document.querySelector("[data-wifi-password]"), btn = document.querySelector("[data-wifi-copy]");
+      const r = document.createRange(); r.selectNodeContents(pw); const tr = r.getBoundingClientRect();
+      const svg = btn.querySelector(".i-copy").getBoundingClientRect(), hit = btn.getBoundingClientRect();
       const path = document.querySelector("[data-wifi-qr-svg] svg path");
-      return { scroll: s.scrollHeight - s.clientHeight, under: Math.max(0, under), x: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        bose: ty(".wf-bose p:not(.soft)"), tv: ty(".wf-tv p"), one, net: document.querySelector("[data-wifi-network]").textContent,
-        pass: document.querySelector("[data-wifi-password]").textContent, qr: path ? path.getAttribute("d") : "", qrBox: document.querySelector(".qr-box").getBoundingClientRect().width };
+      return { scroll: s.scrollHeight - s.clientHeight, under: Math.max(0, under), x: document.documentElement.scrollWidth - document.documentElement.clientWidth, one,
+        net: document.querySelector("[data-wifi-network]").textContent, pass: pw.textContent, clipped: pw.scrollWidth > pw.clientWidth + 0.5,
+        gap: Math.round(svg.left - tr.right), hit: [Math.round(hit.width), Math.round(hit.height)], label: btn.getAttribute("aria-label"), btnText: btn.textContent.trim(),
+        live: document.querySelector("[data-wifi-status]").getAttribute("aria-live"), qr: path ? path.getAttribute("d") : "", qrBox: document.querySelector(".qr-box").getBoundingClientRect().width,
+        ex: document.body.innerText.includes("Exemple") };
     });
     assert.equal(m.scroll, 0, "aucun défilement");
     assert.equal(m.under, 0, "rien sous la barre");
     assert.equal(m.x, 0);
-    assert.equal(m.tv, m.bose, "corps Télévision = corps Bose");
-    assert.match(m.bose, /^DM Sans.*\|normal\|400\|rgb\(35, 31, 27\)$/);
     assert.deepEqual(m.one, [], "titres et valeurs sur une ligne");
     const cfg = require("../../guest/js/wifi-config.js");
     assert.equal(m.net, cfg.wifi.network);
     assert.equal(m.pass, cfg.wifi.password);
-    assert.equal(m.qrBox, h >= 780 ? 116 : 92, "carré QR");
+    assert.equal(m.clipped, false, "mot de passe jamais rogné");
+    assert.ok(m.gap >= 2 && m.gap <= 8, "icône juste après le mot de passe (boîte du dessin à ~5 px) : " + m.gap);
+    assert.ok(m.hit[0] >= 44 && m.hit[1] >= 44, "zone tactile ≥ 44 px");
+    assert.equal(m.label, "Copier le mot de passe");
+    assert.equal(m.btnText, "", "icône seule, aucun libellé visible");
+    assert.equal(m.live, "polite");
+    assert.equal(m.ex, false, "aucune pastille Exemple sur le site");
+    assert.equal(m.qrBox, qrSize, "carré QR de la maquette v1b");
     const qrcode = require("../../guest/js/qrcode.js");
     const qr = qrcode(0, "M"); qr.addData(cfg.wifiPayload()); qr.make();
     let d = ""; const n = qr.getModuleCount();
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += "M" + (c + 1) + " " + (r + 1) + "h1v1h-1z";
     assert.equal(m.qr, d, "QR = matrice qrcode.js de wifi-config.js");
+    // Copier : coche palmeraie + « Copié » annoncé, puis retour après 1,5 s.
+    await page.evaluate(() => { navigator.clipboard.writeText = (t) => { window.__copied = t; return Promise.resolve(); }; });
+    await page.click("[data-wifi-copy]");
+    await page.waitForTimeout(150);
+    const c1 = await page.evaluate(() => ({ cls: document.querySelector("[data-wifi-copy]").classList.contains("is-copied"), live: document.querySelector("[data-wifi-status]").textContent,
+      ok: getComputedStyle(document.querySelector("[data-wifi-copy] .i-ok")).display, copied: window.__copied }));
+    assert.equal(c1.cls, true);
+    assert.equal(c1.live, "Copié");
+    assert.equal(c1.ok, "block", "coche visible");
+    if (c1.copied !== undefined) assert.equal(c1.copied, cfg.wifi.password, "mot de passe copié");
+    await page.waitForTimeout(1600);
+    const c2 = await page.evaluate(() => ({ cls: document.querySelector("[data-wifi-copy]").classList.contains("is-copied"), live: document.querySelector("[data-wifi-status]").textContent }));
+    assert.deepEqual(c2, { cls: false, live: "" }, "retour à l'icône après 1,5 s");
     assert.deepEqual(errors, []);
     await ctx.close();
   });

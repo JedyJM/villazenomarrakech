@@ -358,3 +358,71 @@ test("Restauration, Apps Script lent (6 s) : « 2 adultes » fermé pendant le c
     assert.deepEqual(P.errors, []);
   } finally { await P.ctx.close(); }
 });
+
+// Transfert (maquettes tr-*.html, 29/11) : un écran, case Voyageurs fermée + Modifier, #ville, total en MAD.
+for (const [name, w, h] of [["iPhone 16", 390, 844], ["iPhone SE", 375, 667], ["Safari SE réel", 375, 549]]) {
+  test("Transfert maquette " + name + " : un écran par onglet, Voyageurs « 3 passagers · 2 bagages » + Modifier, véhicules seulement à 2, MAD", async () => {
+    const { ctx, page, errors } = await open(w, h, "/guest/transfert.html");
+    const fit = () => page.evaluate(() => { const s = document.querySelector(".screen"), pane = [...document.querySelectorAll("[data-panel]")].find((p) => !p.hidden);
+      return { scroll: s.scrollHeight - s.clientHeight, x: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        under: Math.round(pane.querySelector(".cash").getBoundingClientRect().bottom - document.querySelector(".app > .nav").getBoundingClientRect().top) }; });
+    const ok = async (label) => { const f = await fit(); assert.equal(f.scroll, 0, label + " : un écran"); assert.equal(f.x, 0, label); assert.ok(f.under <= 0, label + " : phrase sous le bouton au-dessus de la barre (" + f.under + ")"); };
+    assert.equal(await page.locator("[data-transfer-form] [data-travel-text]").innerText(), "3 passagers · 2 bagages");
+    assert.equal(await page.locator("[data-transfer-form] .mini").isVisible(), false, "compteurs derrière « Modifier »");
+    assert.equal(await page.locator("[data-sum-shown]").innerText(), "350\u00a0MAD");
+    assert.equal(await page.locator("[data-baby-count]").innerText(), "0");
+    await ok("Aéroport");
+    await page.click("[data-transfer-form] [data-travel-open]");
+    assert.equal(await page.locator("[data-transfer-form] .mini").isVisible(), true);
+    await ok("Modifier ouvert");
+    for (let i = 0; i < 6; i++) await page.click('[data-step="passengers"][data-dir="1"]'); // 8 max avec 1 véhicule (requests.js)
+    assert.equal(await page.locator("[data-vehicle-prompt]").isVisible(), true, "invitation à passer à 2 véhicules");
+    await page.click('[data-step="vehicles"][data-dir="1"]');
+    await page.click('[data-step="passengers"][data-dir="1"]');
+    await page.click("[data-transfer-form] [data-travel-close]");
+    assert.equal(await page.locator("[data-transfer-form] [data-travel-text]").innerText(), "9 passagers · 2 bagages · 2 véhicules");
+    await page.click("input[name='trip'][value='departure']");
+    assert.equal(await page.locator("[data-time-short]").textContent(), "Prise en charge");
+    assert.equal(await page.locator("[data-flight-row]").isHidden(), true);
+    await page.click("[data-show='city']");
+    assert.equal(await page.locator(".page-lead").innerText(), "Chauffeur privé dans Marrakech");
+    assert.equal(await page.locator("[data-city-form] [data-travel-text]").innerText(), "1 personne");
+    await ok("En ville");
+    await page.click("[data-show='rental']");
+    assert.equal(await page.locator(".page-lead").innerText(), "Avec notre agence partenaire Massillya");
+    await page.click("input[name='car_type'][value='4x4']");
+    assert.equal(await page.locator("input[name='car_type'][value='4x4']").isChecked(), true);
+    await page.click("[data-rental-form] [data-comment-toggle]");
+    await ok("Location + note");
+    const m = await page.evaluate(() => ({ fields: [...document.querySelectorAll("input:not([type=hidden]):not([type=radio]), select, textarea")].filter((e) => parseFloat(getComputedStyle(e).fontSize) < 16).length,
+      nav: [...document.querySelectorAll(".app > .nav a, .app > .nav button")].map((e) => e.textContent.trim()) }));
+    assert.equal(m.fields, 0); assert.deepEqual(m.nav, ["Accueil", "Demandes", "Accès", "Contacts", "Mehdi"]);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+}
+
+test("Transfert : transfert.html#ville ouvre En ville ; Apps Script lent (6 s) : jamais 0 passager, puis les voyageurs de la réservation (Aéroport et En ville), « Modifier » ne fige rien", async () => {
+  const { ctx, page, errors } = await open(390, 844, "/guest/transfert.html#ville");
+  assert.equal(await page.locator("[data-show='city']").getAttribute("aria-selected"), "true");
+  assert.equal(await page.locator("[data-panel='city']").isVisible(), true);
+  await ctx.close();
+  assert.deepEqual(errors, []);
+  const H = require("./helpers");
+  const b = H.createBackend({ latency: [6000, 6000] });
+  const P = await H.phone(srv.origin, b);
+  try {
+    await P.page.goto(srv.origin + "/guest/transfert.html?stay=" + b.STAY_ID + "&k=" + b.key);
+    await P.page.waitForTimeout(1200);
+    assert.equal(await P.page.evaluate(() => window.GuestStay.snapshot().state), "loading");
+    assert.equal(await P.page.locator("[data-transfer-form] [data-travel-text]").innerText(), "3 passagers · 2 bagages", "pendant le chargement : défaut de la page, jamais 0");
+    await P.page.click("[data-transfer-form] [data-travel-open]");
+    await P.page.click("[data-transfer-form] [data-travel-close]");
+    await P.page.waitForFunction(() => window.GuestStay.snapshot().state === "ok", null, { timeout: 20000 });
+    await P.page.locator("[data-transfer-form][data-prefilled]").waitFor({ timeout: 5000 });
+    const n = await P.page.evaluate(() => { const s = window.GuestStay.snapshot().stay; return Number(s.adults) + Math.max(Number(s.children) || 0, (Number(s.children_4_11) || 0) + (Number(s.under_4) || 0)); });
+    assert.equal(await P.page.locator("[data-transfer-form] [data-travel-text]").innerText(), n + " passager" + (n > 1 ? "s" : "") + " · 2 bagages", "voyageurs de la réservation (Modifier n'a rien figé)");
+    assert.equal(await P.page.locator("[data-city-form] [data-travel-text]").innerText(), n + " personne" + (n > 1 ? "s" : ""));
+    assert.deepEqual(P.errors, []);
+  } finally { await P.ctx.close(); }
+});

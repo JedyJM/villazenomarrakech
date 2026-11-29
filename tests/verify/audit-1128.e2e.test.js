@@ -37,13 +37,15 @@ test("audit 28/11 point 1: Aéroport and En ville travellers prefilled from the 
     assert.equal(await page.textContent("[data-passengers-count]"), "4");
     assert.equal(await val(page, "[data-city-form]", "passengers"), "4");
     await shot(page, "audit-p1-transfert-prefill.png");
-    // Editable, and a later stay refresh does not overwrite the guest's choice.
+    // Editable (Transfert au nouveau design : compteurs derrière « Modifier »), and a later stay refresh does not overwrite the guest's choice.
+    await page.click("[data-transfer-form] [data-travel-open]");
     await page.click('[data-step="passengers"][data-dir="1"]');
     assert.equal(await page.textContent("[data-passengers-count]"), "5");
     await page.evaluate(() => window.GuestStay.load({ force: true }));
     await page.waitForTimeout(800);
     assert.equal(await page.textContent("[data-passengers-count]"), "5", "guest choice kept");
     await page.click("[data-show='city']");
+    await page.click("[data-city-form] [data-travel-open]");
     await page.click('[data-city-step="-1"]');
     assert.equal(await page.textContent("[data-city-count]"), "3");
     // 10 travellers -> 2 vehicles, 10 passengers; town capped at 8.

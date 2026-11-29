@@ -268,3 +268,30 @@ test("Restauration : Convives prérempli fermé dès l'ouverture (2 adultes tant
   assert.match(js, /prefillGuests\(snap0 && snap0\.stay\);/, "appelé au chargement, même sans séjour");
   assert.match(js, /if \(gedit\) guestsOpen = !guestsOpen;/, "« Modifier » n'est plus un changement des convives");
 });
+
+test("Transfert (maquettes tr-*.html) : onglets illustrés, N° de vol, case Voyageurs + Modifier, siège bébé à 0, Location Massillya, crochets conservés", () => {
+  const html = read("guest/transfert.html");
+  for (const f of ["zeno.css", "zeno-services.css", "zeno-formulaire.css", "zeno-barre.css", "zeno-pages.css", "transfert.css", "shell.css"]) assert.match(html, new RegExp('<link rel="stylesheet" href="systeme/' + f.replace(".", "\\.") + '\\?v=[0-9a-z]+">'));
+  const pic = (f) => read("guest/systeme/pictos/plume/" + f + ".svg").trim().replace("<svg ", '<svg class="plume-t" aria-hidden="true" ');
+  const tabs = [...html.matchAll(/<button type="button" class="meal-tab" role="tab" data-show="([a-z]+)" aria-selected="(?:true|false)">(<svg class="plume-t"[\s\S]*?<\/svg>)<strong>([^<]+)<\/strong><span>([^<]+)<\/span><\/button>/g)];
+  assert.deepEqual(tabs.map((m) => [m[1], m[3], m[4]]), [["airport", "Aéroport", "Aller ou retour"], ["city", "En ville", "Chauffeur privé"], ["rental", "Location", "Voiture"]]);
+  tabs.forEach((m, i) => assert.equal(m[2], pic(["tr-aeroport", "accueil-transfert", "tr-location"][i]), "picto " + m[1]));
+  for (const s of ["Aéroport de Marrakech ↔ villa · environ 35 min", "Chauffeur privé dans Marrakech", "Avec notre agence partenaire Massillya", "<small>N° de vol</small>", "<small>Provenance</small>",
+    "<small>Voyageurs</small>", '<span class="edit">Modifier</span>', "Siège bébé<small class=\"baby-hint\">50 MAD le siège</small>", "Une précision ? (facultatif)", "Ajouter une note",
+    "<span>Total estimé</span>", "Règlement en espèces, directement au chauffeur", "Règlement à convenir directement avec l’agence.", "<small>Restitution</small>", "Restaurant, adresse…"]) assert.ok(html.includes(s), "texte : " + s);
+  assert.doesNotMatch(html.replace(/<svg[\s\S]*?<\/svg>/g, ""), /\bDH\b/, "MAD seulement");
+  assert.match(html, /<output data-baby-count aria-live="polite">0<\/output>/, "siège bébé : compteur direct à 0");
+  assert.match(html, /\(v===2\?" · 2 véhicules":""\)/, "véhicules affichés seulement s'il y en a 2");
+  for (const sel of ["data-transfer-form", "data-city-form", "data-rental-form", "data-request-page", 'data-panel="airport"', 'data-panel="city"', 'data-panel="rental"', "data-confirm", "data-confirm-list", "data-errors",
+    'name="trip" value="arrival" checked', 'name="trip" value="departure"', 'id="date" name="date"', 'id="time" name="time"', "data-time-label", "data-flight-row", 'id="flight" name="flight_number"', 'id="origin" name="origin_city"',
+    'name="passengers" value="3"', 'name="luggage" value="2"', 'name="vehicles" value="1"', 'data-step="passengers"', 'data-step="luggage"', 'data-step="vehicles"', 'data-step="baby"', "data-baby-step", 'name="baby_seats" value="0"',
+    "data-vehicle-prompt", "data-price-box", "data-price-total", "data-price-break", "data-vehicle-split", "data-transfer-submit", "data-comment-toggle", "data-comment", 'id="comment" name="comment"',
+    'data-city-step="-1"', "data-city-count", 'name="passengers" value="1"', 'id="city-date"', 'id="city-time"', 'id="city-destination" name="destination"',
+    'id="start" name="start_date"', 'id="start-time" name="pickup_time"', 'id="end" name="end_date"', 'id="end-time" name="return_time"', 'name="car_type" value="citadine"', 'name="car_type" value="4x4"',
+    'name="delivery" value="villa"', 'name="delivery" value="airport"', 'name="usage" value="marrakech"', 'name="usage" value="excursion"', 'id="rental-comment" name="comment"']) assert.ok(html.includes(sel), "crochet : " + sel);
+  assert.doesNotMatch(html, /name="baby_seat"/, "pas d'interrupteur");
+  assert.match(html, /<script src="js\/guest-shell\.js\?v=[0-9a-z]+" data-home="\.\/" data-variant="systeme"><\/script>/);
+  for (const s of ["config.js", "portal.js", "vz-fields.js", "vz-api.js", "guest-stay.js", "requests.js"]) assert.ok(html.includes(s), "script conservé : " + s);
+  assert.doesNotMatch(html.slice(html.indexOf("<script>")), /data-step|transferTouched|cityTouched/, "l'habillage ne touche ni aux compteurs ni au préremplissage");
+  noSecret("guest/transfert.html", html.replace(/<svg[\s\S]*?<\/svg>/g, ""));
+});

@@ -147,10 +147,59 @@
   function inRange(iso, period) { return iso >= period.start && iso < period.end; }
 
   /* ---------- Services (Zen'O): one entry per demande / chauffage ---------- */
+  // Sheet total: euros for restauration (as the Encaissement and the guest
+  // récap read it), dirhams for the provider services (÷ 10).
   function euroCents(item) {
-    var dh = Number(item.total);
-    if (!isFinite(dh) || !dh) return 0;
-    return Math.round(dh * 10);
+    var n = Number(item.total);
+    if (!isFinite(n) || !n) return 0;
+    if (String(item.service || "").toLowerCase().indexOf("restaur") === 0) return Math.round(n * 100);
+    return Math.round(n * 10);
+  }
+  // offerts of a stay (Encaissement v3): « id » whole line, « id:n » n units.
+  function offersOf(stay) {
+    var map = {};
+    var raw = stay && stay.offerts;
+    (Array.isArray(raw) ? raw : String(raw || "").split(",")).forEach(function (part) {
+      var bits = String(part || "").replace(/\s+/g, "").split(":");
+      if (!bits[0]) return;
+      map[bits[0]] = bits.length > 1 && Number(bits[1]) > 0 ? Math.floor(Number(bits[1])) : true;
+    });
+    return map;
+  }
+  var MEAL_IDS = { breakfast: "petit_dejeuner", lunch: "dejeuner", dinner: "diner" };
+  function mealId(item) {
+    var sub = String(item.meal || item.sous_type || "").toLowerCase();
+    return MEAL_IDS[sub] || (sub.indexOf("petit") >= 0 ? "petit_dejeuner" : sub.indexOf("d\u00eener") >= 0 || sub.indexOf("diner") >= 0 ? "diner" : "dejeuner");
+  }
+  /* Meal share still due per demande after the Encaissement offerts of its
+     stay: whole meal offered → 0; « id:n » → (quantity − n) / quantity of the
+     line (n units at the line's average price, as the Encaissement). Only for
+     paid stays (offerts are written when marking paid). → { demandeId: ratio } */
+  function mealRatios() {
+    var out = {};
+    var byStay = {};
+    (state.remoteStays || []).forEach(function (stay) {
+      if (!stay || !stay.encaisse_le || !stay.offerts || !String(stay.offerts).length) return;
+      byStay[String(stay.id)] = offersOf(stay);
+    });
+    var lines = {};
+    (state.remoteDemandes || []).forEach(function (item) {
+      var off = byStay[String(item.stay || "")];
+      if (!off || serviceBucket(item) !== "repas") return;
+      var id = mealId(item);
+      if (!off[id]) return;
+      var key = item.stay + "|" + id;
+      var line = lines[key] || (lines[key] = { off: off[id], qty: 0, known: true, ids: [] });
+      var persons = (Number(item.adults) || 0) + (Number(item.children) || 0) || Number(item.people) || 0;
+      if (persons > 0) line.qty += persons; else line.known = false;
+      line.ids.push(item.id);
+    });
+    Object.keys(lines).forEach(function (key) {
+      var line = lines[key];
+      var ratio = line.off !== true && line.known && line.qty > line.off ? (line.qty - line.off) / line.qty : 0;
+      line.ids.forEach(function (id) { out[id] = ratio; });
+    });
+    return out;
   }
   function serviceBucket(item) {
     if (item.offert || item.status === "Annulée") return "";
@@ -173,21 +222,22 @@
   // encaisse_le), now dated to the day so a month or a week can be summed.
   function serviceEntries() {
     var out = [];
+    var ratios = mealRatios();
     (state.remoteDemandes || []).forEach(function (item) {
       var when = String(item.date || "").slice(0, 10);
       if (when.length < 7) return;
       if (when.length === 7) when += "-01";
       var bucket = serviceBucket(item);
       if (!bucket) return;
-      out.push({ b: bucket, d: when, v: euroCents(item) });
+      var v = euroCents(item);
+      if (bucket === "repas" && ratios[item.id] != null) v = Math.round(v * ratios[item.id]);
+      if (v || bucket !== "repas" || ratios[item.id] == null) out.push({ b: bucket, d: when, v: v });
     });
     (state.remoteStays || []).forEach(function (stay) {
       var paid = String(stay.encaisse_le || "").slice(0, 10);
       if (paid.length < 7) return;
       if (paid.length === 7) paid += "-01";
-      var off = {};
-      var raw = stay.offerts;
-      (Array.isArray(raw) ? raw : String(raw || "").split(",")).forEach(function (id) { if (id) off[String(id).trim()] = true; });
+      var off = offersOf(stay);
       var heat = 0;
       if (!off.chauffage_piscine) heat += (stay.poolDays || 0) * (stay.poolRate || 0);
       if (!off.chauffage_jacuzzi) heat += (stay.jacuzziDays || 0) * (stay.jacuzziRate || 0);
@@ -1030,7 +1080,7 @@
       // Sheet cell is empty); an older deployment does not send it at all.
       brutSource: stay.portal === false ? "" : (!("totalVoyageur" in stay) ? "absent" : (Number(stay.totalVoyageur) > 0 ? "total" : "vide")), statut: stay.statut || "", a_completer: stay.a_completer || "", confirmed: true,
       poolDays: stay.poolDays || 0, poolRate: stay.poolRate || 0, jacuzziDays: stay.jacuzziDays || 0, jacuzziRate: stay.jacuzziRate || 0,
-      encaisse_le: stay.encaisse_le || "", offerts: stay.offerts || "", origine: String(stay.origine || ""),
+      id: String(stay.id || ""), encaisse_le: stay.encaisse_le || "", offerts: stay.offerts || "", origine: String(stay.origine || ""),
       free: !!stay.freeStay, demo: !!stay.demo || String(stay.nom || "").toLowerCase() === "famille démo" || stay.id === "FAMDEMO2812"
     };
   }

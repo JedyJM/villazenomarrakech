@@ -468,15 +468,26 @@
     if (rate) rate.hidden = !priced;
   }
 
+  /* offerts (Sheet, written by the admin Encaissement v3): « id » = whole
+     line offered, « id:n » = n units of the line offered (Offert counter).
+     → { id: true } or { id: n }. */
   function offertSet(stay) {
     var raw = stay && stay.offerts;
     var list = Array.isArray(raw) ? raw : String(raw || "").split(",");
     var map = {};
     list.forEach(function (id) {
-      var key = String(id || "").trim();
-      if (key) map[key] = true;
+      var bits = String(id || "").replace(/\s+/g, "").split(":");
+      if (!bits[0]) return;
+      map[bits[0]] = bits.length > 1 && Number(bits[1]) > 0 ? Math.floor(Number(bits[1])) : true;
     });
     return map;
+  }
+  // Persons of a meal demande, as the admin Encaissement counts them
+  // (adults + children, or people); 0 = unknown.
+  function mealPersons(item) {
+    var adults = Number(item.adults) || Number(item.people) || 0;
+    var kids = (Number(item.kids_4_11) || 0) + (Number(item.kids_under_4) || 0);
+    return adults ? adults + kids : 0;
   }
   function paidWhen(iso) {
     var parts = String(iso || "").slice(0, 10).split("-");
@@ -554,18 +565,43 @@
       tax.id = "taxe";
       rows.push(tax);
     }
+    // Meal lines grouped like the Encaissement (one line per meal: cents,
+    // quantity = persons, known only when every demande has it).
+    var groups = {};
     data.items.forEach(function (item) {
       if (item.service !== "restauration" || item.status !== "Terminée" || item.service === "menage") return;
       var mealId = item.meal === "breakfast" ? "petit_dejeuner" : item.meal === "dinner" ? "diner" : "dejeuner";
-      rows.push({ id: mealId, label: guestName(item), detail: billLabel(item), amount: eurosOf(item) || 0, offert: !!item.offert, kind: kindOf(item) });
+      var row = { id: mealId, label: guestName(item), detail: billLabel(item), amount: eurosOf(item) || 0, offert: !!item.offert, kind: kindOf(item) };
+      rows.push(row);
+      if (row.offert) return;
+      var g = groups[mealId] || (groups[mealId] = { cents: 0, qty: 0, known: true, label: row.label, kind: row.kind });
+      g.cents += Math.round(row.amount * 100);
+      var persons = mealPersons(item);
+      if (persons > 0) g.qty += persons; else g.known = false;
     });
     var offered = offertSet(data.stay);
+    var partial = [];
     rows.forEach(function (row) {
-      if (row.id && offered[row.id]) row.offert = true;
+      var off = row.id && offered[row.id];
+      if (!off) return;
+      var g = groups[row.id];
+      // « id:n » (n < quantity): the line stays due, n units are deducted at
+      // the line's average price, rounded like the Encaissement.
+      if (off !== true && g && g.known && g.qty > off) {
+        if (!g.done) {
+          g.done = true;
+          var dueCents = Math.round(g.cents * (g.qty - off) / g.qty);
+          partial.push({ id: row.id, label: g.label, detail: off + text(" sur ", " of ") + g.qty + text(off > 1 ? " offerts" : " offert", " complimentary"), amount: (g.cents - dueCents) / 100, offert: true, minus: true, kind: g.kind });
+        }
+        return;
+      }
+      row.offert = true;
     });
+    rows = rows.concat(partial);
     var due = 0;
     function moneyLine(row) {
-      if (!row.offert) due += row.amount;
+      if (row.minus) due = Math.round((due - row.amount) * 100) / 100;
+      else if (!row.offert) due = Math.round((due + row.amount) * 100) / 100;
       var price = '<span class="' + (row.offert ? "is-offert" : "") + '">' + esc(euros(row.amount)) + "</span>";
       var tag = row.offert ? "<small>" + esc(text("Offert", "Complimentary")) + "</small>" : "";
       return "<li>" + iconSvg(row.kind || "menage") + "<span><strong>" + esc(row.label) + "</strong><em>" + esc(row.detail) + "</em></span><b>" + price + tag + "</b></li>";

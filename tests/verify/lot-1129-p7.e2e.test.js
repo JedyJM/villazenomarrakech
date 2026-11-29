@@ -257,3 +257,68 @@ test("P7 : 390×844, état par défaut sans défilement (maquette : 0)", async (
     assert.ok(m.sh <= m.ih + 1, "défilement " + (m.sh - m.ih) + " px");
   } finally { await A.ctx.close(); }
 });
+
+// Pièce 10 (0b) : l'offert partiel « petit_dejeuner:n » écrit par
+// l'Encaissement est lu pareil par le récap client et par les Stats
+// (n unités au prix moyen de la ligne) ; une demande « Offert » dans
+// Demandes n'est due nulle part. Total du récap = total encaissé.
+test("P10 : offert partiel « petit_dejeuner:3 » → récap client = total encaissé, Stats Services repas net", async () => {
+  const b = newBackend((meal) => {
+    const offered = meal("p7dn1", "dinner", 2, 40);
+    offered[10] = true; // Offert dans Demandes
+    return [meal("p7bf2", "breakfast", 4, 50), offered];
+  });
+  const A = await admin(b, 390, 844);
+  const page = A.page;
+  try {
+    await open(page);
+    // Petit-déjeuner : 60 € (6 pers.) + 50 € (4 pers.) = 110 € pour 10 ; dîner offert absent.
+    const names = (await page.locator(".bill .nm").allInnerTexts()).map((t) => t.replace(/\s+/g, " "));
+    assert.deepEqual(names, ["Chauffage piscine · 3 j", "Chauffage jacuzzi · 7 j", "Petit-déjeuner · 10"]);
+    assert.equal(await total(page), "535 €");
+    await page.click("[data-off='petit_dejeuner']");
+    for (let i = 0; i < 7; i++) await page.click("[data-line='petit_dejeuner'] [data-less]");
+    assert.equal(await page.locator("[data-line='petit_dejeuner'] .ofc .os").innerText(), "3 sur 10 offerts");
+    assert.equal(await total(page), "502 €"); // 110 × 7 / 10 = 77 €
+    await page.click("[data-pay]");
+    await page.locator(".cash-paid").waitFor({ timeout: 15000 });
+    const r = b.stayRow(ID);
+    assert.equal(String(r.offerts), "petit_dejeuner:3");
+    assert.equal(Number(r.encaisse_total_eur), 502);
+    // Stats Services (mois en cours) : repas = 77 €, jamais le dîner offert.
+    await page.goto(srv.origin + "/admin/stats.html?vue=services");
+    await page.locator("[data-sync] [data-refresh]:not([disabled])").waitFor({ timeout: 20000 });
+    await page.waitForFunction(() => !document.querySelector("[data-no-data]"), null, { timeout: 20000 });
+    await page.waitForFunction(() => document.querySelectorAll(".kpi b").length >= 6, null, { timeout: 20000 });
+    const kpi = await page.locator(".kpi b").allInnerTexts();
+    // 30 € (déjeuner d'un autre séjour, logique existante) + 77 € (110 € moins 3 sur 10 offerts).
+    assert.equal(kpi[0].replace(/\s+/g, " "), "107 €", "repas net des offerts : " + kpi.join(" | "));
+    assert.deepEqual(A.errors, []);
+  } finally { await A.ctx.close(); }
+  // Récap client : même total que l'encaissement, ligne « 3 sur 10 offerts ».
+  const br = await browser();
+  const ctx = await br.newContext(Object.assign({}, devices["iPhone 15"], { locale: "fr-FR", timezoneId: "Africa/Casablanca" }));
+  await ctx.route("**/*", (route) => {
+    const url = route.request().url();
+    if (url.startsWith(srv.origin)) return route.continue();
+    if (url.startsWith("https://script.google.com/macros/")) return b.route(route);
+    return route.abort();
+  });
+  const G = await ctx.newPage();
+  const errors = [];
+  G.on("pageerror", (e) => errors.push(e.message));
+  try {
+    await G.goto(srv.origin + "/guest/?stay=" + ID + "&k=" + b.keyOf(ID));
+    await G.waitForFunction(() => window.GuestStay && window.GuestStay.snapshot().state === "ok", null, { timeout: 15000 });
+    await G.goto(srv.origin + "/guest/recap.html");
+    await G.locator("[data-settled]:not([hidden])").waitFor({ timeout: 15000 });
+    await G.waitForFunction(() => document.querySelector("[data-recap-total]"), null, { timeout: 15000 });
+    assert.equal(Number(await G.locator("[data-recap-total]").getAttribute("data-recap-total")), 502, "total du récap = total encaissé");
+    const bill = (await G.locator("[data-bill-card]").innerText()).replace(/\s+/g, " ");
+    assert.match(bill, /Petit-déjeuner 3 sur 10 offerts 33 € ?Offert/);
+    assert.match(bill, /Total réglé 502 €/);
+    assert.match(bill, /Dîner 2 × 20 € 40 € ?Offert/, "dîner offert dans Demandes : affiché « Offert », pas dû");
+    assert.match((await G.locator("[data-settled-line]").innerText()).replace(/\s+/g, " "), /· 502 €$/);
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});

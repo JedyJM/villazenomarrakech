@@ -29,15 +29,15 @@ const OTHERS = [
   { bien: "Villa la tour", portal: false, source: "Booking.com", statut: "", arrival: "2026-11-12", departure: "2026-11-15", brut: 1200000, frais: 200000, devise: "DH", origine: "gmail" },
   { bien: "Villa la tour", portal: false, source: "Airbnb", statut: "annulée", arrival: "2026-11-16", departure: "2026-11-20", brut: 999900, frais: 0, devise: "MAD", origine: "gmail" },
 ];
-// Demandes : total en DH (euroCents : 1 € = 10 DH, logique existante).
+// Demandes : total en € pour la restauration (comme le Sheet, l'Encaissement et le récap), en DH pour les prestataires (÷ 10).
 const DEMANDES = [
-  { id: "d1", service: "restauration", sous_type: "dinner", date: "2026-11-05", total: 2400, status: "Confirmée" },
+  { id: "d1", service: "restauration", sous_type: "dinner", date: "2026-11-05", total: 240, status: "Confirmée" },
   { id: "d2", service: "transfert", sous_type: "arrival", date: "2026-11-04", total: 350, status: "Confirmée" },
   { id: "d3", service: "massage", sous_type: "decouverte", date: "2026-11-14", total: 900, status: "Confirmée" },
   { id: "d4", service: "activites", sous_type: "quad", date: "2026-11-22", total: 300, status: "Confirmée" },
-  { id: "d5", service: "restauration", sous_type: "lunch", date: "2026-10-08", total: 1500, status: "Confirmée" },
+  { id: "d5", service: "restauration", sous_type: "lunch", date: "2026-10-08", total: 150, status: "Confirmée" },
   { id: "d6", service: "menage", sous_type: "maison", date: "2026-11-06", total: "", status: "Envoyée" },
-  { id: "d7", service: "restauration", sous_type: "dinner", date: "2026-11-23", total: 1200, status: "Annulée" },
+  { id: "d7", service: "restauration", sous_type: "dinner", date: "2026-11-23", total: 120, status: "Annulée" },
 ];
 const EXP = [
   ["e1", "2026-11-01", "salaires", "", 1200], ["e2", "2026-11-08", "courses", "marché", 310, true], ["e3", "2026-11-15", "jardinier", "", 250],

@@ -326,6 +326,9 @@
       var status = fields ? fields.shownStatus(item.status, service, details, Date.now()) : item.status;
       if (status !== "Terminée") return;
       if (service === "restauration") {
+        // A demande set « Offert » in Demandes is not due (same as the guest
+        // récap and Stats): not added to the line.
+        if (item.offert === true || String(item.offert).toLowerCase() === "true") return;
         var kind = meals[item.meal] ? item.meal : "lunch";
         meals[kind][2] += Math.round((Number(item.total) || 0) * 100);
         // Quantity (v3, « Petit-déjeuner · 6 »): persons of the demande, as

@@ -63,7 +63,7 @@ test("1. freshness: Demandes opens from the cache at once, a same-day request ap
     await page.locator("[data-sync] [data-refresh]:not([disabled])").waitFor({ timeout: 20000 });
     assert.equal(b.log.filter((e) => e.action === "demandes").length - reads, 1, "one read for several taps");
     assert.equal(await page.locator("[data-list] .req-row").count(), before + 2);
-    assert.match(await page.locator("[data-sync] [data-stamp]").innerText(), /Mis à jour aujourd’hui à \d\d:\d\d/);
+    assert.match(await page.locator("[data-sync] [data-stamp]").innerText(), /^Mis à jour à \d\d:\d\d$/); // Demandes v2 : forme courte
     assert.ok(b.inflightMax("demandes") <= 1, "never two demandes reads at the same time");
     assert.deepEqual(A.errors, []);
   } finally { await A.ctx.close(); }
@@ -367,9 +367,9 @@ for (const [size, viewport] of [["iPhone 16", { width: 393, height: 852 }], ["iP
       await A.page.locator("[data-open='rv5']").waitFor();
       assert.deepEqual(await layoutProblems(A.page, "main"), [], "Demandes");
       const titles = await A.page.locator("[data-list] .req-title").allInnerTexts();
-      for (const t of ["Transfert · départ", "Ménage · toute la maison", "Activités · quad", "Massage découverte", "Restauration · petit-déjeuner"]) assert.ok(titles.indexOf(t) >= 0, t + " in " + JSON.stringify(titles));
-      assert.match(await A.page.locator("[data-open='rv5']").innerText(), /50\s€ · 500\sDH/);
-      assert.match(await A.page.locator("[data-open='rv1']").innerText(), /35\s€ · 350\sDH/);
+      for (const t of ["Transfert · départ", "Ménage · toute la maison", "Activités · quad", "Massage découverte", "Petit-déjeuner"]  /* Demandes v2 : sans préfixe de famille */) assert.ok(titles.indexOf(t) >= 0, t + " in " + JSON.stringify(titles));
+      assert.match(await A.page.locator("[data-open='rv5']").innerText(), /50\s€ · 500\sMAD/);
+      assert.match(await A.page.locator("[data-open='rv1']").innerText(), /35\s€ · 350\sMAD/);
       await shot(A.page, "func-review-demandes-" + viewport.width + ".png");
       await A.page.goto(srv.origin + "/admin/aujourdhui.html");
       await A.page.locator("[data-sync] [data-refresh]:not([disabled])").waitFor({ timeout: 20000 });

@@ -166,7 +166,7 @@ test("LINK: guest demande → provider Confirmer link opened twice → « déjà
   await row.waitFor({ timeout: 15000 });
   const text = await row.innerText();
   assert.match(text, /Confirmée/i);
-  assert.match(text, /Léa Bernard/);
+  assert.match(text, /Léa/); // Demandes v2 : prénom seul
   assert.match(text, /11:00/);
   assert.match(text, /Confirmée le \d+\s\S+ à \d{2}:\d{2}/);
 });
@@ -190,7 +190,7 @@ test("Demandes (admin): status change awaited and written; failure reverts with 
   const d = b.demandes().find((x) => x.id === "adm1");
   assert.equal(d.statut, "Confirmée");
   assert.match(String(d.date_confirmation), /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
-  assert.match(await page.locator("[data-id='adm1']").innerText(), /Léa Bernard/);
+  assert.match(await page.locator("[data-id='adm1']").innerText(), /Léa/); // prénom seul (v2)
   assert.doesNotMatch(await page.locator("[data-list]").innerText(), /00:00/);
 });
 

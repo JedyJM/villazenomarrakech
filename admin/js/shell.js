@@ -452,13 +452,14 @@
   /* « Actualiser » line: stamp + button. el = container (.sync). state:
      { at, busy }. The button is disabled while a read runs (no double
      send). */
-  function syncHtml(at, busy) {
-    return '<span data-stamp>' + (busy ? "Mise à jour…" : stampText(at)) + '</span>'
+  function syncHtml(at, busy, short) {
+    return '<span data-stamp>' + (busy ? "Mise à jour…" : (short ? stampShort(at) : stampText(at))) + '</span>'
       + '<button type="button" data-refresh' + (busy ? ' disabled aria-busy="true"' : "") + '>Actualiser</button>';
   }
-  function paintSync(el, at, busy) {
+  // opts.short: one-line form of Demandes v2 (« Mis à jour à 18:40 »).
+  function paintSync(el, at, busy, opts) {
     if (!el) return;
-    el.innerHTML = syncHtml(at, busy);
+    el.innerHTML = syncHtml(at, busy, !!(opts && opts.short));
   }
 
   // "Mis à jour aujourd’hui à 08:12" / "hier à 21:40" / "le 22 nov. à 09:05".
@@ -473,6 +474,20 @@
     if (day === localDay(y)) return "Mis à jour hier à " + hm;
     var months = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
     return "Mis à jour le " + d.getDate() + "\u00A0" + months[d.getMonth()] + " à " + hm;
+  }
+
+  // Demandes v2 (one line): « Mis à jour à 18:40 », « Mis à jour hier, 21:40 », « Mis à jour le 22 nov. ».
+  function stampShort(at) {
+    if (!at) return "Données non chargées";
+    var d = new Date(at);
+    var hm = (d.getHours() < 10 ? "0" : "") + d.getHours() + ":" + (d.getMinutes() < 10 ? "0" : "") + d.getMinutes();
+    var day = localDay(d);
+    var y = new Date();
+    y.setDate(y.getDate() - 1);
+    if (day === localDay()) return "Mis à jour à " + hm;
+    if (day === localDay(y)) return "Mis à jour hier, " + hm;
+    var months = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+    return "Mis à jour le " + d.getDate() + "\u00A0" + months[d.getMonth()];
   }
 
   /* Shared admin calls (js/vz-api.js): token and test flag added here,
@@ -618,6 +633,7 @@
     paintSync: paintSync,
     invalidate: invalidate,
     stampText: stampText,
+    stampShort: stampShort,
     localDay: localDay,
     TEST_MODE: TEST_MODE,
     TEST_ALLOWED: TEST_ALLOWED,

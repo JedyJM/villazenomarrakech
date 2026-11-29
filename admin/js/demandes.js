@@ -1,4 +1,6 @@
-/* Admin Demandes. French. TEST_MODE uses Camille’s sample requests. */
+/* Admin Demandes v2 (maquette demandes-v2, validée 28/11/2026). French.
+   Same logic as before (filters, statuses, Offert, Relancer, patches,
+   refresh, ?open=); only the drawing and the one-line wording change. */
 (function () {
   "use strict";
 
@@ -119,15 +121,23 @@
     var frac = Math.round((eur - Math.floor(eur)) * 100);
     return (neg ? "−" : "") + whole + (frac ? "," + (frac < 10 ? "0" : "") + frac : "") + "\u00A0€";
   }
+  // 2400 → « 2 400 » (no-break space between thousands).
+  function groupDigits(n) {
+    var neg = n < 0;
+    var text = String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, "\u00A0");
+    return (neg ? "−" : "") + text;
+  }
   // Shared normalizer (AdminShell.demandeFromApi, js/vz-fields.js).
   function fromApi(raw) {
     var item = shell.demandeFromApi(raw);
+    // Pool heating: the flame of the maquette (entretien keeps its icon).
+    if (String(raw.service || "").toLowerCase() === "piscine" && /chauffage/i.test(item.extra)) item.kind = "flame";
     // Meals: total in euros (Sheet total_dh holds € for restauration); other
     // services: dirhams. Review 2026-11-27: a 50 € breakfast showed « 5 € · 50 DH ».
     var meal = String(raw.service || "").toLowerCase() === "restauration";
     var dhValue = raw.total === "" || raw.total == null ? null : (meal ? Number(raw.total) * 10 : Number(raw.total));
     item.price = dhValue == null ? "" : euroText(dhValue);
-    item.dh = item.price && dhValue ? (Math.round(dhValue) + "\u00A0DH") : "";
+    item.dh = item.price && dhValue ? (groupDigits(Math.round(dhValue)) + "\u00A0MAD") : "";
     return item;
   }
   function dayKey(item) { return isoDay(item.when); }
@@ -153,10 +163,24 @@
     if (item.extra) bits.push(item.extra);
     return bits.length ? item.label + " · " + bits.join(" · ") : item.label;
   }
-  // Row title: service + sous-type only, so it fits on one line at iPhone width.
-  // Guests count moves to the subtitle (metaOf).
-  function rowTitleOf(item) {
-    return item.extra ? item.label + " · " + item.extra : item.label;
+  function cap(text) {
+    text = String(text || "");
+    return text ? text.charAt(0).toLocaleUpperCase("fr-FR") + text.slice(1) : text;
+  }
+  /* Row title (v2): the service alone, without the family prefix when the
+     extra says it (« Dîner », « Chauffage piscine »). Several forms, from
+     the longest to the shortest: the first one that fits on the line is
+     kept (fitAll), never two lines, never an ellipsis. */
+  function rowTitles(item) {
+    var out = [];
+    var service = String(item.service || "").toLowerCase();
+    if (item.extra && service === "restauration") out.push(cap(item.extra));
+    else if (item.extra && service === "piscine") out.push(cap(item.extra) + " piscine");
+    else if (item.extra) out.push(item.label + " · " + item.extra, cap(item.extra));
+    else out.push(item.label);
+    var soins = String(item.label || "").split(" + ");
+    if (!item.extra && soins.length > 1) out.push(soins[0] + " + " + (soins.length - 1), soins.length + " soins");
+    return out;
   }
   // Never a made-up 00:00: without a time, the day only.
   function whenLabel(item) {
@@ -170,15 +194,30 @@
   }
   function since(item) {
     var min = Math.round((Date.now() - item.created) / 60000);
-    if (min < 60) return "depuis " + Math.max(min, 1) + " min";
+    if (min < 60) return "il y a " + Math.max(min, 1) + " min";
     var hours = Math.round(min / 60);
-    if (hours < 48) return "depuis " + hours + "\u00A0h";
-    return "depuis " + Math.round(hours / 24) + "\u00A0j";
+    if (hours < 48) return "il y a " + hours + "\u00A0h";
+    return "il y a " + Math.round(hours / 24) + "\u00A0j";
   }
-  function metaOf(item) {
-    var text = [item.guest].concat(paxOf(item)).concat([whenLabel(item)]).filter(Boolean).join(" · ");
-    if (item.status === "Envoyée") text += " · " + since(item);
-    return text;
+  function firstName(name) {
+    return String(name || "").trim().split(/\s+/)[0] || "";
+  }
+  /* v2 detail line: « Inès · 4 ad. · 20:00 · il y a 46 min ». First name
+     only; the day only when neither « today » nor the group gives it.
+     Too long: the age goes first, then the guests (never two lines). */
+  function metaForms(item, showDay) {
+    var date = item.when;
+    var day = showDay && !isToday(item) ? date.getDate() + "\u00A0" + MONTHS[date.getMonth()] : "";
+    var clock = item.hasTime === false ? "" : pad(date.getHours()) + ":" + pad(date.getMinutes());
+    var head = [firstName(item.guest)];
+    var when = [day, clock].filter(Boolean);
+    var age = item.status === "Envoyée" ? [since(item)] : [];
+    var pax = paxOf(item);
+    function join(parts) { return parts.filter(Boolean).join(" · "); }
+    var forms = [join(head.concat(pax, when, age))];
+    if (age.length) forms.push(join(head.concat(pax, when)));
+    if (pax.length) forms.push(join(head.concat(when)));
+    return forms;
   }
   function chipClass(status) {
     if (status === "Confirmée") return "status-confirmee";
@@ -187,7 +226,7 @@
     return "status-envoyee";
   }
   function icon(kind) {
-    return '<span class="req-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[kind] || ICONS.menage) + "</svg></span>";
+    return '<span class="req-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[kind] || ICONS.menage) + "</svg></span>";
   }
   function confirmUrl(item) {
     if (!item.id || !item.token) return "https://villazenomarrakech.com/c?r=" + encodeURIComponent(item.id || "") + "&k=" + encodeURIComponent(item.token || "");
@@ -235,14 +274,29 @@
       if (root) paint(root);
     });
   }
-  function rowHtml(item) {
+  // One text, several forms (longest first): see fitAll.
+  function fitSpan(cls, forms, extra) {
+    forms = forms.filter(Boolean);
+    return '<span class="' + cls + '"' + (forms.length > 1 ? " data-fit='" + esc(JSON.stringify(forms)).replace(/'/g, "&#39;") + "'" : "") + (extra || "") + '>' + esc(forms[0] || "") + '</span>';
+  }
+  function staffConfirmShort(item) {
+    var list = item.staff_confirm || [];
+    var done = list.filter(function (row) { return row.confirmed; }).length;
+    return done + " sur " + list.length + " confirmé" + (done > 1 ? "s" : "");
+  }
+  function extrasForms(item) {
+    var text = String(item.extras || "");
+    var count = text.split(/,\s*/).filter(Boolean).length;
+    return ["Suppléments : " + text, "Suppl. : " + text, count + (count > 1 ? " suppléments" : " supplément")];
+  }
+  function rowHtml(item, showDay) {
     var open = openId === item.id;
     var price = item.price
       ? '<span class="req-price">' + esc(item.price) + (item.dh ? '<span class="req-dh"> · ' + esc(item.dh) + '</span>' : '') + '</span>'
       : '<span class="req-price">\u00A0</span>';
     var confirmText = staffConfirmText(item);
     var staff = confirmText
-      ? '<span class="req-staff req-staff-confirm">' + esc(confirmText) + '</span>'
+      ? fitSpan("req-staff req-staff-confirm", [confirmText, staffConfirmShort(item)])
       : '<span class="req-staff">' + esc(item.staff) + '</span>';
     var href = relanceHref(item);
     var relance = href
@@ -253,19 +307,19 @@
       : "";
     return '<div data-id="' + esc(item.id) + '"><button type="button" class="req-row" data-open="' + esc(item.id) + '" aria-expanded="' + (open ? "true" : "false") + '">'
       + icon(item.kind)
-      + '<span class="req-title">' + esc(rowTitleOf(item)) + '</span>'
-      + '<span class="req-meta">' + esc(metaOf(item)) + '</span>'
-      + (item.extras ? '<span class="req-meta" data-extras>Suppléments : ' + esc(item.extras) + '</span>' : '')
+      + fitSpan("req-title", rowTitles(item))
+      + fitSpan("req-meta", metaForms(item, showDay !== false))
+      + (item.extras ? fitSpan("req-meta", extrasForms(item), " data-extras") : '')
       + (confirmedLine(item) ? '<span class="req-meta req-confirmed">' + esc(confirmedLine(item)) + '</span>' : '')
       + '<span class="req-foot">' + price + staff + '</span>'
       + '<span class="req-chip status-chip ' + chipClass(item.status) + '">' + esc(item.status) + '</span>'
       + '</button>' + actions + '</div>';
   }
-  function section(kicker, groups) {
+  function section(kicker, groups, showDay) {
     return '<section class="req-block"><p class="kicker">' + esc(kicker) + '</p>'
       + groups.map(function (group) {
         return (group.name ? '<p class="req-group">' + esc(group.name) + '</p>' : '')
-          + '<div class="card">' + group.items.map(rowHtml).join("") + '</div>';
+          + '<div class="card req-card">' + group.items.map(function (item) { return rowHtml(item, showDay); }).join("") + '</div>';
       }).join("") + '</section>';
   }
   function paint(root) {
@@ -279,14 +333,14 @@
     var list = root.querySelector("[data-list]");
     var html = "";
     if (filter === "confirmer") {
-      html = waiting.length ? '<div class="card">' + waiting.map(rowHtml).join("") + '</div>' : '<p class="empty">Aucune demande à confirmer.</p>';
+      html = waiting.length ? '<div class="card req-card">' + waiting.map(function (item) { return rowHtml(item, true); }).join("") + '</div>' : '<p class="empty">Aucune demande à confirmer.</p>';
     } else if (filter === "aujourd") {
       var todayItems = items.filter(isToday).sort(function (a, b) { return b.when - a.when; });
       var currentIds = activeStayIds();
       var earlier = items.filter(function (item) {
         return dayKey(item) < isoDay(today()) && currentIds.indexOf(item.stay_id) >= 0;
       });
-      if (todayItems.length) html += '<div class="card">' + todayItems.map(rowHtml).join("") + '</div>';
+      if (todayItems.length) html += '<div class="card req-card">' + todayItems.map(function (item) { return rowHtml(item, false); }).join("") + '</div>';
       if (earlier.length) {
         var byStay = {};
         earlier.sort(function (a, b) { return a.when - b.when; }).forEach(function (item) {
@@ -295,7 +349,7 @@
         });
         html += section("Plus tôt dans le séjour", Object.keys(byStay).map(function (name) {
           return { name: name, items: byStay[name] };
-        }));
+        }), true);
       }
       if (!html) html = '<p class="empty">Rien pour aujourd’hui.</p>';
     } else {
@@ -310,12 +364,26 @@
         var label = isoDay(date) === isoDay(today())
           ? "Aujourd’hui · " + date.getDate() + " " + MONTHS[date.getMonth()]
           : date.getDate() + " " + MONTHS[date.getMonth()];
-        return section(label, [{ name: "", items: groups[key] }]);
+        return section(label, [{ name: "", items: groups[key] }], false);
       }).join("");
     }
     list.innerHTML = html;
+    fitAll(list);
     if (shell.setConfirmer) shell.setConfirmer(waiting.length);
     else try { sessionStorage.setItem("vz.admin.confirmer", String(waiting.length)); } catch (e) {}
+  }
+  /* One line per text (admin rule, 28/11): each [data-fit] holds its forms,
+     longest first; the first that fits its box is shown, else the last. */
+  function fitAll(scope) {
+    scope.querySelectorAll("[data-fit]").forEach(function (el) {
+      var forms;
+      try { forms = JSON.parse(el.getAttribute("data-fit")); } catch (e) { return; }
+      var box = el.classList.contains("req-staff") ? el.parentNode : el;
+      for (var i = 0; i < forms.length; i++) {
+        el.textContent = forms[i];
+        if (box.scrollWidth <= box.clientWidth + 0.5) break;
+      }
+    });
   }
   function findItem(id) {
     var found = null;
@@ -384,6 +452,13 @@
       }
       if (event.target.closest("[data-sheet-close]") || event.target.hasAttribute("data-sheet-back")) closeSheet(root);
     });
+    // Fonts and width change what fits on one line: measure again.
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fitAll(root); });
+    var resizeTimer = 0;
+    window.addEventListener("resize", function () {
+      window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(function () { paint(root); }, 120);
+    });
     if (staffConfirmDemo()) { paint(root); return; }
     var sync = root.querySelector("[data-sync]");
     if (sync) sync.addEventListener("click", function (event) {
@@ -411,7 +486,7 @@
   var ats = {};
   function stamp(root) {
     var list = Object.keys(ats).map(function (k) { return ats[k]; });
-    if (shell.paintSync) shell.paintSync(root.querySelector("[data-sync]"), list.length ? Math.min.apply(Math, list) : 0, busy > 0);
+    if (shell.paintSync) shell.paintSync(root.querySelector("[data-sync]"), list.length ? Math.min.apply(Math, list) : 0, busy > 0, { short: true });
   }
   function load(root, force) {
     if (busy) return;

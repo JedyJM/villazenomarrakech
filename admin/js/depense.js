@@ -25,7 +25,9 @@
      habituel en MAD, utilisé seulement s'il n'y a rien le mois précédent. */
   var LINES = [
     { key: "fouzia", nom: "Fouzia", cat: "salaires", detail: "Fouzia", def: 3000 },
-    { key: "nader", nom: "Nader", cat: "salaires", detail: "Nader", def: 3500 },
+    // Clé « nader » gardée telle quelle (identifiant m-AAAA-MM-nader des mois
+    // déjà enregistrés) ; seul le libellé devient « Nadera » (Jedy, 29/11).
+    { key: "nader", nom: "Nadera", cat: "salaires", detail: "Nadera", def: 3500 },
     { key: "khalid", nom: "Khalid", cat: "salaires", detail: "Khalid", def: 3500 },
     { key: "youssef", nom: "Youssef", cpl: "Ramassage des ordures", cat: "ordures", detail: "Youssef", def: 500 },
     { key: "jardin", nom: "Jardin", cpl: "Frère de Khalid", cat: "jardinier", detail: "Frère de Khalid", def: 300 },

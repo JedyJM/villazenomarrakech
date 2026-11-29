@@ -57,7 +57,7 @@ function dep() {
 
 test("AdminDepense : lignes de la maquette, dans l'ordre, Saidia à 0", () => {
   const D = dep();
-  assert.deepEqual(D.LINES.map((l) => [l.nom, l.cpl || "", l.def]), [["Fouzia", "", 3000], ["Nader", "", 3500], ["Khalid", "", 3500], ["Youssef", "Ramassage des ordures", 500], ["Jardin", "Frère de Khalid", 300], ["Citerne", "", 250], ["Saidia", "Ménage d’appoint", 0]]);
+  assert.deepEqual(D.LINES.map((l) => [l.nom, l.cpl || "", l.def]), [["Fouzia", "", 3000], ["Nadera", "", 3500], ["Khalid", "", 3500], ["Youssef", "Ramassage des ordures", 500], ["Jardin", "Frère de Khalid", 300], ["Citerne", "", 250], ["Saidia", "Ménage d’appoint", 0]]);
   assert.deepEqual(D.PONCT.map((c) => c[1]), ["Courses", "Fournitures", "Réparations"]);
   assert.equal(D.monthTitle("2026-11"), "Novembre 2026");
   assert.equal(D.prevMonth("2027-01"), "2026-12");

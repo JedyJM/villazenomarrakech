@@ -806,9 +806,13 @@
   }
 
   /* ---------- Dépenses v2 (Zen'O, Mois | Année) ---------- */
+  // Ancien libellé enregistré avant le 29/11 (écritures m-AAAA-MM-nader) :
+  // affiché « Nadera » ; réécrit en « Nadera » au prochain enregistrement du mois.
+  var OLD_DETAIL = { Nader: "Nadera" };
   function expenseTitle(item) {
     var name = CATS[item.categorie] || item.categorie || "Dépense";
-    var full = item.detail ? name + " · " + item.detail : name;
+    var detail = OLD_DETAIL[item.detail] || item.detail;
+    var full = detail ? name + " · " + detail : name;
     // Une ligne, jamais d'ellipse : un détail trop long est retiré.
     return full.length > 26 ? name : full;
   }

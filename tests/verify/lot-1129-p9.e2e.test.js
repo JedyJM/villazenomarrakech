@@ -14,7 +14,9 @@ test.after(async () => { await srv.close(); (await H.browser()).close(); });
 
 const CLOCK = "2026-11-29T10:00:00+01:00";
 // Octobre 2026 enregistré en « Du mois » (montants du mois précédent) :
-// Nader passe à 3 600, Saidia à 200, Citerne absente (laissée à 0).
+// Nadera passe à 3 600, Saidia à 200, Citerne absente (laissée à 0).
+// Octobre a été enregistré avant le 29/11 : détail encore « Nader » (ancien
+// libellé), même clé « nader ».
 const OCT = [
   ["fouzia", "salaires", "Fouzia", 3000], ["nader", "salaires", "Nader", 3600], ["khalid", "salaires", "Khalid", 3500],
   ["youssef", "ordures", "Youssef", 500], ["jardin", "jardinier", "Frère de Khalid", 300], ["saidia", "menage", "Saidia", 200],
@@ -43,7 +45,7 @@ async function open(w, h, path, opts) {
       const fail = opts.failAt && body && posts.length === opts.failAt && !opts.failed;
       if (fail) opts.failed = true;
       const out = fail ? { ok: false, error: "busy" }
-        : action === "depenses" ? { ok: true, depenses: q.get("year") === "2026" ? EXP : [] }
+        : action === "depenses" ? { ok: true, depenses: q.get("year") === "2026" ? (opts.exp || EXP) : [] }
         : action === "get-reglages" ? { ok: true, reglages: { notif_email_on: true, notif_email_to: "x@example.com", recap_8h_on: true, recap_whatsapp_on: false, recap_whatsapp_heure: "07:30" } }
         : { ok: true, items: [] };
       return r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(out) });
@@ -176,7 +178,7 @@ for (const [w, h] of [[390, 844], [375, 667]]) {
       assert.deepEqual(v.mode, ["Ponctuelle", "Du mois*"]);
       assert.equal(v.month, "Novembre 2026");
       assert.equal(v.hint, "Lignes habituelles");
-      assert.deepEqual(v.names, ["Fouzia", "Nader", "Khalid", "Youssef · Ramassage des ordures", "Jardin · Frère de Khalid", "Citerne", "Saidia · Ménage d’appoint si besoin"]);
+      assert.deepEqual(v.names, ["Fouzia", "Nadera", "Khalid", "Youssef · Ramassage des ordures", "Jardin · Frère de Khalid", "Citerne", "Saidia · Ménage d’appoint si besoin"]);
       assert.deepEqual(v.vals, ["3 000", "3 600", "3 500", "500", "300", "0", "200"]);
       assert.ok(v.dev.every((d) => d === "MAD*|€"), v.dev.join(","));
       assert.deepEqual(v.tot, ["Total MAD11 100 MAD"]);
@@ -199,7 +201,7 @@ for (const [w, h] of [[390, 844], [375, 667]]) {
         const saves = P.posts.filter((b) => b.action === "save-depense").map((b) => b.depense);
         assert.deepEqual(saves.map((d) => d.id), ["m-2026-11-nader", "m-2026-11-khalid", "m-2026-11-youssef", "m-2026-11-jardin", "m-2026-11-citerne"]);
         assert.deepEqual(saves.map((d) => [d.categorie, d.detail, d.montant_dh, d.montant_eur, d.devise_saisie, d.date]), [
-          ["salaires", "Nader", 3600, 360, "dh", "2026-11-01"], ["salaires", "Khalid", 3500, 350, "dh", "2026-11-01"],
+          ["salaires", "Nadera", 3600, 360, "dh", "2026-11-01"], ["salaires", "Khalid", 3500, 350, "dh", "2026-11-01"],
           ["ordures", "Youssef", 500, 50, "dh", "2026-11-01"], ["jardinier", "Frère de Khalid", 300, 30, "dh", "2026-11-01"],
           ["citerne", "", 250, 25, "eur", "2026-11-01"],
         ]);
@@ -275,6 +277,18 @@ test("Dépenses sans mois : Ponctuelle datée du jour, « Du mois » sur le mois
     await P.page.click("[data-mode=mois]");
     await P.page.locator("[data-month]").waitFor();
     assert.equal(await P.page.textContent(".month h2"), "Novembre 2026");
+    assert.deepEqual(P.errors, []);
+  } finally { await P.ctx.close(); }
+});
+
+test("Nadera : écriture enregistrée avant le 29/11 (détail « Nader », clé nader) affichée « Nadera » dans Stats Dépenses", async () => {
+  const exp = [{ id: "m-2026-11-nader", date: "2026-11-01", categorie: "salaires", detail: "Nader", montant_dh: 3500, montant_eur: 350, devise_saisie: "dh", facture_url: "" }];
+  const P = await open(390, 844, "/admin/stats.html?test=1&vue=depenses", { exp });
+  try {
+    await P.page.locator(".eline").first().waitFor();
+    assert.deepEqual(await texts(P.page, ".eline .ttl"), ["Salaires · Nadera"]);
+    assert.equal(await P.page.locator(".eline").first().getAttribute("href"), "depense.html?id=m-2026-11-nader");
+    assert.ok(await P.page.evaluate(() => !/\bNader\b/.test(document.body.innerText)), "plus aucun « Nader » affiché");
     assert.deepEqual(P.errors, []);
   } finally { await P.ctx.close(); }
 });

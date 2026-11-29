@@ -11,7 +11,7 @@
   --serif: "Playfair Display", "Times New Roman", serif;
   --sans: "Inter", system-ui, -apple-system, sans-serif;
   --header: 46px;
-  --nav-bar: 52px;
+  --nav-bar: 60px;
   --nav: calc(var(--nav-bar) + env(safe-area-inset-bottom, 0px));
 }
 
@@ -274,43 +274,9 @@ form .primary { margin-top: 4px; }
 
 .soon { color: var(--muted); font-size: 15px; }
 
-.gate {
-  min-height: 100vh; display: grid; align-content: center; justify-items: center;
-  padding: 24px; text-align: center; gap: 8px;
-}
-.gate h1 { font-size: 1.7rem; }
-.gate .lead { color: var(--muted); font-size: 14px; margin-bottom: 10px; }
-.gate .primary, .gate .ghost { width: min(320px, 100%); }
-.gate .primary[hidden], .gate .ghost[hidden] { display: none; }
-.google-slot { display: flex; justify-content: center; width: min(320px, 100%); min-height: 0; }
-.google-slot:empty { display: none; }
 body.is-locked > :not([data-gate]):not(script) { display: none !important; }
 .signout { margin-top: 12px; width: auto; padding: 0 16px; }
-
-.bottom-nav {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
-  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
-  height: var(--nav); width: 100%; margin: 0; transform: none;
-  background: var(--paper); border-top: 1px solid var(--line);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-}
-.bottom-nav.is-keyboard { display: none; }
-.bottom-nav a {
-  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 2px; min-width: 0; text-decoration: none; color: var(--muted);
-  font-size: 10px; font-weight: 500; letter-spacing: -0.03em; line-height: 1; white-space: nowrap;
-}
-.bottom-nav svg { width: 18px; height: 18px; display: block; }
-.bottom-nav .stroke { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
-.bottom-nav a[aria-current="location"] { color: var(--terracotta); }
-.bottom-nav a[aria-current="location"]::before {
-  content: ""; position: absolute; top: 0; left: 18%; right: 18%; height: 2px; background: var(--gold); border-radius: 2px;
-}
-.bottom-nav a.has-dot::after {
-  content: ""; position: absolute; top: 6px; left: 50%; margin-left: 7px;
-  width: 6px; height: 6px; border-radius: 50%; background: var(--terracotta);
-}
-body.is-locked .bottom-nav { display: none; }
+/* Connexion v1c and bottom bar: see « Base commune admin v2 » at the end. */
 
 .filters { display: flex; gap: 6px; min-width: 0; }
 .filters button {
@@ -825,3 +791,186 @@ input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), select, t
 /* Séjours: « Importer depuis Gmail » (2026-11-27, same look as the other buttons). */
 .import-row { display: grid; gap: 6px; margin: 0 0 14px; }
 .import-row [data-import] { width: 100%; }
+
+/* ================================================================
+   Base commune admin v2 — « Pisé & Palmeraie », variante outil de
+   travail (maquettes admin validées, 28–29/11/2026). Polices locales
+   (mêmes fichiers que guest/systeme), 7 couleurs, barre du bas.
+   Écrans refaits : body.zen. Les autres écrans gardent leur style,
+   seule la barre du bas est commune.
+   ================================================================ */
+@font-face { font-family: "Cardo"; src: url("../../guest/systeme/fonts/Cardo-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Cardo"; src: url("../../guest/systeme/fonts/Cardo-Italic.ttf") format("truetype"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "DM Sans"; src: url("../../guest/systeme/fonts/DMSans-var.ttf") format("truetype"); font-weight: 100 1000; font-style: normal; font-display: swap; }
+:root {
+  --chaux: #F5EFE6; --lin: #FBF8F3; --sable: #E4D8C6; --pise: #9C4F33;
+  --palmeraie: #2F3B2F; --encre: #231F1B; --taupe: #73685D;
+  --pise-08: rgba(156, 79, 51, .08); --pise-15: rgba(156, 79, 51, .15); --pise-55: rgba(156, 79, 51, .55);
+  --palm-08: rgba(47, 59, 47, .08); --palm-15: rgba(47, 59, 47, .15); --palm-55: rgba(47, 59, 47, .55);
+  --z-serif: "Cardo", Georgia, serif;
+  --z-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --z-line: 1px solid var(--sable);
+  --z-r: 6px;
+}
+body.zen {
+  --serif: var(--z-serif); --sans: var(--z-sans);
+  background: var(--chaux); color: var(--encre);
+  font: 400 14px/1.4 var(--z-sans);
+  font-variant-numeric: tabular-nums;
+}
+body.zen :focus-visible { outline: 2px solid var(--pise); outline-offset: 2px; }
+.zen .card { background: var(--lin); border: var(--z-line); border-radius: var(--z-r); }
+.zen .label { font: 500 12px/1 var(--z-sans); letter-spacing: .1em; text-transform: uppercase; color: var(--taupe); }
+.zen .ico { width: 20px; height: 20px; flex: none; display: inline-block; }
+.zen .num { font-variant-numeric: tabular-nums lining-nums; }
+
+/* Barre du bas (toutes les pages admin) : 5 cases, lin, filet sable,
+   case active encre + filet pisé 2 px, pastille pisé chiffrée sur Demandes. */
+.bottom-nav {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+  height: var(--nav); width: 100%; margin: 0;
+  background: var(--lin); border-top: 1px solid var(--sable);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  font-variant-numeric: tabular-nums;
+}
+.bottom-nav.is-keyboard { display: none; }
+.bottom-nav a {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 4px; min-width: 0; height: var(--nav-bar); text-decoration: none; color: var(--taupe);
+  font: 500 12px/1 var(--z-sans); letter-spacing: 0; white-space: nowrap;
+}
+.bottom-nav svg { width: 20px; height: 20px; display: block; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.bottom-nav a[aria-current] { color: var(--encre); }
+.bottom-nav a[aria-current]::before { content: ""; position: absolute; top: -1px; left: 22%; right: 22%; height: 2px; background: var(--pise); }
+.bottom-nav .dot {
+  position: absolute; top: 8px; left: calc(50% + 8px); min-width: 16px; height: 16px; padding: 0 4px;
+  border-radius: 8px; background: var(--pise); color: var(--lin); font: 600 12px/16px var(--z-sans); text-align: center;
+}
+.bottom-nav a:not(.has-dot) .dot { display: none; }
+body.is-locked .bottom-nav { display: none; }
+
+/* Connexion v1c (index.html et pages ouvertes sans session) */
+body[data-page="gate"], body.is-locked { background: var(--palmeraie); overflow: hidden; }
+.gate {
+  position: relative; min-height: 100vh; min-height: 100dvh;
+  display: flex; flex-direction: column; justify-content: flex-end;
+  isolation: isolate; overflow: hidden; color: var(--chaux);
+  font-family: var(--z-sans); -webkit-font-smoothing: antialiased; text-align: center;
+}
+.gate-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 54% 50%; z-index: -2; }
+.gate-veil {
+  position: absolute; inset: 0; z-index: -1;
+  background:
+    linear-gradient(180deg, rgba(35, 31, 27, 0) 0%, rgba(35, 31, 27, 0) 40%, rgba(35, 31, 27, .30) 52%, rgba(35, 31, 27, .62) 60%, rgba(35, 31, 27, .74) 66%, rgba(35, 31, 27, .78) 80%, rgba(35, 31, 27, .82) 100%),
+    rgba(35, 31, 27, .10);
+}
+.gate-content { display: flex; flex-direction: column; align-items: center; padding: 0 24px calc(64px + env(safe-area-inset-bottom, 0px)); }
+.gate .gate-brand { margin: 0; font: 400 40px/1.1 var(--z-serif); letter-spacing: .01em; color: var(--lin); white-space: nowrap; }
+.gate-kicker { margin: 10px 0 0; font-size: 12px; font-weight: 500; letter-spacing: .22em; text-transform: uppercase; color: var(--sable); white-space: nowrap; padding-left: .22em; }
+.gate-rule { display: block; width: 32px; height: 1px; margin: 26px 0 18px; background: rgba(228, 216, 198, .55); }
+.gate-lead { margin: 0 0 22px; font-size: 15px; line-height: 1.4; color: var(--chaux); white-space: nowrap; }
+/* The visible button is the v1c one; the official Google button (same
+   flow, same OAuth client) is laid over it, transparent, so a tap opens
+   the usual Google sign-in. */
+.gate-btn-wrap { position: relative; width: 100%; max-width: 290px; }
+.gate-google {
+  display: inline-flex; align-items: center; justify-content: center; gap: 12px;
+  width: 100%; height: 48px; padding: 0 20px;
+  border: 1px solid var(--sable); border-radius: var(--z-r); background: var(--lin); color: var(--encre);
+  font: 500 15px/1 var(--z-sans); white-space: nowrap; cursor: pointer;
+}
+.gate-google:hover { background: var(--chaux); }
+.gate-google:focus-visible { outline: 2px solid var(--lin); outline-offset: 3px; }
+.gate-google .g-icon { flex: none; }
+.gate .google-slot { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; opacity: .01; }
+.gate .google-slot:empty { display: none; }
+.gate-test {
+  margin-top: 10px; min-height: 44px; padding: 0 16px; border: 0; background: none;
+  color: var(--sable); font: 500 13px/1 var(--z-sans); text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+.gate-test[hidden] { display: none; }
+.gate .note {
+  min-height: 18px; margin: 14px 0 0; max-width: 340px;
+  font-size: 12.5px; line-height: 18px; font-weight: 500; color: var(--chaux); text-wrap: balance;
+}
+.gate .note:empty { visibility: hidden; }
+
+/* ---------- Aujourd'hui v2 (maquette admin/v2, validée 28/11 19 h 50) ---------- */
+body.page-today.zen { padding-bottom: 0; }
+.zen .app { width: 100%; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; background: var(--chaux); }
+.today-v2 { flex: 1; display: flex; flex-direction: column; gap: 18px; padding: 8px 20px calc(24px + var(--nav)); width: 100%; max-width: 520px; margin: 0 auto; }
+.today-v2 .top { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; padding-top: 4px; }
+.today-v2 .top h1 { font: 400 30px/1.05 var(--z-serif); letter-spacing: 0; white-space: nowrap; margin: 0; }
+@media (max-height: 699px) { .today-v2 .top h1 { font-size: 28px; } }
+.today-v2 .top p { font: 400 13px/1.3 var(--z-sans); color: var(--taupe); margin-top: 3px; white-space: nowrap; }
+/* « Actualiser » (fraîcheur, décision du 27/11) : à la place du badge
+   « Exemple » de la maquette, absent en production. */
+.today-v2 .sync { display: flex; align-items: center; padding: 0; margin: 0; }
+.today-v2 .sync [data-stamp] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+.today-v2 .sync button {
+  position: relative; height: 28px; padding: 0 10px; border: var(--z-line); border-radius: 14px; background: var(--lin);
+  font: 500 12px/1 var(--z-sans); color: var(--taupe); white-space: nowrap; cursor: pointer;
+  text-decoration: none; min-height: 0; margin: 0;
+}
+.today-v2 .sync button::after { content: ""; position: absolute; inset: -8px -2px; }
+.today-v2 .sync button:disabled { opacity: .55; }
+.today-v2 .chips { display: flex; gap: 8px; }
+.today-v2 .chips button {
+  position: relative; height: 36px; padding: 0 12px; border: var(--z-line); border-radius: 18px; background: var(--lin);
+  font: 500 13px/1 var(--z-sans); color: var(--encre); white-space: nowrap; cursor: pointer;
+}
+.today-v2 .chips button::after { content: ""; position: absolute; inset: -4px 0; }
+.today-v2 .chips button[aria-pressed="true"] { border-color: var(--encre); background: var(--encre); color: var(--lin); }
+.today-v2 .pill {
+  display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 0 0 14px; border-radius: 22px;
+  background: var(--lin); border: var(--z-line); font: 500 14px/1 var(--z-sans); color: var(--encre); text-decoration: none; white-space: nowrap;
+}
+.today-v2 .pill[hidden] { display: none; }
+.today-v2 .pill .dotp { width: 8px; height: 8px; border-radius: 50%; background: var(--pise); flex: none; }
+.today-v2 .pill .chev { margin-left: auto; display: grid; place-items: center; width: 44px; height: 44px; color: var(--pise); }
+.today-v2 .pill .ico { width: 18px; height: 18px; }
+.today-v2 .block2 { display: flex; flex-direction: column; gap: 12px; }
+.today-v2 .sec { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.today-v2 .sec h2 { font: 400 20px/1.15 var(--z-serif); letter-spacing: 0; white-space: nowrap; margin: 0; }
+.today-v2 .moves { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.today-v2 .mv { padding: 14px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.today-v2 .mv .hd { display: flex; align-items: center; gap: 6px; color: var(--taupe); margin-bottom: 6px; }
+.today-v2 .mv .hd .ico { width: 18px; height: 18px; }
+.today-v2 .mv strong { font: 400 20px/1.15 var(--z-serif); white-space: nowrap; overflow: hidden; }
+.today-v2 .mv .meta { font: 400 13px/1.35 var(--z-sans); color: var(--taupe); white-space: nowrap; overflow: hidden; }
+.today-v2 .btn {
+  display: block; width: 100%; height: 44px; margin-top: 12px; border-radius: 22px; background: var(--palmeraie); color: var(--lin);
+  font: 500 14px/44px var(--z-sans); text-align: center; text-decoration: none; white-space: nowrap; position: relative;
+}
+.today-v2 .btn.ghost { background: var(--lin); border: var(--z-line); color: var(--encre); line-height: 42px; }
+.today-v2 .mv .none { color: var(--taupe); font: 400 14px/1.4 var(--z-sans); padding: 18px 0 4px; text-align: center; white-space: nowrap; }
+.today-v2 .more {
+  display: flex; align-items: center; gap: 8px; min-height: 44px; font: 400 13px/1.3 var(--z-sans); color: var(--taupe);
+  text-decoration: none; white-space: nowrap; overflow: hidden;
+}
+.today-v2 .more[hidden] { display: none; }
+.today-v2 .more .ico { color: var(--pise); }
+.today-v2 .more b { font-weight: 500; color: var(--encre); }
+.today-v2 .more [data-more-text] { overflow: hidden; min-width: 0; }
+.today-v2 .wnav { display: flex; align-items: center; }
+.today-v2 .wnav span { font: 500 13px/1 var(--z-sans); color: var(--taupe); margin-right: 4px; white-space: nowrap; }
+.today-v2 .wnav button { width: 44px; height: 44px; display: grid; place-items: center; color: var(--encre); margin: -8px -8px -8px 0; border: 0; background: none; padding: 0; cursor: pointer; }
+.today-v2 .wkc { padding: 12px 12px 14px; }
+.today-v2 .g { display: grid; grid-template-columns: 66px repeat(14, minmax(0, 1fr)); column-gap: 0; row-gap: 8px; align-items: center; }
+.today-v2 .g .lab { font: 500 13px/1.1 var(--z-sans); color: var(--encre); grid-column: 1; white-space: nowrap; }
+.today-v2 .g .lab small { display: block; font: 400 12px/1.2 var(--z-sans); color: var(--taupe); }
+.today-v2 .g .dh { grid-row: 1; text-align: center; font: 400 12px/1 var(--z-sans); color: var(--taupe); display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.today-v2 .g .dh b { font: 500 14px/22px var(--z-sans); color: var(--encre); min-width: 24px; border-radius: 12px; }
+.today-v2 .g .dh.t b { background: var(--pise); color: var(--lin); }
+.today-v2 .g .track { grid-column: 2 / 16; height: 26px; border-radius: 5px; background: var(--palm-08); }
+.today-v2 .g .bar {
+  height: 26px; border-radius: 5px; background: var(--palmeraie); color: var(--lin); font: 500 12px/26px var(--z-sans);
+  padding: 0 5px; white-space: nowrap; overflow: hidden; margin: 0 1px; text-decoration: none; min-width: 0; position: relative; z-index: 1;
+}
+.today-v2 .g .bar.air { background: var(--palm-55); }
+.today-v2 .g .bar.todo { background: repeating-linear-gradient(135deg, var(--sable) 0 5px, var(--lin) 5px 9px); color: var(--taupe); border: 1px dashed var(--taupe); line-height: 24px; }
+.today-v2 .g .bar.off { background: none; border: 1px dashed var(--sable); color: var(--taupe); font-weight: 400; text-align: center; padding: 0; line-height: 24px; }
+.today-v2 .wtot { display: flex; justify-content: space-between; align-items: baseline; margin-top: 12px; padding-top: 12px; border-top: var(--z-line); font: 400 13px/1.3 var(--z-sans); color: var(--taupe); white-space: nowrap; }
+.today-v2 .wtot b { font: 500 14px/1 var(--z-sans); color: var(--encre); }
+body.page-today.zen .load-error { width: auto; margin: 8px 20px 0; padding: 0; font: 400 13px/1.35 var(--z-sans); color: var(--pise); }

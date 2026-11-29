@@ -66,12 +66,14 @@
     window.location.href = "index.html";
   }
 
+  // Barre du bas des maquettes admin validées (pictos trait 1,3 : maison,
+  // listes, calendrier, histogramme, soleil). Libellés inchangés.
   var ICONS = {
-    aujourdhui: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3.5v3M16 3.5v3"/>',
-    demandes: '<path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><path d="M9 3.5h6v4H9z"/><path d="M9 12h6M9 16h4"/>',
-    sejours: '<path d="M4 11.2 12 4l8 7.2"/><path d="M7 10.5V20h10v-9.5"/>',
-    stats: '<path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M3 20h18"/>',
-    reglages: '<path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="2.1"/><circle cx="15" cy="12" r="2.1"/><circle cx="10" cy="17" r="2.1"/>'
+    aujourdhui: '<path d="M4 10.6 12 4l8 6.6V20a1 1 0 0 1-1 1h-4.4v-5.6H9.4V21H5a1 1 0 0 1-1-1z"/>',
+    demandes: '<rect x="5" y="4.6" width="14" height="16.4" rx="1.8"/><path d="M9 3.4h6v2.6H9z"/><path d="m8.6 11.6 1.4 1.4 2.6-2.6M14 12h1.6M8.6 16.6h6.8"/>',
+    sejours: '<rect x="4" y="5.5" width="16" height="14.5" rx="1.6"/><path d="M8 3.6v3.6M16 3.6v3.6M4 10h16"/>',
+    stats: '<path d="M4 20h16"/><path d="M6.5 17v-5M10.5 17V8M14.5 17v-7M18.5 17V5"/>',
+    reglages: '<circle cx="12" cy="12" r="2.8"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4 18 18M6 18l1.6-1.6M16.4 7.6 18 6"/>'
   };
   var TABS = [
     ["aujourdhui", "aujourdhui.html", "Aujourd’hui"],
@@ -81,16 +83,27 @@
     ["reglages", "reglages.html", "Réglages"]
   ];
 
+  // Connexion v1c (maquettes/admin/connexion-v1c). Same markup as
+  // index.html, also shown on any admin page opened without a session.
+  var G_ICON = '<svg class="g-icon" viewBox="0 0 48 48" width="18" height="18" aria-hidden="true">'
+    + '<path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>'
+    + '<path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>'
+    + '<path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>'
+    + '<path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
   function gateHtml() {
-    return '<div class="gate" data-gate>'
-      + '<p class="logo">Villa Zen’O<small>Administration</small></p>'
-      + '<h1>Espace de Mehdi</h1>'
-      + '<p class="lead">Connexion réservée à Mehdi et Jedy.</p>'
-      + '<div class="google-slot" data-google-slot></div>'
-      + '<button type="button" class="primary" data-google>Continuer avec Google</button>'
-      + (TEST_ALLOWED ? '<button type="button" class="ghost" data-test>Mode test</button>' : '')
+    return '<main class="gate" data-gate>'
+      + '<img class="gate-photo" src="img/villa-pise-jacuzzi.webp" alt="" width="2048" height="1536" decoding="async">'
+      + '<div class="gate-veil" aria-hidden="true"></div>'
+      + '<section class="gate-content" aria-labelledby="gate-title">'
+      + '<h1 id="gate-title" class="gate-brand">Villa Zen’O</h1>'
+      + '<p class="gate-kicker">Administration</p>'
+      + '<span class="gate-rule" aria-hidden="true"></span>'
+      + '<p class="gate-lead">Accès réservé</p>'
+      + '<div class="gate-btn-wrap"><button type="button" class="gate-google" data-google>' + G_ICON + '<span>Se connecter avec Google</span></button>'
+      + '<div class="google-slot" data-google-slot></div></div>'
+      + (TEST_ALLOWED ? '<button type="button" class="gate-test" data-test>Mode test</button>' : '')
       + '<p class="note" data-gate-note role="status" aria-live="polite"></p>'
-      + '</div>';
+      + '</section></main>';
   }
 
   function loadGis(done) {
@@ -140,7 +153,7 @@
       slot = document.createElement("div");
       slot.className = "google-slot";
       slot.setAttribute("data-google-slot", "");
-      google.parentNode.insertBefore(slot, google);
+      google.parentNode.insertBefore(slot, google.nextSibling);
     }
     if (google) google.addEventListener("click", function () {
       if (!GOOGLE_CLIENT_ID) {
@@ -181,12 +194,13 @@
           ready = true;
         }
         if (slot && !slot.hasChildNodes()) {
-          var width = Math.min(320, Math.max(200, (slot.parentNode && slot.parentNode.clientWidth ? slot.parentNode.clientWidth - 48 : 320)));
+          // Laid over the v1c button (transparent, see admin.css): same
+          // size, so the tap opens the usual Google sign-in.
+          var width = Math.min(400, Math.max(200, Math.round(slot.clientWidth || (slot.parentNode && slot.parentNode.clientWidth) || 290)));
           window.google.accounts.id.renderButton(slot, {
-            type: "standard", theme: "outline", size: "large", shape: "pill",
-            text: "continue_with", logo_alignment: "left", locale: "fr", width: width
+            type: "standard", theme: "outline", size: "large", shape: "rectangular",
+            text: "signin_with", logo_alignment: "center", locale: "fr", width: width
           });
-          if (google) google.hidden = true;
           if (note && note.textContent === "Chargement de Google…") note.textContent = "";
         }
       });
@@ -212,14 +226,27 @@
     return 0;
   }
 
+  // « N demandes à confirmer »: one number for the Aujourd'hui pill and
+  // the Demandes badge of the bottom bar.
+  function setConfirmer(count) {
+    count = Math.max(0, Number(count) || 0);
+    try { sessionStorage.setItem("vz.admin.confirmer", String(count)); } catch (e) {}
+    var link = document.querySelector("[data-nav='demandes']");
+    if (!link) return;
+    link.classList.toggle("has-dot", count > 0);
+    var badge = link.querySelector("[data-nav-count]");
+    if (badge) badge.textContent = count > 0 ? String(count) : "";
+  }
+
   function paintNav() {
     var tab = document.body.getAttribute("data-tab") || "";
     var html = '<nav class="bottom-nav" aria-label="Administration">' + TABS.map(function (item) {
       var current = item[0] === tab ? ' aria-current="location"' : "";
-      var dot = item[0] === "demandes" && confirmerCount() > 0 ? " has-dot" : "";
-      return '<a href="' + item[1] + '"' + current + ' class="' + dot + '" data-nav="' + item[0] + '">'
-        + '<svg viewBox="0 0 24 24" aria-hidden="true"><g class="stroke">' + ICONS[item[0]] + '</g></svg>'
-        + item[2] + '</a>';
+      var count = item[0] === "demandes" ? confirmerCount() : 0;
+      return '<a href="' + item[1] + '"' + current + ' class="' + (count > 0 ? "has-dot" : "") + '" data-nav="' + item[0] + '">'
+        + '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[item[0]] + '</svg>'
+        + (item[0] === "demandes" ? '<span class="dot" data-nav-count>' + (count > 0 ? count : "") + '</span>' : "")
+        + '<span>' + item[2] + '</span></a>';
     }).join("") + "</nav>";
     document.body.insertAdjacentHTML("beforeend", html);
     var nav = document.querySelector(".bottom-nav");
@@ -580,6 +607,7 @@
     api: { get: apiGet, post: apiPost },
     showError: showError,
     loadError: loadError,
+    setConfirmer: setConfirmer,
     demandeFromApi: demandeFromApi,
     frenchLabel: frenchLabel,
     serviceLabel: serviceLabel,

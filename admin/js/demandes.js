@@ -229,9 +229,8 @@
       patches[item.id] = { status: item.status, offert: !!item.offert };
       try { sessionStorage.setItem(STORE, JSON.stringify(patches)); } catch (e) {}
       var count = toConfirm(allItems()).length;
-      try { sessionStorage.setItem("vz.admin.confirmer", String(count)); } catch (e2) {}
-      var link = document.querySelector("[data-nav='demandes']");
-      if (link) link.classList.toggle("has-dot", count > 0);
+      if (shell.setConfirmer) shell.setConfirmer(count);
+      else try { sessionStorage.setItem("vz.admin.confirmer", String(count)); } catch (e2) {}
       if (shell.invalidate) shell.invalidate("demandes");
       if (root) paint(root);
     });
@@ -315,7 +314,8 @@
       }).join("");
     }
     list.innerHTML = html;
-    try { sessionStorage.setItem("vz.admin.confirmer", String(waiting.length)); } catch (e) {}
+    if (shell.setConfirmer) shell.setConfirmer(waiting.length);
+    else try { sessionStorage.setItem("vz.admin.confirmer", String(waiting.length)); } catch (e) {}
   }
   function findItem(id) {
     var found = null;

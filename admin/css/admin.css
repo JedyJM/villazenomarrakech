@@ -876,6 +876,9 @@ body.page-sejours.zen .load-error { font: 400 13px/1.35 var(--z-sans); color: va
    [Envoyer le lien | Copier 44 px | Modifier]. Prolonger / Désactiver /
    Annuler : page « Modifier la réservation ». */
 body.page-fiche.zen, body.page-resa.zen { padding-bottom: calc(var(--nav) + 14px); }
+/* Saisie au clavier (iPhone) : place sous le formulaire pour remonter le
+   champ actif au-dessus du clavier ; retirée à la fermeture du clavier. */
+body.page-resa.zen.is-typing { padding-bottom: calc(var(--nav) + 50vh); }
 .zen .top-v2 { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; min-height: 44px; }
 .zen .top-v2 .back { justify-self: start; }
 .zen .top-v2 .back { display: inline-flex; align-items: center; gap: 2px; height: 44px; padding: 0 4px 0 0; margin: 0 0 0 -4px; font: 500 13px/1 var(--z-sans); color: var(--taupe); text-decoration: none; white-space: nowrap; flex: none; }

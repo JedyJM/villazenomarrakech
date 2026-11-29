@@ -816,12 +816,11 @@ test("A1 create a stay: guest link works with the prefilled guest count", NEEDS_
   // Nouvelle réservation (resa-A-ajuste) : sélecteur des trois biens, Zen'O par défaut.
   await A.page.locator("[data-bien][aria-pressed='true']").waitFor({ timeout: 30000 });
   assert.deepEqual(await A.page.locator("[data-bien]").evaluateAll((els) => els.map((e) => e.textContent.trim() + (e.getAttribute("aria-pressed") === "true" ? "*" : ""))), ["Villa Zen’O*", "M avenue", "Villa la tour"]);
-  assert.deepEqual(await A.page.locator("[data-face='arrivalTime'], [data-face='departureTime']").allTextContents(), ["Facultatif", "Facultatif"], "heures facultatives");
+  assert.equal(await A.page.locator("[name='arrivalTime'], [name='departureTime']").count(), 0, "cases Arrivée à / Départ à retirées (Jedy 29/11 20:26)");
   await A.page.fill("[name='nom']", NOM_CREATION);
   await A.page.fill("[name='telephone']", "+33 6 00 00 00 11");
   await setField(A.page, "[name='arrival']", "2028-11-10");
   await setField(A.page, "[name='departure']", "2028-11-14");
-  await setField(A.page, "[name='arrivalTime']", "16:30");
   await A.page.click("[data-source='Direct']");
   await A.page.click("[data-guests-toggle]");
   await A.page.click("[data-step='kids4to11'][data-dir='1']");
@@ -832,7 +831,7 @@ test("A1 create a stay: guest link works with the prefilled guest count", NEEDS_
   await A.page.waitForURL(/(sejour|email)\.html\?id=/, { timeout: 30000 });
   const id = new URL(A.page.url()).searchParams.get("id");
   const created = (await adminGet({ action: "stays" })).stays.find((x) => x.id === id);
-  assert.deepEqual([created.nom, created.arrival, created.departure, created.arrivalTime, created.departureTime || ""], [NOM_CREATION, "2028-11-10", "2028-11-14", "16:30", ""], "heure d'arrivée enregistrée, départ laissé vide");
+  assert.deepEqual([created.nom, created.arrival, created.departure, created.arrivalTime || "", created.departureTime || ""], [NOM_CREATION, "2028-11-10", "2028-11-14", "", ""], "heures envoyées vides");
   await A.page.goto(origin + "/admin/sejour.html?id=" + id);
   // Fiche v2: the guest link is in « Envoyer le lien » (wa.me text).
   await A.page.locator("[data-wa][href]").waitFor({ timeout: 30000 });
@@ -1282,18 +1281,18 @@ test("E6 Modifier la réservation v1: préremplie, Enregistrer, Désactiver, 3 b
   await page.goto(origin + "/admin/modifier.html?id=" + s.id);
   await page.locator("[data-acts]:not([hidden])").waitFor({ timeout: 30000 });
   assert.equal(await page.locator("main h1").innerText(), "Modifier la réservation");
-  assert.deepEqual([await page.inputValue("[name='nom']"), await page.inputValue("[name='arrival']"), await page.inputValue("[name='departure']"), await page.inputValue("[name='arrivalTime']")], [NOM_CREATION, "2028-11-10", "2028-11-14", "16:30"], "préremplie");
+  assert.deepEqual([await page.inputValue("[name='nom']"), await page.inputValue("[name='arrival']"), await page.inputValue("[name='departure']")], [NOM_CREATION, "2028-11-10", "2028-11-14"], "préremplie");
   const rects = await page.locator(".acts-row button").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [e.textContent.trim(), Math.round(r.width * 10) / 10, Math.round(r.height)]; }));
   assert.deepEqual(rects.map((r) => r[0]), ["Prolonger", "Désactiver", "Annuler le séjour"]);
   assert.ok(rects.every((r) => r[1] === rects[0][1] && r[2] === 44), "même taille, 44 px : " + JSON.stringify(rects));
   assert.deepEqual(await page.evaluate(oneLineIn, "main h1, main .back span, main label, main .val, main .btn-save, main .acts-row button, main [data-link-ctx]"), []);
   await shot(page, "E6-01-modifier");
-  // Enregistrer : heure de départ ajoutée, gardée partout.
-  await setField(page, "[name='departureTime']", "11:00");
+  // Enregistrer : note ajoutée, dates gardées, aucune heure.
+  await page.fill("[name='notes']", "Note e2e");
   await page.click("[data-save]");
   await page.locator(".form-ok").waitFor({ timeout: 30000 });
   let row = (await adminGet({ action: "stays" })).stays.find((x) => x.id === s.id);
-  assert.deepEqual([row.departureTime, row.arrival, row.departure], ["11:00", "2028-11-10", "2028-11-14"]);
+  assert.deepEqual([row.departureTime || "", row.arrival, row.departure], ["", "2028-11-10", "2028-11-14"]);
   // Désactiver (sans confirmation).
   await page.goto(origin + "/admin/modifier.html?id=" + s.id);
   await page.locator("[data-acts]:not([hidden])").waitFor({ timeout: 30000 });

@@ -25,8 +25,8 @@ test("pages : polices locales, plus d'en-tête Administration ni badge Exemple, 
   assert.doesNotMatch(modifier, /data-bien=/);
   for (const html of [nouveau, modifier]) {
     assert.match(html, /<small>Tél\.<\/small>/);
-    assert.match(html, /name="arrivalTime" type="time"/);
-    assert.match(html, /name="departureTime" type="time"/);
+    // Cases « Arrivée à / Départ à » retirées (Jedy 29/11 20:26).
+    assert.doesNotMatch(html, /arrivalTime|departureTime|Arrivée à|Départ à/);
     assert.match(html, /Adultes<em>12 ans et plus<\/em>/);
     assert.match(html, /Enfants<em>4–11 ans<\/em>/);
     assert.match(html, /role="switch" aria-checked="false" aria-label="Petit-déjeuner offert"/);

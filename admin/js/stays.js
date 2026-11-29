@@ -645,6 +645,66 @@
 
   // Nouvelle réservation (resa-A-ajuste) and Modifier la réservation v1:
   // same form. existing: the stay being edited, else a new stay.
+  // iPhone keyboard (prix piscine / jacuzzi, montants, notes): while a typed
+  // field of the form has the focus, the page gets room below
+  // (body.is-typing) and the field's row (with « Offert ») is scrolled inside
+  // the visible window (visualViewport), above the keyboard and Safari's
+  // filling bar. The bottom nav is hidden while typing (shell.js). Only
+  // reacts just after the focus or a viewport resize: a manual scroll while
+  // the keyboard is open is left alone. On blur everything goes back.
+  function keepAboveKeyboard(form) {
+    var vv = window.visualViewport;
+    var GAP = 12;
+    var active = null, timer = 0, frame = 0, until = 0;
+    function typing(el) {
+      if (!el || !el.tagName) return false;
+      if (el.tagName === "TEXTAREA") return true;
+      if (el.tagName !== "INPUT") return false;
+      return !/^(hidden|checkbox|radio|button|submit|reset|file|range|image|date|time|datetime-local|month)$/i.test(el.type || "text");
+    }
+    function reveal() {
+      frame = 0;
+      if (!active || document.activeElement !== active) return;
+      var row = active.closest(".xr, .ln, .field") || active;
+      var r = row.getBoundingClientRect();
+      var top = vv ? vv.offsetTop : 0;
+      var bottom = top + (vv ? vv.height : window.innerHeight);
+      var dy = 0;
+      if (r.bottom > bottom - GAP) dy = r.bottom - (bottom - GAP);
+      if (r.top - dy < top + GAP) dy = r.top - (top + GAP);
+      if (Math.abs(dy) >= 1) window.scrollBy(0, dy);
+    }
+    function soon() {
+      if (!active || Date.now() > until) return;
+      if (!frame) frame = window.requestAnimationFrame(reveal);
+    }
+    function watch(ms) { until = Math.max(until, Date.now() + ms); soon(); }
+    form.addEventListener("focusin", function (event) {
+      if (!typing(event.target)) return;
+      window.clearTimeout(timer);
+      active = event.target;
+      document.body.classList.add("is-typing");
+      watch(1200);
+      window.setTimeout(soon, 350); // after the keyboard animation (iOS)
+    });
+    form.addEventListener("focusout", function () {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(function () {
+        var el = document.activeElement;
+        if (typing(el) && form.contains(el)) return;
+        active = null;
+        until = 0;
+        document.body.classList.remove("is-typing");
+      }, 150);
+    });
+    if (vv) {
+      vv.addEventListener("resize", function () { watch(700); });
+      vv.addEventListener("scroll", soon);
+    } else {
+      window.addEventListener("resize", function () { watch(700); });
+    }
+  }
+
   function bootForm(existing) {
     var form = document.querySelector("[data-stay-form]");
     if (!form) return;
@@ -703,8 +763,6 @@
       model.telephone = field("telephone").value.trim();
       model.arrival = field("arrival").value;
       model.departure = field("departure").value;
-      model.arrivalTime = field("arrivalTime").value;
-      model.departureTime = field("departureTime").value;
       model.notes = field("notes").value.trim();
       if (field("agency")) model.agency = field("agency").value.trim();
       model.poolDays = Number(field("poolDays").value) || 0;
@@ -811,15 +869,13 @@
       paintFaces();
     }
 
-    // Visible faces of the date / time inputs (native pickers kept).
+    // Visible faces of the date inputs (native pickers kept).
     function paintFaces() {
       form.querySelectorAll("[data-face]").forEach(function (face) {
         var name = face.getAttribute("data-face");
         var input = field(name);
         var value = input ? input.value : "";
-        var text;
-        if (name === "arrivalTime" || name === "departureTime") text = value ? value.replace(":", " h ") : "Facultatif";
-        else text = value ? calc.dayText(value, true) : "Choisir";
+        var text = value ? calc.dayText(value, true) : "Choisir";
         var node = face.firstChild && face.firstChild.nodeType === 3 ? face.firstChild : null;
         if (node) node.nodeValue = text;
         else face.insertBefore(document.createTextNode(text), face.firstChild);
@@ -904,8 +960,6 @@
       field("telephone").value = model.telephone;
       field("arrival").value = model.arrival;
       field("departure").value = model.departure;
-      field("arrivalTime").value = model.arrivalTime || "";
-      field("departureTime").value = model.departureTime || "";
       field("notes").value = model.notes || "";
       field("poolRate").value = rateText(model.poolRate);
       field("jacuzziRate").value = rateText(model.jacuzziRate);
@@ -1037,6 +1091,7 @@
       // A typed 0 stays visible (free stay); empty stays empty.
       event.target.value = typed !== "" && !calc.cents(typed) ? "0" : amountText(calc.cents(event.target.value));
     });
+    keepAboveKeyboard(form);
     // Field to scroll to and focus for a validation message.
     function badField(message) {
       var names = {

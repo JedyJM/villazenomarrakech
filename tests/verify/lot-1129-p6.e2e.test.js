@@ -184,7 +184,7 @@ for (const [w, h] of [[390, 844], [375, 667]]) {
       assert.equal(v.h1, "Modifier la réservation");
       assert.equal(v.nom, "Léa Bernard");
       assert.equal(v.arr, day(-1));
-      assert.deepEqual(v.faces.slice(2), ["Facultatif", "Facultatif"]);
+      assert.equal(v.faces.length, 2, "dates seulement : cases Arrivée à / Départ à retirées");
       assert.equal(v.src, "Airbnb");
       assert.equal(v.guests, "2 adultes · 0 enfant");
       assert.equal(v.room.replace(/ /g, " "), "1 000,00");
@@ -269,7 +269,7 @@ test("Modifier : Annuler le séjour → confirmation en feuille du bas ; Retour 
 });
 
 for (const [w, h] of [[390, 844], [375, 667]]) {
-  test("Nouvelle réservation à " + w + "×" + h + " : resa-A-ajuste, choix du bien, heures facultatives, une ligne par texte, cibles 44 px", async () => {
+  test("Nouvelle réservation à " + w + "×" + h + " : resa-A-ajuste, choix du bien, sans heures, une ligne par texte, cibles 44 px", async () => {
     const b = newBackend();
     const A = await admin(b, w, h);
     try {
@@ -282,7 +282,7 @@ for (const [w, h] of [[390, 844], [375, 667]]) {
         pillH: Math.round(document.querySelector("[data-source]").getBoundingClientRect().height),
         guests: document.querySelector("[data-guests-text]").textContent,
         rates: [document.querySelector("[name='poolRate']").value, document.querySelector("[name='jacuzziRate']").value],
-        times: [...document.querySelectorAll("[data-face$='Time']")].map((e) => e.textContent),
+        times: document.querySelectorAll("[data-face$='Time'], [name$='Time']").length,
         acts: document.querySelectorAll("[data-acts]").length,
         hscroll: document.documentElement.scrollWidth - window.innerWidth,
         lines: (0, eval)("(" + sel.fn + ")")(sel.texts),
@@ -295,7 +295,7 @@ for (const [w, h] of [[390, 844], [375, 667]]) {
       assert.equal(v.pillH, 34, "cases de 34 px (zone tactile 44 px par ::after)");
       assert.equal(v.guests, "2 adultes · 0 enfant");
       assert.deepEqual(v.rates, ["60", "35"]);
-      assert.deepEqual(v.times, ["Facultatif", "Facultatif"]);
+      assert.equal(v.times, 0, "cases Arrivée à / Départ à retirées");
       assert.equal(v.acts, 0);
       assert.ok(v.hscroll <= 0);
       assert.deepEqual(v.lines, []);
@@ -315,7 +315,7 @@ for (const [w, h] of [[390, 844], [375, 667]]) {
   });
 }
 
-test("Nouvelle réservation Villa Zen'O : voyageurs (3 compteurs), petit-déjeuner offert, piscine Prix modifié, jacuzzi Offert, heures → Sheet", async () => {
+test("Nouvelle réservation Villa Zen'O : voyageurs (3 compteurs), petit-déjeuner offert, piscine Prix modifié, jacuzzi Offert → Sheet (heures vides)", async () => {
   const b = newBackend();
   const A = await admin(b, 390, 844);
   try {
@@ -324,8 +324,6 @@ test("Nouvelle réservation Villa Zen'O : voyageurs (3 compteurs), petit-déjeun
     await A.page.fill("[name='telephone']", "+33 6 00 00 00 41");
     await setField(A.page, "[name='arrival']", day(40));
     await setField(A.page, "[name='departure']", day(45));
-    await setField(A.page, "[name='arrivalTime']", "16:30");
-    assert.equal((await A.page.locator("[data-face='arrivalTime']").textContent()).replace(/ /g, " "), "16 h 30");
     assert.equal(await A.page.locator("[data-nights]").textContent(), "5nuits");
     await A.page.click("[data-guests-toggle]");
     await A.page.click("[data-step='kids4to11'][data-dir='1']");
@@ -349,11 +347,10 @@ test("Nouvelle réservation Villa Zen'O : voyageurs (3 compteurs), petit-déjeun
     const id = new URL(A.page.url()).searchParams.get("id");
     const r = b.stayRow(id);
     assert.deepEqual(
-      [r.nom, r.adultes, r.enfants_4_11, r.enfants_moins_4, r.offert_petit_dejeuner, r.chauffage_piscine_jours, r.chauffage_piscine_tarif_eur, r.chauffage_piscine_offert, r.chauffage_jacuzzi_jours, r.chauffage_jacuzzi_tarif_eur, r.chauffage_jacuzzi_offert, r.heure_arrivee, r.heure_depart, r.notes, r.airbnb_frais_chambre, r.bien],
-      ["Exemple Création", 2, 1, 1, true, 2, 70, false, 5, 0, true, "16:30", "", "Note d'exemple", 2450, "Villa Zen'O"]);
-    // Modifier : heure relue, préremplie.
+      [r.nom, r.adultes, r.enfants_4_11, r.enfants_moins_4, r.offert_petit_dejeuner, r.chauffage_piscine_jours, r.chauffage_piscine_tarif_eur, r.chauffage_piscine_offert, r.chauffage_jacuzzi_jours, r.chauffage_jacuzzi_tarif_eur, r.chauffage_jacuzzi_offert, r.heure_arrivee || "", r.heure_depart || "", r.notes, r.airbnb_frais_chambre, r.bien],
+      ["Exemple Création", 2, 1, 1, true, 2, 70, false, 5, 0, true, "", "", "Note d'exemple", 2450, "Villa Zen'O"]);
+    // Modifier : relu, prérempli.
     await go(A.page, "/admin/modifier.html?id=" + id, "[data-acts]:not([hidden])");
-    assert.equal(await A.page.locator("[name='arrivalTime']").inputValue(), "16:30");
     assert.equal(await A.page.locator("[data-offer='jacuzzi']").getAttribute("aria-pressed"), "true");
     assert.equal(await A.page.locator("[data-breakfast]").getAttribute("aria-checked"), "true");
   } finally { await A.ctx.close(); }

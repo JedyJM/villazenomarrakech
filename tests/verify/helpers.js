@@ -54,6 +54,10 @@ async function phone(origin, backend, opts) {
     if (url.startsWith("https://script.google.com/macros/")) return backend.route(route);
     if (url.startsWith("https://wa.me/") || url.startsWith("https://api.whatsapp.com/")) {
       wa.push(url);
+      // 204 = no navigation: like the WhatsApp app taking the wa.me link,
+      // the portal page stays (same tab since 29/11). opts.waPage (verify):
+      // a real wa.me page instead, as when the app does not take the link.
+      if (!opts.waPage) return route.fulfill({ status: 204, body: "" });
       return route.fulfill({ status: 200, contentType: "text/html", body: "<html><body>wa.me (test)</body></html>" });
     }
     return route.abort();

@@ -241,7 +241,7 @@ test("Accueil (maquette accueil-plume) : en-tête, 8 tuiles + 2 cartes dans l'or
 
 test("Restauration (maquettes restauration*.html) : pictos copiés tels quels, textes de la maquette, crochets de requests.js conservés", () => {
   const html = read("guest/restauration.html");
-  assert.match(html, /<link rel="stylesheet" href="systeme\/zeno\.css\?v=[0-9a-z]+">\n<link rel="stylesheet" href="systeme\/zeno-barre\.css\?v=[0-9a-z]+">\n<link rel="stylesheet" href="systeme\/restauration\.css\?v=[0-9a-z]+">\n<link rel="stylesheet" href="systeme\/shell\.css\?v=[0-9a-z]+">/);
+  assert.match(html, /<link rel="stylesheet" href="systeme\/zeno\.css\?v=[0-9a-z]+">\n<link rel="stylesheet" href="systeme\/zeno-barre\.css\?v=[0-9a-z]+">\n<link rel="stylesheet" href="systeme\/restauration\.css\?v=[0-9a-z]+">\n<link rel="stylesheet" href="systeme\/confirmation\.css\?v=[0-9a-z]+">\n<link rel="stylesheet" href="systeme\/shell\.css\?v=[0-9a-z]+">/);
   assert.match(read("guest/systeme/zeno.css"), /^\/\* Villa Zen'O — Direction « Pisé & Palmeraie » \(maquette, étape 1\)\. Copie à l'identique de site\/zeno\.css @7062313/);
   // Onglets : nom, picto, fenêtres réelles des heures (requests.js : 7 h–11 h 30, 12 h–15 h 30, 19 h–21 h).
   const tabs = [...html.matchAll(/<button type="button" class="meal-tab" role="tab" data-meal="([a-z]+)" aria-selected="(true|false)">(<svg class="plume-t"[\s\S]*?<\/svg>)<strong>([^<]+)<\/strong><span>([^<]+)<\/span><\/button>/g)];
@@ -325,7 +325,8 @@ test("Piscine & jacuzzi (maquettes piscine / piscine-sans-chauffage) : titre, ca
   const pic = (f, cls) => read("guest/systeme/pictos/plume/" + f + ".svg").trim().replace("<svg ", '<svg class="' + cls + '" aria-hidden="true" ');
   assert.match(html, /<h1 class="page-title">Piscine &amp; jacuzzi<\/h1>/);
   assert.ok(html.includes("Demander l’entretien, sans frais"));
-  assert.ok(html.includes('<div class="card heat gap heating" data-service-extra>' + pic("accueil-piscine", "plume-h") + '<div><strong data-heating-title>Eau chauffée sur demande</strong><span data-heating-empty>Piscine 60 €/jour · jacuzzi 35 €/jour<br>À demander 48 h à l’avance</span><ul data-heating-list hidden></ul></div></div>'));
+  // Carte chauffage v1 (piscine-chauffage-v1, 29/11 11:06) : état sans chauffage par défaut, peint par requests.js.
+  assert.ok(html.includes('<div class="card heat gap heating hv hv-none" data-service-extra data-heating>' + pic("accueil-piscine", "plume-h") + '<div class="hv-body"><strong data-heating-title>Aucune prestation de chauffage</strong><ul data-heating-list hidden></ul></div><p class="hv-p" data-heating-empty>Pour porter l’eau à 28&nbsp;°C, ou la rafraîchir, il vous suffit de nous en parler.<br>À demander 48&nbsp;h à l’avance</p></div>'));
   const picks = [...html.matchAll(/<button type="button" class="pick" data-clean="([a-z]+)" data-label="([^"]+)" aria-pressed="false"><span class="ok">[\s\S]*?<\/span>(<svg class="plume-p"[\s\S]*?<\/svg>)([^<]+)<\/button>/g)];
   assert.deepEqual(picks.map((m) => [m[1], m[2], m[4]]), [["piscine", "Piscine", "Piscine"], ["jacuzzi", "Jacuzzi", "Jacuzzi"], ["jardin", "Jardin", "Jardin"]]);
   picks.forEach((m, i) => assert.equal(m[3], pic(["accueil-piscine", "piscine-jacuzzi", "piscine-jardin"][i], "plume-p")));

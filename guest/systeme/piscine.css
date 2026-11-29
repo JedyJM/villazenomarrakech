@@ -7,3 +7,17 @@
 /* Choix à entretenir (plusieurs possibles) : la coche ne s'affiche que sur un choix retenu. */
 .pick{touch-action:manipulation}
 .pick[aria-pressed=false] .ok{display:none}
+/* Carte chauffage v1 (maquette piscine-chauffage-v1, Designer be00c11, validée par Jedy le 29/11 à 11 h 06) :
+   systeme/piscine-chauffage-v1.css sans le badge « Exemple » (marqueur de maquette). */
+.heat.hv strong{white-space:nowrap}
+.hv-body{flex:1;min-width:0}
+.hv .hv-body ul{margin-top:4px}
+.hv li + li{margin-top:2px}
+.hv li{text-wrap:pretty}
+/* Sans chauffage : picto + titre en rangée 1, phrase sur toute la largeur utile en dessous. */
+.hv-none{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:10px;row-gap:6px}
+.hv-p{grid-column:1/-1;font:400 12px/1.35 var(--sans);color:var(--taupe);text-wrap:pretty}
+.hv-p[hidden],.hv ul[hidden]{display:none}
+/* Safari iPhone SE réel (~549 px visibles) : la ligne « À demander 48 h » gardée (décision du 29/11, 11 h 06)
+   ajoute une ligne à la carte ; resserrée ici pour garder un seul écran. */
+@media (max-height:620px){.hv-none{row-gap:2px}.hv-none .plume-h{width:28px;height:28px}.hv-p{line-height:1.2}}

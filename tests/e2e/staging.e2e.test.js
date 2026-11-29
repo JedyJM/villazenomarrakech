@@ -210,7 +210,9 @@ async function context(kind) {
     const url = route.request().url();
     if (url.startsWith("https://wa.me/") || url.startsWith("https://api.whatsapp.com/")) {
       wa.push(url);
-      return route.fulfill({ status: 200, contentType: "text/html", body: "<html><body>wa.me (test)</body></html>" });
+      // 204 = no navigation: like the WhatsApp app taking the wa.me link,
+      // the portal page stays (guest WhatsApp opens in the same tab since 29/11).
+      return route.fulfill({ status: 204, body: "" });
     }
     if (!REAL && url.startsWith("https://script.google.com/macros/")) return b.route(route);
     if (REAL && /^https:\/\/vercel\.com\//.test(url)) { vercelLost = true; return route.abort(); }

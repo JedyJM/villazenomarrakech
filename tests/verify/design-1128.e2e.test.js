@@ -506,10 +506,10 @@ async function openPool(w, h, stay) {
 }
 const POOL_STAY = (pool, jacuzzi) => ({ prenom: "Camille", nom: "Durand", arrival: "2026-12-12", departure: "2026-12-19", adults: 2, pool, jacuzzi });
 for (const [name, w, h] of [["iPhone 16", 390, 844], ["iPhone SE", 375, 667], ["Safari SE réel", 375, 549]]) {
-  test("Piscine maquette " + name + " : carte « Chauffage réservé » ou « Eau chauffée sur demande » selon le séjour, choix multiples, un écran", async () => {
+  test("Piscine maquette " + name + " : carte chauffage v1 (« Chauffage réservé » ou « Aucune prestation de chauffage ») selon le séjour, choix multiples, un écran", async () => {
     let { ctx, page, errors } = await openPool(w, h, null);
-    assert.equal(await page.locator("[data-heating-title]").innerText(), "Eau chauffée sur demande");
-    assert.equal(await page.locator("[data-heating-empty]").innerText(), "Piscine 60 €/jour · jacuzzi 35 €/jour\nÀ demander 48 h à l’avance");
+    assert.equal(await page.locator("[data-heating-title]").innerText(), "Aucune prestation de chauffage");
+    assert.equal(await page.locator("[data-heating-empty]").innerText(), "Pour porter l’eau à 28\u00A0°C, ou la rafraîchir, il vous suffit de nous en parler.\nÀ demander 48\u00A0h à l’avance");
     assert.equal(await page.locator("[data-heating-list]").isHidden(), true);
     await page.click("[data-clean='piscine']"); await page.click("[data-clean='jardin']");
     assert.deepEqual(await page.locator("[data-clean][aria-pressed='true']").evaluateAll((e) => e.map((x) => x.getAttribute("data-clean"))), ["piscine", "jardin"]);
@@ -521,12 +521,12 @@ for (const [name, w, h] of [["iPhone 16", 390, 844], ["iPhone SE", 375, 667], ["
     assert.deepEqual(errors, []); await ctx.close();
     ({ ctx, page, errors } = await openPool(w, h, POOL_STAY({ days: 4, rate: 60, offert: false }, { days: 3, rate: 35, offert: true })));
     await page.locator("[data-heating-title]", { hasText: "Chauffage réservé" }).waitFor({ timeout: 5000 });
-    assert.deepEqual(await page.locator("[data-heating-list] li").allInnerTexts(), ["Piscine · 4 jours × 60 € = 240 €", "Jacuzzi · 3 jours · offert"]);
+    assert.deepEqual(await page.locator("[data-heating-list] li").allInnerTexts(), ["Piscine · 4\u00A0jours × 60\u00A0€ = 240\u00A0€ · 28\u00A0°C", "Jacuzzi · 3\u00A0jours · offert · 28\u00A0°C"]);
     assert.equal(await page.locator("[data-heating-empty]").isHidden(), true);
     assert.deepEqual(errors, []); await ctx.close();
     ({ ctx, page, errors } = await openPool(w, h, POOL_STAY({ days: 0, rate: 60, offert: false }, null)));
     await page.waitForTimeout(300);
-    assert.equal(await page.locator("[data-heating-title]").innerText(), "Eau chauffée sur demande", "séjour sans chauffage : jamais d'exemple fixe");
+    assert.equal(await page.locator("[data-heating-title]").innerText(), "Aucune prestation de chauffage", "séjour sans chauffage : jamais d'exemple fixe");
     assert.deepEqual(errors, []); await ctx.close();
   });
 }

@@ -98,8 +98,15 @@
      for the answer (no fire-and-forget). The received panel shows
      « Envoi à la villa… », then « Demande enregistrée » or the error with
      « Réessayer » (same id: the script never writes it twice). The guest
-     WhatsApp (if any) is opened BEFORE this call, during the tap (iOS). */
-  function sendToVilla(root, payload) {
+     WhatsApp (if any) is opened BEFORE this call, during the tap (iOS).
+     afterWhatsApp: the page has just been sent to wa.me in the same tab.
+     Safari (WebKit) then cuts every fetch of the page, even when the
+     WhatsApp app takes the link; a keepalive write still reaches the
+     script but its answer never comes back. So the same write is asked
+     again once the guest is back (or after 2.5 s if the page never left):
+     the script answers « duplicate » and the panel shows the real state.
+     Only the latest try paints the panel. */
+  function sendToVilla(root, payload, afterWhatsApp) {
     var done = root && root.querySelector("[data-confirm]");
     var status = done ? done.querySelector("[data-send-status]") : null;
     if (done && !status) {
@@ -112,7 +119,10 @@
       if (card && card.parentNode) card.parentNode.insertBefore(status, card.nextSibling);
       else done.appendChild(status);
     }
+    var tries = 0;
+    var saved = false;
     function attempt() {
+      var mine = ++tries;
       if (status) {
         status.hidden = false;
         status.className = "send-status is-pending";
@@ -120,7 +130,13 @@
         status.textContent = text("Envoi à la villa…", "Sending to the villa…");
       }
       if (!window.VZApi) return Promise.resolve({ ok: false, kind: "network" });
-      return window.VZApi.post(payload).then(function (result) {
+      // keepalive: the write still reaches the script if the page is left.
+      return window.VZApi.post(payload, { keepalive: true }).then(function (result) {
+        if (mine !== tries || saved) return result;
+        if (result.ok) {
+          saved = true;
+          forgetPending(payload.id);
+        }
         if (status) {
           if (result.ok) {
             status.className = "send-status is-ok";
@@ -133,7 +149,18 @@
         return result;
       });
     }
-    return attempt();
+    var first = attempt();
+    // Latest write of the page: asked again when the page comes back from the back-forward cache.
+    if (root) root.vzRetryWrite = function () { if (!saved) attempt(); };
+    if (afterWhatsApp) {
+      var again = function () {
+        if (saved || document.visibilityState === "hidden") return;
+        attempt();
+      };
+      document.addEventListener("visibilitychange", again);
+      window.setTimeout(again, 2500);
+    }
+    return first;
   }
 
   /* Guest link and stay: one context for every page (guest/js/guest-stay.js).
@@ -632,10 +659,75 @@
     });
   }
 
-  function showReceived(root, rows) {
+  /* Confirmation standard v1b (maquette confirmation-standard-v1b, Jedy
+     29/11 12:31) : même gabarit pour les 8 formulaires, en français.
+     view = { service, recap: [[libellé, valeur]], total: montant en € ou
+     null }. Récap AFFICHÉ raccourci ; les lignes envoyées au Sheet (rows,
+     staffRows, details.resume) ne changent pas. Prix en € + « 1 € = 10 MAD »
+     (décision 29/11 14:32). La page anglaise garde l'ancien récap. */
+  var CONFIRM_SERVICES = {
+    restauration: ["Restauration", "restauration"],
+    transfert: ["Transfert", "transfert"],
+    course: ["Transfert", "transfert"],
+    location_voiture: ["Transfert", "transfert"],
+    massage: ["Massages & soins", "massage"],
+    activites: ["Expériences", "experiences"],
+    piscine: ["Piscine & jacuzzi", "piscine"],
+    menage: ["Services", "services"]
+  };
+  var daysFr = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
+  // "2026-11-27" → "ven. 27 nov."
+  function shortDateFr(iso) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(iso || ""))) return String(iso || "");
+    var d = new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
+    return daysFr[d.getDay()] + " " + d.getDate() + " " + monthsFr[d.getMonth()];
+  }
+  // "15:30" → "15 h 30"
+  function hourFr(value) {
+    var m = String(value || "").match(/^(\d{1,2}):(\d{2})/);
+    return m ? Number(m[1]) + "\u00A0h\u00A0" + m[2] : String(value || "");
+  }
+  // Montant en MAD → € (1 € = 10 MAD), pour le récap affiché seulement.
+  function madToEuro(mad) {
+    return mad == null || mad === "" ? null : Math.round(Number(mad) * 10) / 100;
+  }
+  var CONFIRM_TEMPLATE = '<header class="cf-head"><a class="cf-back" data-cf-back href="./"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></span></a><p class="cf-service" data-cf-service></p></header>' +
+    '<div class="cf-body"><div class="cf-mark" aria-hidden="true"><span class="cf-plume"></span><span class="cf-ok"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 6.4 5 8.7l4.6-5.2"/></svg></span></div>' +
+    '<h2 class="cf-title">Votre demande est bien reçue</h2><p class="cf-lead">Nous revenons vers vous très vite pour la confirmer.</p>' +
+    '<dl class="cf-recap" data-confirm-list aria-label="Récapitulatif de la demande"></dl><p class="cf-rate" data-cf-rate hidden>1\u00A0€ = 10\u00A0MAD</p>' +
+    '<div class="cf-actions"><a class="cf-btn" href="demandes.html">Voir mes demandes</a><a class="cf-link" href="./">Retour à l’accueil</a></div></div>';
+  function paintConfirm(done, view) {
+    var meta = CONFIRM_SERVICES[view.service] || ["", "services"];
+    var status = done.querySelector("[data-send-status]");
+    done.className = "done cf";
+    done.innerHTML = CONFIRM_TEMPLATE;
+    done.querySelector("[data-cf-service]").textContent = meta[0];
+    var back = done.querySelector("[data-cf-back]");
+    back.href = window.location.pathname + window.location.search;
+    back.setAttribute("aria-label", "Retour à la page " + meta[0]);
+    done.querySelector(".cf-mark").classList.add("cf-mark--" + meta[1]);
+    var rows = (view.recap || []).filter(function (row) { return row[1] != null && row[1] !== ""; });
+    if (view.total != null) rows.push(["Total", euroAmount(view.total)]);
+    var list = done.querySelector("[data-confirm-list]");
+    renderRows(list, rows);
+    if (view.total != null) {
+      list.lastChild.className = "total";
+      done.querySelector("[data-cf-rate]").hidden = false;
+    }
+    if (status) done.querySelector("[data-cf-rate]").insertAdjacentElement("afterend", status);
+    // Quitter la confirmation : plus rien à reprendre au retour.
+    done.addEventListener("click", function (event) { if (event.target.closest("a")) forgetPending(); });
+  }
+
+  function showReceived(root, rows, view) {
     framePage();
     var done = root.querySelector("[data-confirm]");
-    renderRows(done.querySelector("[data-confirm-list]"), rows);
+    if (view && !isEn()) {
+      paintConfirm(done, view);
+      root.querySelectorAll(".page-head, .page-lead").forEach(function (node) { node.hidden = true; });
+    } else {
+      renderRows(done.querySelector("[data-confirm-list]"), rows);
+    }
     root.querySelectorAll("[data-panel]").forEach(function (panel) { panel.hidden = true; });
     done.hidden = false;
     var segments = root.querySelector(".segments");
@@ -841,11 +933,50 @@
     };
   }
 
+  /* Guest WhatsApp, in the SAME tab (bug 29/11 : window.open laissait un
+     onglet blanc sur iOS au retour de WhatsApp). Still the first call of
+     the tap (iOS hands wa.me to the WhatsApp app only from a user gesture);
+     the navigation is asynchronous, so the confirmation is painted and the
+     write started right after. When WhatsApp opens, the page stays as is;
+     when the browser really loads wa.me instead, the pending confirmation
+     (sessionStorage) is painted again on the way back and the write sent
+     again (same id: the script never writes it twice). */
   function openGuestWhatsApp(url) {
-    // iOS Safari only allows this during the tap itself. A fetch, even one
-    // that is not awaited, ends that permission, so this call stays first.
-    var popup = window.open(url, "_blank");
-    if (!popup) window.location.href = url;
+    window.location.href = url;
+  }
+
+  var PENDING_KEY = "vz-confirm-pending";
+  var PENDING_TTL = 15 * 60 * 1000;
+  function keepPending(entry) {
+    try { window.sessionStorage.setItem(PENDING_KEY, JSON.stringify(entry)); } catch (e) { /* private mode: no restore */ }
+  }
+  function readPending() {
+    try { return JSON.parse(window.sessionStorage.getItem(PENDING_KEY) || "null"); } catch (e) { return null; }
+  }
+  // id given: only that demande (a newer one may have replaced it).
+  function forgetPending(id) {
+    var entry = readPending();
+    if (!entry || (id && entry.payload && entry.payload.id !== id)) return;
+    try { window.sessionStorage.removeItem(PENDING_KEY); } catch (e) { /* nothing kept */ }
+  }
+
+  // The guest sends through WhatsApp: open it, keep the confirmation for the
+  // way back, write to the villa, show the confirmation.
+  function sendWithGuestWhatsApp(root, url, payload, rows, view) {
+    openGuestWhatsApp(url);
+    keepPending({ path: window.location.pathname, at: Date.now(), payload: payload, rows: rows, view: view || null });
+    sendToVilla(root, payload, true);
+    showServiceReceived(root, rows, view);
+  }
+
+  function restorePending(root) {
+    var entry = readPending();
+    if (!entry || entry.path !== window.location.pathname || !root.querySelector("[data-confirm]")) return;
+    forgetPending();
+    if (!(Date.now() - Number(entry.at) < PENDING_TTL) || !entry.payload) return;
+    keepPending(entry); // until the write is confirmed again
+    sendToVilla(root, entry.payload);
+    showServiceReceived(root, entry.rows || [], entry.view);
   }
 
   function framePage() {
@@ -856,9 +987,9 @@
     document.body.scrollLeft = 0;
   }
 
-  function showServiceReceived(root, rows) {
+  function showServiceReceived(root, rows, view) {
     root.querySelectorAll("[data-service-extra]").forEach(function (node) { node.hidden = true; });
-    showReceived(root, rows);
+    showReceived(root, rows, view);
   }
 
   function bindComment(form) {
@@ -935,36 +1066,50 @@
     return "Chauffage " + label + " · " + days + " jour" + (days > 1 ? "s" : "") + " × " + rate + "\u00A0€ = " + (days * rate) + "\u00A0€";
   }
 
-  /* Piscine & jacuzzi (maquettes piscine / piscine-sans-chauffage, 29/11) :
-     chauffage réservé du séjour (stay.pool / stay.jacuzzi de action=list),
-     sinon « Eau chauffée sur demande ». Avant : un exemple fixe
-     (« 4 jours × 60 € ») s'affichait pour tous, car heating restait vide. */
+  /* Piscine & jacuzzi, carte chauffage v1 (maquette piscine-chauffage-v1,
+     validée par Jedy le 29/11 à 11 h 06). Données du séjour (stay.pool /
+     stay.jacuzzi de action=list : jours, tarif €, offert). 28 °C est une
+     règle d'affichage, pas une donnée. Au moins un équipement pris :
+     « Chauffage réservé », une ligne par équipement (jours × tarif = total ·
+     28 °C) ; l'équipement non pris invite à en parler. Aucun : « Aucune
+     prestation de chauffage » + la phrase + « À demander 48 h à l'avance ». */
+  var HEAT_ASK = "pour porter l’eau à 28\u00A0°C, ou la rafraîchir, il vous suffit de nous en parler.";
   function reservedHeat(label, item) {
     if (!item || !(Number(item.days) > 0) || (!(Number(item.rate) > 0) && !item.offert)) return null;
     var days = Number(item.days);
     var rate = Number(item.rate) || 0;
-    var when = days + " jour" + (days > 1 ? "s" : "");
-    return { label: label, text: item.offert ? when + " · offert" : when + " × " + rate + "\u00A0€ = " + (days * rate) + "\u00A0€" };
+    var when = days + "\u00A0jour" + (days > 1 ? "s" : "");
+    var price = item.offert ? when + " · offert" : when + " × " + rate + "\u00A0€ = " + (days * rate) + "\u00A0€";
+    return { label: label, text: price + " · 28\u00A0°C" };
   }
   function paintHeating(root) {
     var list = root.querySelector("[data-heating-list]");
     var empty = root.querySelector("[data-heating-empty]");
     var title = root.querySelector("[data-heating-title]");
+    var card = root.querySelector("[data-heating]");
     if (!list) return;
     function paint() {
       var snap = window.GuestStay ? window.GuestStay.snapshot() : null;
       var stay = snap && snap.stay;
-      var lines = stay ? [reservedHeat("Piscine", stay.pool), reservedHeat("Jacuzzi", stay.jacuzzi)].filter(Boolean) : [];
-      if (title) title.textContent = lines.length ? "Chauffage réservé" : "Eau chauffée sur demande";
-      if (empty) empty.hidden = !!lines.length;
-      list.hidden = !lines.length;
+      var pool = stay ? reservedHeat("Piscine", stay.pool) : null;
+      var jacuzzi = stay ? reservedHeat("Jacuzzi", stay.jacuzzi) : null;
+      var any = !!(pool || jacuzzi);
+      if (title) title.textContent = any ? "Chauffage réservé" : "Aucune prestation de chauffage";
+      if (card) {
+        card.classList.toggle("hv-res", any);
+        card.classList.toggle("hv-none", !any);
+      }
+      if (empty) empty.hidden = any;
+      list.hidden = !any;
       list.textContent = "";
-      lines.forEach(function (line) {
+      if (!any) return;
+      [pool || { label: "Piscine", ask: true }, jacuzzi || { label: "Jacuzzi", ask: true }].forEach(function (line) {
         var li = document.createElement("li");
         var b = document.createElement("b");
         b.textContent = line.label;
         li.appendChild(b);
-        li.appendChild(document.createTextNode(" · " + line.text));
+        li.appendChild(document.createTextNode(" · " + (line.ask ? HEAT_ASK : line.text)));
+        if (line.ask) li.className = "hv-ask";
         list.appendChild(li);
       });
     }
@@ -993,21 +1138,19 @@
      (restauration, menage, piscine, activites): save, post to the Sheet and
      show the confirmation. No guest WhatsApp window, so staff get one message.
      staffRows (optional) is the price-free summary sent as details.resume. */
-  function sendAutoService(root, record, rows, staffRows, sousType, destinataire) {
+  function sendAutoService(root, record, rows, staffRows, sousType, destinataire, view) {
     record.token = newToken();
     submitRequest(record);
     sendToVilla(root, sheetPayload(record, record.token, sousType, destinataire, staffRows || priceFreeRows(rows)));
-    showServiceReceived(root, rows);
+    showServiceReceived(root, rows, view);
   }
 
-  function dispatchService(root, record, rows, sousType, destinataire, number, viaVilla) {
+  function dispatchService(root, record, rows, sousType, destinataire, number, viaVilla, view) {
     record.token = newToken();
     var message = withStaffConfirm(record.fields.message, record.id, record.token);
     record.fields.message = message;
     submitRequest(record);
-    openGuestWhatsApp(viaVilla ? villaWhatsApp(message) : requestWhatsApp(number, message));
-    sendToVilla(root, sheetPayload(record, record.token, sousType, destinataire, rows));
-    showServiceReceived(root, rows);
+    sendWithGuestWhatsApp(root, viaVilla ? villaWhatsApp(message) : requestWhatsApp(number, message), sheetPayload(record, record.token, sousType, destinataire, rows), rows, view);
   }
 
   /* Child tariffs (Restauration). Brackets: under 4 free, 4 to 11 half price,
@@ -1527,7 +1670,11 @@
       dishes.forEach(function (item) { staffRows.push([item.label, String(item.count)]); });
       if (allergies) staffRows.push(["Allergies ou demandes", allergies]);
       var record = baseRecord("restauration", guest, fields, { price_base: quote.total, supplements: [], total: quote.total, blocked: false });
-      sendAutoService(root, record, rows, staffRows, kind, "Fouzia");
+      sendAutoService(root, record, rows, staffRows, kind, "Fouzia", {
+        service: "restauration",
+        recap: [["Type", names[kind]], ["Date", shortDateFr(date)], ["Heure", hourFr(time)], ["Personnes", String(people.total)]],
+        total: quote.total
+      });
     });
     showMeal("lunch");
     bfTab("inclus");
@@ -1584,7 +1731,11 @@
         if (fields.comment) lines.push("Note : " + fields.comment);
         lines.push("", "Merci d’avance.");
         fields.message = lines.join("\n");
-        sendAutoService(root, baseRecord("menage", guest, fields, null), rows, null, scope.value === "chambres" ? "chambres" : "maison", "Nadera");
+        sendAutoService(root, baseRecord("menage", guest, fields, null), rows, null, scope.value === "chambres" ? "chambres" : "maison", "Nadera", {
+          service: "menage",
+          recap: [["Type", "Ménage"], ["Périmètre", label], ["Date", shortDateFr(fields.date)], ["Heure", hourFr(fields.time)]],
+          total: null
+        });
       });
     }
 
@@ -1639,7 +1790,11 @@
         if (fields.comment) lines.push("Note : " + fields.comment);
         lines.push("", "Merci d’avance.");
         fields.message = lines.join("\n");
-        sendAutoService(root, baseRecord("piscine", guest, fields, null), rows, null, "nettoyage", "Khalid");
+        sendAutoService(root, baseRecord("piscine", guest, fields, null), rows, null, "nettoyage", "Khalid", {
+          service: "piscine",
+          recap: [["Type", "Entretien"], ["Détail", labels.join(", ")], ["Date", shortDateFr(fields.date)], ["Heure", hourFr(fields.time)]],
+          total: null
+        });
       });
     }
 
@@ -1798,7 +1953,11 @@
         lines.push("", "Merci d’avance.");
         fields.message = lines.join("\n");
         var price = !priced || !quote.vehicles ? null : { price_base: quote.total, supplements: [], total: quote.total, blocked: false };
-        sendAutoService(root, baseRecord("activites", guest, fields, price), rows, null, chosen.value, "Khalid");
+        sendAutoService(root, baseRecord("activites", guest, fields, price), rows, null, chosen.value, "Khalid", {
+          service: "activites",
+          recap: [["Type", fields.activity_label + (fields.duration ? ", " + fields.duration : "")], ["Date", shortDateFr(fields.date)], ["Heure", hourFr(fields.time)], ["Personnes", String(priced ? quote.people : quote.riders)]],
+          total: price ? madToEuro(quote.total) : null
+        });
       });
     }
 
@@ -1941,7 +2100,16 @@
         if (fields.comment) lines.push("Note : " + fields.comment);
         lines.push("Total : " + moneyFr(total), "", "Merci d’avance.");
         fields.message = lines.join("\n");
-        dispatchService(root, baseRecord("massage", guest, fields, { price_base: total, supplements: [], total: total, blocked: false }), rows, details.map(function (item) { return item.id; }).join("+"), "Massages & soins", RECIPIENTS.massages, false);
+        dispatchService(root, baseRecord("massage", guest, fields, { price_base: total, supplements: [], total: total, blocked: false }), rows, details.map(function (item) { return item.id; }).join("+"), "Massages & soins", RECIPIENTS.massages, false, {
+          service: "massage",
+          recap: [
+            ["Type", details.map(function (item) { return item.minutes ? item.label + ", " + item.minutes : item.label; }).join(" · ")],
+            ["Date", shortDateFr(fields.date)],
+            ["Heure", hourFr(fields.time)],
+            ["Personnes", String(Math.max.apply(null, details.map(function (item) { return item.people; })))]
+          ],
+          total: madToEuro(total)
+        });
       });
     }
   }
@@ -2081,9 +2249,18 @@
         record.token = newToken();
         data.fields.message = withStaffConfirm(transferMessage(data.guest, data.fields, data.price), record.id, record.token);
         submitRequest(record);
-        openGuestWhatsApp(requestWhatsApp(RECIPIENTS.hicham, data.fields.message));
-        sendToVilla(root, sheetPayload(record, record.token, data.fields.trip_type === "departure" ? "départ" : "arrivée", "Hicham", staffTransferRows(data)));
-        showReceived(root, rows);
+        var villaName = data.guest.villa || "Villa Zen’O";
+        sendWithGuestWhatsApp(root, requestWhatsApp(RECIPIENTS.hicham, data.fields.message), sheetPayload(record, record.token, data.fields.trip_type === "departure" ? "départ" : "arrivée", "Hicham", staffTransferRows(data)), rows, {
+          service: "transfert",
+          recap: [
+            ["Type", "Transfert aéroport"],
+            ["Trajet", data.fields.trip_type === "arrival" ? "Aéroport RAK → " + villaName : villaName + " → Aéroport RAK"],
+            ["Date", shortDateFr(data.fields.date)],
+            ["Heure", hourFr(data.fields.flight_arrival_time || data.fields.pickup_time)],
+            ["Passagers", String(data.fields.passengers)]
+          ],
+          total: madToEuro(data.price.total)
+        });
       });
     }
 
@@ -2123,9 +2300,11 @@
         record.token = newToken();
         fields.message = withStaffConfirm(cityMessage(guest, fields), record.id, record.token);
         submitRequest(record);
-        openGuestWhatsApp(requestWhatsApp(RECIPIENTS.hicham, fields.message));
-        sendToVilla(root, sheetPayload(record, record.token, "en ville", "Hicham", staffRows));
-        showReceived(root, rows);
+        sendWithGuestWhatsApp(root, requestWhatsApp(RECIPIENTS.hicham, fields.message), sheetPayload(record, record.token, "en ville", "Hicham", staffRows), rows, {
+          service: "course",
+          recap: [["Type", "Course en ville"], ["Destination", fields.destination], ["Date", shortDateFr(fields.date)], ["Heure", hourFr(fields.pickup_time)], ["Personnes", String(fields.passengers)]],
+          total: null
+        });
       });
     }
 
@@ -2191,13 +2370,30 @@
         record.token = newToken();
         fields.message = withStaffConfirm(rentalMessage(guest, fields), record.id, record.token);
         submitRequest(record);
-        openGuestWhatsApp(requestWhatsApp(RECIPIENTS.massillya, fields.message));
-        sendToVilla(root, sheetPayload(record, record.token, fields.car_type === "4x4" ? "4x4" : "citadine", "Massillya", staffRentalRows));
-        showReceived(root, rentalRows);
+        sendWithGuestWhatsApp(root, requestWhatsApp(RECIPIENTS.massillya, fields.message), sheetPayload(record, record.token, fields.car_type === "4x4" ? "4x4" : "citadine", "Massillya", staffRentalRows), rentalRows, {
+          service: "location_voiture",
+          recap: [
+            ["Type", "Location de voiture"],
+            ["Véhicule", fields.car_type === "4x4" ? "4×4" : "Citadine"],
+            ["Prise en charge", shortDateFr(fields.start_date) + (fields.pickup_time ? ", " + hourFr(fields.pickup_time) : "")],
+            ["Restitution", shortDateFr(fields.end_date) + (fields.return_time ? ", " + hourFr(fields.return_time) : "")],
+            ["Livraison", fields.delivery === "airport" ? "À l’aéroport" : "À la villa"]
+          ],
+          total: null
+        });
       });
     }
     initServices(root);
     bindStayDates(root);
+    restorePending(root);
+    // Back from WhatsApp with the page still alive: nothing to restore later.
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "visible") forgetPending();
+    });
+    // Page kept in the back-forward cache: the write may have been cut, ask it again (same id).
+    window.addEventListener("pageshow", function (event) {
+      if (event.persisted && root.vzRetryWrite) root.vzRetryWrite();
+    });
   }
 
   if (window.paintVillaWhatsApp) window.paintVillaWhatsApp(TEST_MODE);

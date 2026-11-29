@@ -278,8 +278,8 @@ test("5. restauration: prefilled guests on the 3 meals, counters, extras, no-egg
     assert.match(row.details.resume, /Coupe de fruits frais : 1/);
     assert.match(row.details.resume, /Œufs façon tajine : 2/);
     const confirm = await page.locator("[data-confirm-list]").innerText();
-    assert.match(confirm, /Coupe de fruits frais[\s\S]*15\s€/);
-    assert.match(confirm, /Œufs façon tajine[\s\S]*10\s€/);
+    // Confirmation v1b (29/11) : récap affiché raccourci, total en € (extras compris : 50 €).
+    assert.match(confirm, /^Type\s+Petit-déjeuner[\s\S]*Total\s+50\s€$/);
     assert.deepEqual(G.errors, []);
   } finally { await G.ctx.close(); }
 });

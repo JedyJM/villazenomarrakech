@@ -64,8 +64,9 @@ test("restauration: default 9 h 30 preselected (Jedy 28/11 21:12), guest picks 8
   await page.click("[data-meal-form] button[type='submit']");
   await sentOk(page);
   const rows = await page.locator("[data-confirm-list]").innerText();
-  assert.match(rows, /Supplément[\s\S]*10\s€/);
-  assert.match(rows, /Total[\s\S]*3 personnes · 40\s€/, "3 × 10 € + 10 € per table");
+  // Confirmation v1b (29/11 12:31) : récap affiché raccourci, total en € + « 1 € = 10 MAD ».
+  assert.match(rows, /^Type\s+Petit-déjeuner\s+Date\s+\S+ \d+ \S+\s+Heure\s+8\s?h\s?00\s+Personnes\s+3\s+Total\s+40\s€$/, "3 × 10 € + 10 € per table");
+  assert.equal(await page.locator("[data-cf-rate]").innerText(), "1\u00A0€ = 10\u00A0MAD");
   const row = lastRow();
   assert.equal(row.service, "restauration");
   assert.equal(row.nom_client, "Léa Bernard");

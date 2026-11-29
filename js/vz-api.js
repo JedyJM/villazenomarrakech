@@ -172,15 +172,19 @@
   }
 
   // Write. One try (the caller offers « Réessayer »; writes carry their own id).
+  // opts.keepalive: the request goes on if the page is left (guest portal
+  // opening wa.me in the same tab).
   function post(body, opts) {
     opts = opts || {};
     return base().then(function (exec) {
       if (!exec) return Object.assign({}, UNAVAILABLE);
-      return once(exec, {
+      var init = {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
         body: JSON.stringify(body || {})
-      }, opts.timeout || 25000);
+      };
+      if (opts.keepalive) init.keepalive = true;
+      return once(exec, init, opts.timeout || 25000);
     });
   }
 

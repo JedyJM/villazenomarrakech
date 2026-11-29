@@ -103,7 +103,8 @@ test("audit 28/11 point 2: baby seat is a direct counter from 0 (no switch); pay
     assert.equal(row.details.baby_seats, 0);
     assert.equal(Number(row.total_dh), 350);
     assert.match(waText(P.wa[P.wa.length - 1]), /Sièges bébé : Aucun/);
-    assert.match(await page.textContent("[data-confirm-list]"), /Sièges bébé\s*0/);
+    // Confirmation v1b (29/11) : récap raccourci (sièges bébé seulement dans les données envoyées), total en €.
+    assert.match(await page.textContent("[data-confirm-list]"), /Total\s*35\s€$/);
     // Counter: + + + + stops at 3, − back to 2 -> 2 × 50 = 100.
     await openTransfer(P, b, b.STAY_ID);
     const plus = page.locator('[data-step="baby"][data-dir="1"]');
@@ -165,7 +166,9 @@ test("audit 28/11 point 8: MAD on services (screen, WhatsApp), récap in € wit
     await page.click("[data-transfer-submit]");
     await page.locator("[data-send-status].is-ok").waitFor({ timeout: 15000 });
     assert.match(waText(P.wa[P.wa.length - 1]), /Total : 400 MAD/);
-    assert.match(await page.textContent("[data-confirm-list]"), /Total\s*400 MAD/);
+    // Confirmation v1b (29/11, 14:32) : récap en € avec « 1 € = 10 MAD ».
+    assert.match(await page.textContent("[data-confirm-list]"), /Total\s*40\s€$/);
+    assert.equal(await page.textContent("[data-cf-rate]"), "1\u00A0€ = 10\u00A0MAD");
     assert.doesNotMatch(await page.textContent("main"), /\bDH\b/);
     // Massages: listed and total in MAD.
     await page.goto(srv.origin + "/guest/massage.html");

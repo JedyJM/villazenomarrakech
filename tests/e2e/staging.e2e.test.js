@@ -564,8 +564,10 @@ for (const [tag, meal, unit] of [["G2", "lunch", 15], ["G3", "dinner", 20]]) {
         await setField(page, "[name='date']", D(4));
         assert.equal(await page.inputValue("[name='time']"), meal === "lunch" ? "12:30" : "19:00", "heure par défaut");
         await page.selectOption("[name='time']", meal === "lunch" ? "13:00" : "20:00");
+        // Nouveau design (29/11) : salades et plats derrière les onglets Salades / Poulet.
+        await page.click("[data-menu-tab='salades']");
         await page.locator("[data-salad]").first().click();
-        await page.locator(".care-cat").first().evaluate((d) => { d.open = true; });
+        await page.click("[data-menu-tab='poulet']");
         for (let i = 0; i < 4; i++) await page.locator(".dish [data-dish-step='1']").first().click();
         await page.click(".meal-send");
       },
@@ -970,7 +972,7 @@ test("S5 phone: no zoom on fields (16 px), bottom bar present", async () => {
   await stayReady(G.page);
   const small = await G.page.evaluate(() => Array.from(document.querySelectorAll("input:not([type=hidden]), select, textarea")).filter((e) => e.offsetParent && parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => e.name || e.id));
   assert.deepEqual(small, [], "fields under 16 px zoom on iOS");
-  await G.page.locator(".bottom-nav").waitFor();
+  await G.page.locator(".app > .nav").waitFor(); // Restauration : barre du système (29/11)
   await G.page.focus("#allergies");
   await shot(G.page, "S5-clavier");
   assert.deepEqual(G.errors, []);

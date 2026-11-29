@@ -229,3 +229,42 @@ test("Accueil (maquette accueil-plume) : en-tête, 8 tuiles + 2 cartes dans l'or
   assert.match(read("guest/en/index.html"), /class="stay-card"/);
   assert.doesNotMatch(read("guest/en/index.html"), /data-welcome-plume/);
 });
+
+test("Restauration (maquettes restauration*.html) : pictos copiés tels quels, textes de la maquette, crochets de requests.js conservés", () => {
+  const html = read("guest/restauration.html");
+  assert.match(html, /<link rel="stylesheet" href="systeme\/zeno\.css\?v=[0-9a-z]+">\n<link rel="stylesheet" href="systeme\/zeno-barre\.css\?v=[0-9a-z]+">\n<link rel="stylesheet" href="systeme\/restauration\.css\?v=[0-9a-z]+">\n<link rel="stylesheet" href="systeme\/shell\.css\?v=[0-9a-z]+">/);
+  assert.match(read("guest/systeme/zeno.css"), /^\/\* Villa Zen'O — Direction « Pisé & Palmeraie » \(maquette, étape 1\)\. Copie à l'identique de site\/zeno\.css @7062313/);
+  // Onglets : nom, picto, fenêtres réelles des heures (requests.js : 7 h–11 h 30, 12 h–15 h 30, 19 h–21 h).
+  const tabs = [...html.matchAll(/<button type="button" class="meal-tab" role="tab" data-meal="([a-z]+)" aria-selected="(true|false)">(<svg class="plume-t"[\s\S]*?<\/svg>)<strong>([^<]+)<\/strong><span>([^<]+)<\/span><\/button>/g)];
+  assert.deepEqual(tabs.map((m) => [m[1], m[2], m[4], m[5]]), [["breakfast", "false", "Petit-déjeuner", "7 h – 11 h 30"], ["lunch", "true", "Déjeuner", "12 h – 15 h 30"], ["dinner", "false", "Dîner", "19 h – 21 h"]]);
+  const pic = (f, cls) => read("guest/systeme/pictos/plume/" + f + ".svg").trim().replace("<svg ", '<svg class="' + cls + '" aria-hidden="true" ');
+  tabs.forEach((m, i) => assert.equal(m[3], pic(["resto-petit-dejeuner", "resto-dejeuner", "resto-diner"][i], "plume-t")));
+  const incl = [...html.matchAll(/<li>(<svg class="plume-i"[\s\S]*?<\/svg>)([^<]+)<\/li>/g)];
+  assert.deepEqual(incl.map((m) => m[2].replace(/&amp;/g, "&")), ["Thé & café", "Jus d’orange", "Pain & crêpes", "Fromages", "Un œuf", "Miel & confiture", "Huile d’olive"]);
+  incl.forEach((m, i) => assert.equal(m[1], pic(["resto-petit-dejeuner", "resto-jus-orange", "resto-pain-crepes", "resto-fromages", "resto-oeuf", "resto-miel-confiture", "resto-huile-olive"][i], "plume-i")));
+  assert.ok(html.includes(pic("resto-coupe-fruits", "pl")) && html.includes(pic("resto-dejeuner", "pl")), "pictos des suppléments");
+  for (const s of ["À commander la veille · ", "Avant 9 h, supplément de 10 € pour la table.", "Pré-rempli d’après votre réservation.", "fruits de saison, pour toute la table",
+    "Allergies ou demandes particulières…", "Total estimé", "Envoyer ma demande", "Rien à payer maintenant : réglé en espèces à votre départ."]) assert.ok(html.includes(s), "texte : " + s);
+  assert.deepEqual([...html.matchAll(/data-menu-tab="([a-z]+)"/g)].map((m) => m[1]), ["salades", "poulet", "viande", "vegetarien"]);
+  assert.deepEqual([...html.matchAll(/data-bf-tab="([a-z]+)"/g)].map((m) => m[1]), ["oeufs", "inclus", "supplements"]);
+  // Crochets lus par requests.js (logique inchangée).
+  for (const sel of ['name="meal"', 'name="date"', 'name="time"', 'name="adults"', 'name="kids411"', 'name="kids4"', 'name="egg_dur"', 'name="egg_brouille"', 'name="egg_au_plat"', 'name="extra_tajine"', 'name="allergies"',
+    "data-meal-form", "data-request-page", 'data-panel="form"', "data-confirm", "data-confirm-list", "data-errors", "data-meal-hours", "data-meal-total", "data-meal-breakdown", "data-guests-summary", "data-guests-counters",
+    "data-guests-text", "data-guests-edit", "data-unit-price", "data-adults-count", "data-kids411-count", "data-kids4-count", "data-egg-hint", 'data-extra="fruit_bowl"', 'data-extra-price="fruit_bowl"', 'data-extra-price="tajine"',
+    'data-egg-row="tajine"', "data-extra-count", 'data-meal-panel="breakfast"', 'data-meal-panel="menu"', "data-meal-fouzia", "data-picker-value", "data-send-label"]) assert.ok(html.includes(sel), "crochet : " + sel);
+  assert.equal((html.match(/<li class="dish" data-cat="(poulet|viande|vegetarien)" data-label="[^"]+"><span>[^<]+<\/span><span class="dish-price" data-meal-price><\/span>/g) || []).length, 10, "10 plats, prix lus par requests.js");
+  assert.equal((html.match(/data-salad="/g) || []).length, 3);
+  assert.doesNotMatch(html.replace(/<li class="dish"/g, ""), /class="(?:[^"]*\s)?dish(?:\s[^"]*)?"/, "aucune autre ligne .dish (requests.js les lit toutes)");
+  assert.match(html, /<script src="js\/guest-shell\.js\?v=[0-9a-z]+" data-home="\.\/" data-variant="systeme"><\/script>/);
+  for (const s of ["meal-prices.js", "config.js", "portal.js", "vz-fields.js", "vz-api.js", "guest-stay.js", "requests.js"]) assert.ok(html.includes(s), "script conservé : " + s);
+  noSecret("guest/restauration.html", html.replace(/<svg[\s\S]*?<\/svg>/g, ""));
+});
+
+test("Restauration : Convives prérempli fermé dès l'ouverture (2 adultes tant que la réservation n'est pas connue), « Modifier » seul ne bloque plus le préremplissage", () => {
+  const js = read("guest/js/requests.js");
+  const body = js.slice(js.indexOf("function prefillGuests(stay)"), js.indexOf("function bfTab(name)"));
+  assert.match(body, /if \(guestsTouched\) return;/);
+  assert.match(body, /String\(booked \? Number\(stay\.adults\) : 2\)/, "repli : 2 adultes");
+  assert.match(js, /prefillGuests\(snap0 && snap0\.stay\);/, "appelé au chargement, même sans séjour");
+  assert.match(js, /if \(gedit\) guestsOpen = !guestsOpen;/, "« Modifier » n'est plus un changement des convives");
+});

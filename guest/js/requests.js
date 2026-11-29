@@ -1051,8 +1051,13 @@
     var maxCount = 16;
     var maxKids = 10;
     // Guests prefilled from the booking (adults, 4–11, under 4) until the
-    // guest taps « Modifier » or changes a counter.
+    // guest changes a counter (opening « Modifier » alone does not lock them).
+    // Before the stay answer (slow staging / preview), without a stay link, or
+    // when the booking has no adults: 2 adults (+ the booking's children if
+    // known), shown closed like the real values, replaced by the booking
+    // numbers as soon as they arrive (Jedy 29/11 07:49).
     var guestsTouched = false;
+    var guestsFrom = "";
     var guestsOpen = false;
     var noEggsOk = false;
 
@@ -1156,10 +1161,13 @@
     }
     // Prefill from the stay (GuestStay: adults, children_4_11, under_4).
     function prefillGuests(stay) {
-      if (!stay || guestsTouched || !(Number(stay.adults) > 0)) return;
-      var k411 = stay.children_4_11 != null ? Number(stay.children_4_11) || 0 : Number(stay.children) || 0;
-      var k4 = Number(stay.under_4) || 0;
-      form.querySelector("[name='adults']").value = String(Number(stay.adults));
+      if (guestsTouched) return;
+      var booked = !!stay && Number(stay.adults) > 0;
+      if (!booked && guestsFrom === "stay") return;
+      var k411 = !stay ? 0 : stay.children_4_11 != null ? Number(stay.children_4_11) || 0 : Number(stay.children) || 0;
+      var k4 = stay ? Number(stay.under_4) || 0 : 0;
+      guestsFrom = booked ? "stay" : "fallback";
+      form.querySelector("[name='adults']").value = String(booked ? Number(stay.adults) : 2);
       form.querySelector("[name='kids411']").value = String(k411);
       form.querySelector("[name='kids4']").value = String(k4);
       var summary = form.querySelector("[data-guests-summary]");
@@ -1333,7 +1341,7 @@
         xi.value = String(Number(xi.value) + Number(xstep.getAttribute("data-dir")));
       }
       var gedit = event.target.closest("[data-guests-edit]");
-      if (gedit) { guestsOpen = !guestsOpen; guestsTouched = true; }
+      if (gedit) guestsOpen = !guestsOpen;
       var step = event.target.closest("[data-people-kind], [data-dish-step]");
       if (step && step.hasAttribute("data-people-kind")) guestsTouched = true;
       if (step) {
@@ -1480,12 +1488,10 @@
     });
     showMeal("lunch");
     bfTab("inclus");
-    // Guests prefilled from the booking, on all three meals.
-    if (window.GuestStay) {
-      var snap0 = window.GuestStay.snapshot();
-      if (snap0 && snap0.stay) prefillGuests(snap0.stay);
-      window.GuestStay.onChange(function (snap) { if (snap && snap.stay) prefillGuests(snap.stay); });
-    }
+    // Guests prefilled from the booking, on all three meals (2 adults until it is known).
+    var snap0 = window.GuestStay ? window.GuestStay.snapshot() : null;
+    prefillGuests(snap0 && snap0.stay);
+    if (window.GuestStay) window.GuestStay.onChange(function (snap) { if (snap && snap.stay) prefillGuests(snap.stay); });
   }
 
   function initServices(root) {

@@ -286,3 +286,75 @@ for (const [name, w, h, tile, minFont] of [["iPhone 16", 390, 844, "171.0x93.8",
     await ctx.close();
   });
 }
+
+// Restauration (maquettes restauration*.html, 29/11) : un écran, Convives prérempli (bug Jedy 07:49), total ≠ 0 € après un plat.
+for (const [name, w, h] of [["iPhone 16", 390, 844], ["iPhone SE", 375, 667], ["Safari SE réel", 375, 549]]) {
+  test("Restauration maquette " + name + " : un écran, Convives non nul au chargement, total ≠ 0 € après un plat, onglets et barre", async () => {
+    const { ctx, page, errors } = await open(w, h, "/guest/restauration.html");
+    const fit = () => page.evaluate(() => { const s = document.querySelector(".screen"); return { scroll: s.scrollHeight - s.clientHeight, x: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      under: Math.round(document.querySelector(".cash").getBoundingClientRect().bottom - document.querySelector(".app > .nav").getBoundingClientRect().top) }; });
+    // Sans lien de séjour : prérempli fermé, jamais « 0 adulte ».
+    assert.equal(await page.locator("[data-guests-summary]").isVisible(), true, "Convives fermé (résumé)");
+    assert.equal(await page.locator("[data-guests-counters]").isHidden(), true, "compteurs derrière « Modifier »");
+    assert.equal(await page.locator("[data-guests-text]").innerText(), "2 adultes");
+    assert.equal(await page.inputValue("[name='date']"), "", "Date inchangée (Jedy 07:52)");
+    assert.equal(await page.locator("[data-time-shown]").innerText(), "12:30");
+    assert.equal(await page.locator(".page-lead").innerText(), "À commander la veille · 15\u00a0€ le plat");
+    const f0 = await fit(); assert.equal(f0.scroll, 0, "un écran"); assert.equal(f0.x, 0); assert.ok(f0.under <= 0, "« Rien à payer » au-dessus de la barre");
+    await page.click(".dish [data-dish-step='1']");
+    assert.match(await page.locator("[data-meal-total]").innerText(), /Total estimé · 15\s€/, "1 plat à 15 € — non nul");
+    assert.equal(await page.locator("[data-total-shown]").innerText(), "15\u00a0€1 plat");
+    assert.equal(await page.locator("[data-sup='poulet']").innerText(), "1");
+    // Modifier → 3 compteurs ; OK referme.
+    await page.click(".guests [data-guests-edit]");
+    assert.equal(await page.locator("[data-guests-counters]").isVisible(), true); assert.equal(await page.locator(".guests").isVisible(), false);
+    assert.ok((await fit()).under <= 0, "compteurs ouverts : tout reste au-dessus de la barre");
+    await page.click(".mini-foot [data-guests-edit]");
+    assert.equal(await page.locator(".guests").isVisible(), true);
+    // Salades, dîner, petit-déjeuner (Inclus / Vos œufs / Suppléments).
+    await page.click("[data-menu-tab='salades']"); await page.click("[data-salad]");
+    assert.equal(await page.locator("[data-sup='salades']").innerText(), "1");
+    await page.click("[data-meal='dinner']");
+    assert.equal(await page.locator(".page-lead").innerText(), "À commander la veille · 20\u00a0€ le plat");
+    await page.click("[data-meal='breakfast']");
+    assert.equal(await page.locator(".page-lead").innerText(), "À commander la veille · 10\u00a0€ par personne");
+    assert.equal(await page.locator("[data-early-caption]").innerText(), "Avant 9\u00a0h, supplément de 10\u00a0€ pour la table.");
+    assert.equal(await page.locator("[data-bf-panel='inclus']").isVisible(), true);
+    assert.ok((await fit()).under <= 0 && (await fit()).scroll === 0);
+    await page.click("[data-bf-tab='supplements']"); await page.click("[data-extra='fruit_bowl']");
+    assert.match(await page.locator("[data-meal-total]").innerText(), /Total estimé · 35\s€/, "2 × 10 € + coupe 15 €");
+    assert.ok((await fit()).under <= 0);
+    const m = await page.evaluate(() => ({
+      font: Math.min(...[...document.querySelectorAll(".screen *")].filter((e) => e.getBoundingClientRect().height && !e.closest(".vh") && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())).map((e) => parseFloat(getComputedStyle(e).fontSize))),
+      fields: [...document.querySelectorAll("input:not([type=hidden]), select, textarea")].filter((e) => parseFloat(getComputedStyle(e).fontSize) < 16).length,
+      nav: [...document.querySelectorAll(".app > .nav a, .app > .nav button")].map((e) => e.textContent.trim()) }));
+    assert.ok(m.font >= 9.5, "plus petite police = étiquettes de la maquette (9,5 px)");
+    assert.equal(m.fields, 0, "champs ≥ 16 px (pas de zoom iOS)");
+    assert.deepEqual(m.nav, ["Accueil", "Demandes", "Accès", "Contacts", "Mehdi"]);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+}
+
+test("Restauration, Apps Script lent (6 s) : « 2 adultes » fermé pendant le chargement, puis les nombres de la réservation ; jamais de compteurs à 0", async () => {
+  const H = require("./helpers");
+  const b = H.createBackend({ latency: [6000, 6000] });
+  const P = await H.phone(srv.origin, b);
+  try {
+    await P.page.goto(srv.origin + "/guest/restauration.html?stay=" + b.STAY_ID + "&k=" + b.key);
+    await P.page.waitForTimeout(1200);
+    assert.equal(await P.page.evaluate(() => window.GuestStay.snapshot().state), "loading");
+    assert.equal(await P.page.locator("[data-guests-text]").innerText(), "2 adultes", "pendant le chargement");
+    assert.equal(await P.page.locator("[data-guests-counters]").isHidden(), true);
+    await P.page.click(".guests [data-guests-edit]"); // ouvrir « Modifier » ne fige pas les convives
+    await P.page.waitForFunction(() => window.GuestStay.snapshot().state === "ok", null, { timeout: 20000 });
+    const stay = await P.page.evaluate(() => window.GuestStay.snapshot().stay);
+    assert.ok(stay.adults > 0);
+    assert.equal(await P.page.inputValue("[name='adults']"), String(stay.adults), "nombres de la réservation après la réponse");
+    await P.page.click(".mini-foot [data-guests-edit]");
+    assert.equal(await P.page.locator("[data-guests-counters]").isHidden(), true);
+    await P.page.click(".dish [data-dish-step='1']");
+    assert.doesNotMatch(await P.page.locator("[data-meal-total]").innerText(), /· 0\s€/, "total ≠ 0 € après un plat");
+    assert.deepEqual(P.errors, []);
+  } finally { await P.ctx.close(); }
+});

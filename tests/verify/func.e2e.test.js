@@ -244,7 +244,7 @@ test("5. restauration: prefilled guests on the 3 meals, counters, extras, no-egg
     // « Modifier » opens the 3 counters.
     await page.click("[data-guests-edit]");
     assert.equal(await page.locator("[data-guests-counters]").isVisible(), true);
-    assert.match(await page.locator("[data-guests-counters]").innerText(), /Adultes[\s\S]*4–11 ans[\s\S]*−50\s%[\s\S]*Moins de 4 ans[\s\S]*offert/);
+    assert.match(await page.locator("[data-guests-counters]").innerText(), /Adultes[\s\S]*4–11 ans[\s\S]*−50\s%[\s\S]*– de 4 ans[\s\S]*offert/);
     await shot(page, "func-5-convives-modifier.png");
     // Extras: fruit bowl 15 € per table, tajine eggs 5 €/person.
     await page.click("[data-bf-tab='supplements']");

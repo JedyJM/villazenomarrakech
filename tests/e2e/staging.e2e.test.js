@@ -454,16 +454,17 @@ test("D1 La Villa v2h: ten sections, one open at a time, open text above the bar
   assert.deepEqual(G.errors, []);
 });
 
-test("D2 Wi-Fi & TV v3c: one screen, network and password from wifi-config.js, local QR", async () => {
+test("D2 Wi-Fi & TV v1b: one screen, network and password from wifi-config.js, local QR", async () => {
   const page = G.page;
   await designOpen(page, "wifi.html");
   const m = await designMeasure(page);
   assert.equal(m.scroll, 0); assert.equal(m.under, 0); assert.equal(m.x, 0); assert.deepEqual(m.nav, NAV5);
   const r = await page.evaluate(() => ({ net: document.querySelector("[data-wifi-network]").textContent.length, pass: document.querySelector("[data-wifi-password]").textContent.length,
-    qr: !!document.querySelector("[data-wifi-qr-svg] svg path"), tv: getComputedStyle(document.querySelector(".wf-tv p")).font, bose: getComputedStyle(document.querySelector(".wf-bose p:not(.soft)")).font }));
+    qr: !!document.querySelector("[data-wifi-qr-svg] svg path"), txt: [...document.querySelectorAll(".wf-txt")].map((e) => getComputedStyle(e).font) }));
   assert.ok(r.net > 0 && r.pass > 0, "network and password shown");
   assert.ok(r.qr, "QR drawn locally");
-  assert.equal(r.tv, r.bose, "Télévision body = Sono Bose body");
+  assert.equal(r.txt.length, 2); // Wi-Fi & TV v1b (983038a) : Sono Bose et Télévision
+  assert.equal(r.txt[0], r.txt[1], "Télévision body = Sono Bose body");
   await shot(page, "D2-wifi");
   assert.deepEqual(G.errors, []);
 });
@@ -761,7 +762,8 @@ test("G12 several requests on the same stay: done → Encaissement → paid, ré
   assert.match(settled, /Réglé le .* · Espèces · 137,50\s€/);
   assert.doesNotMatch(settled, /(Espèces|Cash)\s(€|DH|MAD)/, "the currency belongs to the amount, not the method");
   const bill = await G.page.locator("[data-bill-card]").innerText();
-  assert.match(bill, /À RÉGLER À LA VILLA[\s\S]*50\s€[\s\S]*37,50\s€[\s\S]*50\s€[\s\S]*Total réglé[\s\S]*137,50\s€[\s\S]*1\s?375\sMAD/);
+  assert.match(bill, /À RÉGLER À LA VILLA[\s\S]*50\s€[\s\S]*37,50\s€[\s\S]*50\s€[\s\S]*Total réglé[\s\S]*137,50\s€/);
+  assert.doesNotMatch(bill, /MAD/, "récap tout en € (pièce 3, item 17) : plus de « soit … MAD »");
   assert.equal(Number(await G.page.locator("[data-recap-total]").getAttribute("data-recap-total")), 137.5, "total = sum of the meals");
   const paid = G.page.locator("[data-paid-card]");
   assert.equal(await paid.isVisible(), true);
@@ -789,11 +791,14 @@ test("Layout: no overlapping or overflowing text, French labels (Demandes, Aujou
   await A.page.locator("[data-sync] [data-refresh]:not([disabled])").waitFor({ timeout: 45000 });
   await A.page.click("[data-filter='toutes']");
   const titles = await A.page.locator("[data-list] .req-title").allInnerTexts();
-  // Meals: the Sheet total is in euros (50 € breakfast, never « 5 € · 50 DH »).
-  const breakfastRow = A.page.locator("[data-list] .req-row", { hasText: "Restauration · petit-déjeuner" }).first();
-  assert.match(await breakfastRow.innerText(), /50\s€ · 500\sDH/);
-  for (const t of ["Transfert · départ", "Transfert · arrivée", "Ménage · toute la maison", "Activités · quad", "Massage découverte", "Piscine · entretien", "Restauration · petit-déjeuner", "Restauration · déjeuner", "Restauration · dîner", "Transfert en ville", "Location · citadine"]) {
-    assert.ok(titles.indexOf(t) >= 0, "title « " + t + " » in " + JSON.stringify(titles));
+  // Meals: the Sheet total is in euros (50 € breakfast, never « 5 € · 50 MAD »).
+  // Demandes v2 (pièce 5) : titre court, prix « € · MAD ».
+  const breakfastRow = A.page.locator("[data-list] .req-row", { has: A.page.locator(".req-title", { hasText: /^Petit-déjeuner$/ }) }).first();
+  assert.match(nbsp(await breakfastRow.innerText()), /50 € · 500 MAD/);
+  assert.doesNotMatch(await A.page.locator("main").innerText(), /\bDH\b/);
+  // Each service: the full title, or its shorter v2 form when the line is narrow (never two lines).
+  for (const forms of [["Transfert · départ", "Départ"], ["Transfert · arrivée", "Arrivée"], ["Ménage · toute la maison", "Toute la maison"], ["Activités · quad", "Quad"], ["Massage découverte"], ["Entretien piscine"], ["Petit-déjeuner"], ["Déjeuner"], ["Dîner"], ["Transfert en ville"], ["Location · citadine", "Citadine"]]) {
+    assert.ok(forms.some((t) => titles.indexOf(t) >= 0), "title « " + forms[0] + " » in " + JSON.stringify(titles));
   }
   await G.page.goto(origin + "/guest/recap.html?stay=" + DEMO + "&k=" + guestK);
   await G.page.locator("[data-settled]:not([hidden])").waitFor({ timeout: 30000 });
@@ -983,10 +988,13 @@ test("A7 stats: « Famille Démo » stays out of the real stats", NEEDS_ADMIN, a
   const stats = (await adminGet({ action: "stays-stats" })).stays || [];
   assert.equal(stats.some((x) => x.id === DEMO), false);
   if (!REAL) assert.ok(stats.some((x) => x.id === "HMREAL0001"), "the real stay counts");
-  await A.page.goto(origin + "/admin/stats.html?vue=sejours"); // Brut : onglet Séjours (Résumé = recettes nettes)
+  await A.page.goto(origin + "/admin/stats.html?vue=sejours");
   await A.page.locator("[data-refresh]:not([disabled])").first().waitFor({ timeout: 45000 });
-  await A.page.waitForFunction(() => !/Aucune donnée réelle/.test(document.querySelector("main").innerText), null, { timeout: 30000 });
-  if (!REAL) assert.match(await A.page.locator("main").innerText(), /1\s?600/, "brut of the real stay");
+  await A.page.waitForFunction(() => !document.querySelector("[data-no-data]") && !/Chargement des données|Aucune donnée réelle/.test(document.querySelector("main").innerText), null, { timeout: 45000 });
+  // Séjour réel de mars : vue Année, Séjours v3 « Net versé » (Airbnb : 1 183 €, 7 nuits).
+  await A.page.click("[data-mode='annee']");
+  if (!REAL) assert.match(nbsp(await A.page.locator(".mtab").innerText()), /Mars\t7\t[^\n]*1 183 €/, "the real stay of March counts");
+  await A.page.click("[data-mode='mois']");
   await shot(A.page, "A7-stats");
 });
 

@@ -94,7 +94,7 @@ test("edit a stay (Modifier): same id, awaited save", async () => {
   const id = resRows().find((r) => r.includes("Nina Roux"))[0];
   await page.goto(srv.origin + "/admin/sejour.html?id=" + encodeURIComponent(id));
   await page.click("[data-edit-link]");
-  await page.waitForURL(/nouveau\.html\?id=/);
+  await page.waitForURL(/modifier\.html\?id=/);
   await page.locator("[name='nom']").waitFor();
   assert.equal(await page.locator("[name='nom']").inputValue(), "Nina Roux");
   assert.match(await page.locator("main h1").innerText(), /Modifier/);
@@ -106,10 +106,10 @@ test("edit a stay (Modifier): same id, awaited save", async () => {
   assert.ok(rows[0].includes("Nina Roux-Martin"));
 });
 
-test("Prolonger / Désactiver: awaited, error shown on failure", async () => {
+test("Prolonger / Désactiver (page Modifier la réservation): awaited, error shown on failure", async () => {
   const page = A.page;
   const id = b.STAY_ID;
-  await page.goto(srv.origin + "/admin/sejour.html?id=" + id);
+  await page.goto(srv.origin + "/admin/modifier.html?id=" + id);
   await page.locator("[data-prolong]").waitFor();
   b.fault("stay-link", { status: 500 });
   await page.click("[data-prolong]");
@@ -119,11 +119,11 @@ test("Prolonger / Désactiver: awaited, error shown on failure", async () => {
   assert.ok(resRow(id).lien_expire_le, "expiry written");
   await page.locator("[data-stop]").waitFor();
   await page.click("[data-stop]");
-  await page.waitForFunction(() => /désactivé/i.test(document.querySelector(".link-until").textContent), null, { timeout: 10000 });
+  await page.waitForFunction(() => /désactivé/i.test(document.querySelector("[data-link-ctx]").textContent), null, { timeout: 10000 });
   assert.equal(resRow(id).lien_actif, false);
   // Re-open the link for the next tests.
   await page.click("[data-prolong]");
-  await page.waitForFunction(() => /actif/i.test(document.querySelector(".link-until").textContent), null, { timeout: 10000 });
+  await page.waitForFunction(() => /actif/i.test(document.querySelector("[data-link-ctx]").textContent), null, { timeout: 10000 });
   assert.equal(resRow(id).lien_actif, true);
 });
 
@@ -166,7 +166,7 @@ test("LINK: guest demande → provider Confirmer link opened twice → « déjà
   await row.waitFor({ timeout: 15000 });
   const text = await row.innerText();
   assert.match(text, /Confirmée/i);
-  assert.match(text, /Léa Bernard/);
+  assert.match(text, /Léa/); // Demandes v2 : prénom seul
   assert.match(text, /11:00/);
   assert.match(text, /Confirmée le \d+\s\S+ à \d{2}:\d{2}/);
 });
@@ -190,7 +190,7 @@ test("Demandes (admin): status change awaited and written; failure reverts with 
   const d = b.demandes().find((x) => x.id === "adm1");
   assert.equal(d.statut, "Confirmée");
   assert.match(String(d.date_confirmation), /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
-  assert.match(await page.locator("[data-id='adm1']").innerText(), /Léa Bernard/);
+  assert.match(await page.locator("[data-id='adm1']").innerText(), /Léa/); // prénom seul (v2)
   assert.doesNotMatch(await page.locator("[data-list]").innerText(), /00:00/);
 });
 
@@ -198,9 +198,8 @@ test("LINK: Encaisser marked paid in admin → guest Récapitulatif shows it set
   const page = A.page;
   await page.goto(srv.origin + "/admin/encaissement.html?sejour=" + b.STAY_ID);
   await page.locator("[data-pay]").waitFor({ timeout: 15000 });
-  await page.click("[data-pay]");
-  await page.click("[data-pay-confirm]");
-  await page.locator("[data-pay-sheet]").waitFor({ state: "hidden", timeout: 10000 });
+  await page.click("[data-pay]"); // v3 : enregistré tout de suite, pas d'étape « Confirmer »
+  await page.locator(".cash-paid").waitFor({ timeout: 10000 });
   const row = resRow(b.STAY_ID);
   assert.ok(row.encaisse_le, "encaisse_le written");
   assert.ok(row.encaisse_mode);
@@ -208,7 +207,12 @@ test("LINK: Encaisser marked paid in admin → guest Récapitulatif shows it set
   await g.goto(srv.origin + "/guest/recap.html");
   await g.locator("[data-settled]:not([hidden])").waitFor({ timeout: 15000 });
   assert.match(await g.locator("[data-settled]").innerText(), /Réglé à la villa[\s\S]*Réglé le/);
-  assert.equal(await g.locator("[data-bill-card]").isHidden(), true, "nothing left to pay");
+  // Settled: the detail stays visible (pool heating 3 × 60 € = 180 €), « Total réglé », rate; no payment buttons.
+  const bill = await g.locator("[data-bill-card]").innerText();
+  assert.match(bill, /À RÉGLER À LA VILLA[\s\S]*Chauffage piscine[\s\S]*180\s€[\s\S]*Total réglé[\s\S]*180\s€/);
+  assert.equal(await g.locator(".pay-choice").isHidden(), true, "no payment buttons once settled");
+  assert.match(await g.locator(".recap-rate").innerText(), /1\s€ = 10\sMAD/); // audit 28/11 point 8
+  assert.match(await g.locator("[data-settled]").innerText(), /180\s€/);
   await shot(g, "recap-after-encaissement.png");
 });
 

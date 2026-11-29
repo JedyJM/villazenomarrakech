@@ -1,0 +1,9 @@
+/* Villa Zen'O — Services (maquette validée par Jedy : site/services.html @c096688). Feuilles : zeno.css, zeno-services.css
+   (copies identiques), zeno-barre.css, zeno-pages.css ; ici, le propre à la page. */
+/* Choix « À nettoyer » : boutons radio (name=scope) dans la case .pick de la maquette, la case entière se touche. */
+.pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}
+.pick{cursor:pointer;touch-action:manipulation}
+.pick:has(input:checked){background:var(--palmeraie);border-color:var(--palmeraie);color:var(--lin)}
+.pick:has(input:checked) .plume-p{color:#F1E4D0}
+.pick:not(:has(input:checked)) .ok{display:none}
+.pick:has(input:focus-visible){outline:2px solid var(--pise);outline-offset:2px}

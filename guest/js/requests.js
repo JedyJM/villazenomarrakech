@@ -12,8 +12,9 @@
 
   /* Google Apps Script web app for the sheet “Villa Zen’O – Bookings”.
      An empty value skips the sheet and keeps the request in localStorage only. */
-  // One URL for the whole site: js/vz-api.js (VZApi.URL).
-  var APPS_SCRIPT_URL = window.VZApi ? window.VZApi.URL : "";
+  // One URL for the whole site: js/vz-api.js (VZApi, which picks the
+  // /exec per environment). Only a "client present" flag here.
+  var APPS_SCRIPT_URL = window.VZApi ? "VZApi" : "";
 
   /* While TEST_MODE is true, every staff WhatsApp opens the villa test number.
      Flip TEST_MODE to false to open the real recipients. Nothing is sent from this file. */
@@ -63,7 +64,8 @@
 
   function withStaffConfirm(message, id, token) {
     if (!APPS_SCRIPT_URL || !token) return message;
-    return message + "\n\nConfirmer :\n" + confirmLink(id, token);
+    // Phrase validée par Jedy (28/11 16:03) pour les prestataires externes.
+    return message + "\n\nMerci de confirmer en cliquant sur le lien :\n" + confirmLink(id, token);
   }
 
   function sheetPayload(record, token, sousType, destinataire, rows) {
@@ -96,8 +98,15 @@
      for the answer (no fire-and-forget). The received panel shows
      « Envoi à la villa… », then « Demande enregistrée » or the error with
      « Réessayer » (same id: the script never writes it twice). The guest
-     WhatsApp (if any) is opened BEFORE this call, during the tap (iOS). */
-  function sendToVilla(root, payload) {
+     WhatsApp (if any) is opened BEFORE this call, during the tap (iOS).
+     afterWhatsApp: the page has just been sent to wa.me in the same tab.
+     Safari (WebKit) then cuts every fetch of the page, even when the
+     WhatsApp app takes the link; a keepalive write still reaches the
+     script but its answer never comes back. So the same write is asked
+     again once the guest is back (or after 2.5 s if the page never left):
+     the script answers « duplicate » and the panel shows the real state.
+     Only the latest try paints the panel. */
+  function sendToVilla(root, payload, afterWhatsApp) {
     var done = root && root.querySelector("[data-confirm]");
     var status = done ? done.querySelector("[data-send-status]") : null;
     if (done && !status) {
@@ -110,7 +119,10 @@
       if (card && card.parentNode) card.parentNode.insertBefore(status, card.nextSibling);
       else done.appendChild(status);
     }
+    var tries = 0;
+    var saved = false;
     function attempt() {
+      var mine = ++tries;
       if (status) {
         status.hidden = false;
         status.className = "send-status is-pending";
@@ -118,7 +130,13 @@
         status.textContent = text("Envoi à la villa…", "Sending to the villa…");
       }
       if (!window.VZApi) return Promise.resolve({ ok: false, kind: "network" });
-      return window.VZApi.post(payload).then(function (result) {
+      // keepalive: the write still reaches the script if the page is left.
+      return window.VZApi.post(payload, { keepalive: true }).then(function (result) {
+        if (mine !== tries || saved) return result;
+        if (result.ok) {
+          saved = true;
+          forgetPending(payload.id);
+        }
         if (status) {
           if (result.ok) {
             status.className = "send-status is-ok";
@@ -131,7 +149,18 @@
         return result;
       });
     }
-    return attempt();
+    var first = attempt();
+    // Latest write of the page: asked again when the page comes back from the back-forward cache.
+    if (root) root.vzRetryWrite = function () { if (!saved) attempt(); };
+    if (afterWhatsApp) {
+      var again = function () {
+        if (saved || document.visibilityState === "hidden") return;
+        attempt();
+      };
+      document.addEventListener("visibilitychange", again);
+      window.setTimeout(again, 2500);
+    }
+    return first;
   }
 
   /* Guest link and stay: one context for every page (guest/js/guest-stay.js).
@@ -216,7 +245,7 @@
   }
 
   function money(amount) {
-    return amount + (isEn() ? "\u00A0MAD" : "\u00A0DH");
+    return amount + "\u00A0MAD"; // services in MAD (decisions 2026-11-28 08:17 / 08:46)
   }
 
   function todayISO() {
@@ -280,7 +309,7 @@
   }
 
   function moneyFr(amount) {
-    return amount + " DH";
+    return amount + " MAD";
   }
 
   function staffName(guest) {
@@ -397,10 +426,13 @@
     node.textContent = message;
   }
 
+  // Baby seats: a direct counter from 0 (0 = none, 3 max). The English page
+  // still has the old switch + counter (1–3 when on): both are read here.
   function babySeats(form) {
-    if (!form.querySelector("[name='baby_seat']").checked) return 0;
-    var n = Number(form.querySelector("[name='baby_seats']").value) || 1;
-    return Math.max(1, Math.min(3, n));
+    var toggle = form.querySelector("[name='baby_seat']");
+    var n = Number(form.querySelector("[name='baby_seats']").value) || 0;
+    if (toggle) return toggle.checked ? Math.max(1, Math.min(3, n || 1)) : 0;
+    return Math.max(0, Math.min(3, n));
   }
 
   function readTransfer(form) {
@@ -508,19 +540,20 @@
         ? text("Villa de départ", "Departure villa")
         : text("Villa d’arrivée", "Arrival villa");
     }
-    var babyOn = form.querySelector("[name='baby_seat']").checked;
+    var babyToggle = form.querySelector("[name='baby_seat']");
     var seats = form.querySelector("[name='baby_seats']");
-    if (babyOn && Number(seats.value) < 1) seats.value = "1";
-    var babyCount = babyOn ? Math.max(1, Math.min(3, Number(seats.value) || 1)) : 0;
-    seats.value = String(babyCount || 1);
+    var babyCount = babySeats(form);
+    var babyMin = babyToggle ? 1 : 0;
+    var babyShown = babyToggle ? (babyCount || 1) : babyCount;
+    seats.value = String(babyShown);
     var babyStep = form.querySelector("[data-baby-step]");
-    if (babyStep) babyStep.hidden = !babyOn;
+    if (babyStep && babyToggle) babyStep.hidden = !babyToggle.checked;
     var babyFigure = form.querySelector("[data-baby-count]");
-    if (babyFigure) babyFigure.textContent = String(babyCount || 1);
+    if (babyFigure) babyFigure.textContent = String(babyShown);
     var babyDec = form.querySelector('[data-step="baby"][data-dir="-1"]');
     var babyInc = form.querySelector('[data-step="baby"][data-dir="1"]');
-    if (babyDec) babyDec.disabled = babyCount <= 1;
-    if (babyInc) babyInc.disabled = babyCount >= 3;
+    if (babyDec) babyDec.disabled = babyShown <= babyMin;
+    if (babyInc) babyInc.disabled = babyShown >= 3;
     ["passengers", "luggage", "vehicles"].forEach(function (name) {
       var input = form.querySelector("[name='" + name + "']");
       var figure = form.querySelector("[data-" + name + "-count]");
@@ -626,10 +659,75 @@
     });
   }
 
-  function showReceived(root, rows) {
+  /* Confirmation standard v1b (maquette confirmation-standard-v1b, Jedy
+     29/11 12:31) : même gabarit pour les 8 formulaires, en français.
+     view = { service, recap: [[libellé, valeur]], total: montant en € ou
+     null }. Récap AFFICHÉ raccourci ; les lignes envoyées au Sheet (rows,
+     staffRows, details.resume) ne changent pas. Prix en € + « 1 € = 10 MAD »
+     (décision 29/11 14:32). La page anglaise garde l'ancien récap. */
+  var CONFIRM_SERVICES = {
+    restauration: ["Restauration", "restauration"],
+    transfert: ["Transfert", "transfert"],
+    course: ["Transfert", "transfert"],
+    location_voiture: ["Transfert", "transfert"],
+    massage: ["Massages & soins", "massage"],
+    activites: ["Expériences", "experiences"],
+    piscine: ["Piscine & jacuzzi", "piscine"],
+    menage: ["Services", "services"]
+  };
+  var daysFr = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
+  // "2026-11-27" → "ven. 27 nov."
+  function shortDateFr(iso) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(iso || ""))) return String(iso || "");
+    var d = new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
+    return daysFr[d.getDay()] + " " + d.getDate() + " " + monthsFr[d.getMonth()];
+  }
+  // "15:30" → "15 h 30"
+  function hourFr(value) {
+    var m = String(value || "").match(/^(\d{1,2}):(\d{2})/);
+    return m ? Number(m[1]) + "\u00A0h\u00A0" + m[2] : String(value || "");
+  }
+  // Montant en MAD → € (1 € = 10 MAD), pour le récap affiché seulement.
+  function madToEuro(mad) {
+    return mad == null || mad === "" ? null : Math.round(Number(mad) * 10) / 100;
+  }
+  var CONFIRM_TEMPLATE = '<header class="cf-head"><a class="cf-back" data-cf-back href="./"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></span></a><p class="cf-service" data-cf-service></p></header>' +
+    '<div class="cf-body"><div class="cf-mark" aria-hidden="true"><span class="cf-plume"></span><span class="cf-ok"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 6.4 5 8.7l4.6-5.2"/></svg></span></div>' +
+    '<h2 class="cf-title">Votre demande est bien reçue</h2><p class="cf-lead">Nous revenons vers vous très vite pour la confirmer.</p>' +
+    '<dl class="cf-recap" data-confirm-list aria-label="Récapitulatif de la demande"></dl><p class="cf-rate" data-cf-rate hidden>1\u00A0€ = 10\u00A0MAD</p>' +
+    '<div class="cf-actions"><a class="cf-btn" href="demandes.html">Voir mes demandes</a><a class="cf-link" href="./">Retour à l’accueil</a></div></div>';
+  function paintConfirm(done, view) {
+    var meta = CONFIRM_SERVICES[view.service] || ["", "services"];
+    var status = done.querySelector("[data-send-status]");
+    done.className = "done cf";
+    done.innerHTML = CONFIRM_TEMPLATE;
+    done.querySelector("[data-cf-service]").textContent = meta[0];
+    var back = done.querySelector("[data-cf-back]");
+    back.href = window.location.pathname + window.location.search;
+    back.setAttribute("aria-label", "Retour à la page " + meta[0]);
+    done.querySelector(".cf-mark").classList.add("cf-mark--" + meta[1]);
+    var rows = (view.recap || []).filter(function (row) { return row[1] != null && row[1] !== ""; });
+    if (view.total != null) rows.push(["Total", euroAmount(view.total)]);
+    var list = done.querySelector("[data-confirm-list]");
+    renderRows(list, rows);
+    if (view.total != null) {
+      list.lastChild.className = "total";
+      done.querySelector("[data-cf-rate]").hidden = false;
+    }
+    if (status) done.querySelector("[data-cf-rate]").insertAdjacentElement("afterend", status);
+    // Quitter la confirmation : plus rien à reprendre au retour.
+    done.addEventListener("click", function (event) { if (event.target.closest("a")) forgetPending(); });
+  }
+
+  function showReceived(root, rows, view) {
     framePage();
     var done = root.querySelector("[data-confirm]");
-    renderRows(done.querySelector("[data-confirm-list]"), rows);
+    if (view && !isEn()) {
+      paintConfirm(done, view);
+      root.querySelectorAll(".page-head, .page-lead").forEach(function (node) { node.hidden = true; });
+    } else {
+      renderRows(done.querySelector("[data-confirm-list]"), rows);
+    }
     root.querySelectorAll("[data-panel]").forEach(function (panel) { panel.hidden = true; });
     done.hidden = false;
     var segments = root.querySelector(".segments");
@@ -759,6 +857,13 @@
     return "";
   }
 
+  // Travellers of a stay: adults + every child (under 4 included: a seat each).
+  function stayTravelers(stay) {
+    if (!stay || !(Number(stay.adults) > 0)) return 0;
+    var kids = Math.max(Number(stay.children) || 0, (Number(stay.children_4_11) || 0) + (Number(stay.under_4) || 0));
+    return Number(stay.adults) + kids;
+  }
+
   function syncCity(form) {
     var input = form.querySelector("[name='passengers']");
     var count = Math.max(1, Math.min(8, Number(input.value) || 1));
@@ -828,11 +933,50 @@
     };
   }
 
+  /* Guest WhatsApp, in the SAME tab (bug 29/11 : window.open laissait un
+     onglet blanc sur iOS au retour de WhatsApp). Still the first call of
+     the tap (iOS hands wa.me to the WhatsApp app only from a user gesture);
+     the navigation is asynchronous, so the confirmation is painted and the
+     write started right after. When WhatsApp opens, the page stays as is;
+     when the browser really loads wa.me instead, the pending confirmation
+     (sessionStorage) is painted again on the way back and the write sent
+     again (same id: the script never writes it twice). */
   function openGuestWhatsApp(url) {
-    // iOS Safari only allows this during the tap itself. A fetch, even one
-    // that is not awaited, ends that permission, so this call stays first.
-    var popup = window.open(url, "_blank");
-    if (!popup) window.location.href = url;
+    window.location.href = url;
+  }
+
+  var PENDING_KEY = "vz-confirm-pending";
+  var PENDING_TTL = 15 * 60 * 1000;
+  function keepPending(entry) {
+    try { window.sessionStorage.setItem(PENDING_KEY, JSON.stringify(entry)); } catch (e) { /* private mode: no restore */ }
+  }
+  function readPending() {
+    try { return JSON.parse(window.sessionStorage.getItem(PENDING_KEY) || "null"); } catch (e) { return null; }
+  }
+  // id given: only that demande (a newer one may have replaced it).
+  function forgetPending(id) {
+    var entry = readPending();
+    if (!entry || (id && entry.payload && entry.payload.id !== id)) return;
+    try { window.sessionStorage.removeItem(PENDING_KEY); } catch (e) { /* nothing kept */ }
+  }
+
+  // The guest sends through WhatsApp: open it, keep the confirmation for the
+  // way back, write to the villa, show the confirmation.
+  function sendWithGuestWhatsApp(root, url, payload, rows, view) {
+    openGuestWhatsApp(url);
+    keepPending({ path: window.location.pathname, at: Date.now(), payload: payload, rows: rows, view: view || null });
+    sendToVilla(root, payload, true);
+    showServiceReceived(root, rows, view);
+  }
+
+  function restorePending(root) {
+    var entry = readPending();
+    if (!entry || entry.path !== window.location.pathname || !root.querySelector("[data-confirm]")) return;
+    forgetPending();
+    if (!(Date.now() - Number(entry.at) < PENDING_TTL) || !entry.payload) return;
+    keepPending(entry); // until the write is confirmed again
+    sendToVilla(root, entry.payload);
+    showServiceReceived(root, entry.rows || [], entry.view);
   }
 
   function framePage() {
@@ -843,9 +987,9 @@
     document.body.scrollLeft = 0;
   }
 
-  function showServiceReceived(root, rows) {
+  function showServiceReceived(root, rows, view) {
     root.querySelectorAll("[data-service-extra]").forEach(function (node) { node.hidden = true; });
-    showReceived(root, rows);
+    showReceived(root, rows, view);
   }
 
   function bindComment(form) {
@@ -922,16 +1066,55 @@
     return "Chauffage " + label + " · " + days + " jour" + (days > 1 ? "s" : "") + " × " + rate + "\u00A0€ = " + (days * rate) + "\u00A0€";
   }
 
+  /* Piscine & jacuzzi, carte chauffage v1 (maquette piscine-chauffage-v1,
+     validée par Jedy le 29/11 à 11 h 06). Données du séjour (stay.pool /
+     stay.jacuzzi de action=list : jours, tarif €, offert). 28 °C est une
+     règle d'affichage, pas une donnée. Au moins un équipement pris :
+     « Chauffage réservé », une ligne par équipement (jours × tarif = total ·
+     28 °C) ; l'équipement non pris invite à en parler. Aucun : « Aucune
+     prestation de chauffage » + la phrase + « À demander 48 h à l'avance ». */
+  var HEAT_ASK = "pour porter l’eau à 28\u00A0°C, ou la rafraîchir, il vous suffit de nous en parler.";
+  function reservedHeat(label, item) {
+    if (!item || !(Number(item.days) > 0) || (!(Number(item.rate) > 0) && !item.offert)) return null;
+    var days = Number(item.days);
+    var rate = Number(item.rate) || 0;
+    var when = days + "\u00A0jour" + (days > 1 ? "s" : "");
+    var price = item.offert ? when + " · offert" : when + " × " + rate + "\u00A0€ = " + (days * rate) + "\u00A0€";
+    return { label: label, text: price + " · 28\u00A0°C" };
+  }
   function paintHeating(root) {
-    var heating = getGuestFromStay().heating || {};
     var list = root.querySelector("[data-heating-list]");
     var empty = root.querySelector("[data-heating-empty]");
+    var title = root.querySelector("[data-heating-title]");
+    var card = root.querySelector("[data-heating]");
     if (!list) return;
-    var lines = [heatingLine("piscine", heating.pool), heatingLine("jacuzzi", heating.jacuzzi)].filter(Boolean);
-    if (!lines.length) lines = ["Chauffage piscine · 4 jours × 60 € = 240 €"];
-    if (empty) empty.hidden = true;
-    list.hidden = false;
-    list.innerHTML = lines.map(function (line) { return "<li><span>" + line + "</span></li>"; }).join("");
+    function paint() {
+      var snap = window.GuestStay ? window.GuestStay.snapshot() : null;
+      var stay = snap && snap.stay;
+      var pool = stay ? reservedHeat("Piscine", stay.pool) : null;
+      var jacuzzi = stay ? reservedHeat("Jacuzzi", stay.jacuzzi) : null;
+      var any = !!(pool || jacuzzi);
+      if (title) title.textContent = any ? "Chauffage réservé" : "Aucune prestation de chauffage";
+      if (card) {
+        card.classList.toggle("hv-res", any);
+        card.classList.toggle("hv-none", !any);
+      }
+      if (empty) empty.hidden = any;
+      list.hidden = !any;
+      list.textContent = "";
+      if (!any) return;
+      [pool || { label: "Piscine", ask: true }, jacuzzi || { label: "Jacuzzi", ask: true }].forEach(function (line) {
+        var li = document.createElement("li");
+        var b = document.createElement("b");
+        b.textContent = line.label;
+        li.appendChild(b);
+        li.appendChild(document.createTextNode(" · " + (line.ask ? HEAT_ASK : line.text)));
+        if (line.ask) li.className = "hv-ask";
+        list.appendChild(li);
+      });
+    }
+    paint();
+    if (window.GuestStay) window.GuestStay.onChange(paint);
   }
 
   var MONEY_RE = /€|\b(eur|euros?|dhs?|mad)\b/i;
@@ -955,59 +1138,59 @@
      (restauration, menage, piscine, activites): save, post to the Sheet and
      show the confirmation. No guest WhatsApp window, so staff get one message.
      staffRows (optional) is the price-free summary sent as details.resume. */
-  function sendAutoService(root, record, rows, staffRows, sousType, destinataire) {
+  function sendAutoService(root, record, rows, staffRows, sousType, destinataire, view) {
     record.token = newToken();
     submitRequest(record);
     sendToVilla(root, sheetPayload(record, record.token, sousType, destinataire, staffRows || priceFreeRows(rows)));
-    showServiceReceived(root, rows);
+    showServiceReceived(root, rows, view);
   }
 
-  function dispatchService(root, record, rows, sousType, destinataire, number, viaVilla) {
+  function dispatchService(root, record, rows, sousType, destinataire, number, viaVilla, view) {
     record.token = newToken();
     var message = withStaffConfirm(record.fields.message, record.id, record.token);
     record.fields.message = message;
     submitRequest(record);
-    openGuestWhatsApp(viaVilla ? villaWhatsApp(message) : requestWhatsApp(number, message));
-    sendToVilla(root, sheetPayload(record, record.token, sousType, destinataire, rows));
-    showServiceReceived(root, rows);
+    sendWithGuestWhatsApp(root, viaVilla ? villaWhatsApp(message) : requestWhatsApp(number, message), sheetPayload(record, record.token, sousType, destinataire, rows), rows, view);
   }
 
   /* Child tariffs (Restauration). Brackets: under 4 free, 4 to 11 half price,
      12 and over adult price.
      Breakfast: price per person, so total = unit × (adults + 12+) + unit / 2 × (4–11).
-     Lunch / dinner: price per plate. Rule: plates are sorted from cheapest;
-     the first plates (one per child under 4) are free, the next ones (one per
-     child aged 4 to 11) are half price, all other plates are full price.
+     Lunch / dinner: price per plate. Rule (Jedy 29/11 10:25): plates go to
+     the adults first (full price), then to children aged 4 to 11 (half price),
+     then to children under 4 (free); plates beyond the number of guests stay
+     full price. Full price goes on the dearest plates, the reductions on the
+     cheapest ones (mixed prices).
      The early-breakfast table supplement is added on top. */
-  var KID_AGES = [
-    { code: "moins_4", label: "Moins de 4 ans", rate: 0 },
-    { code: "de_4_a_11", label: "4 à 11 ans", rate: 0.5 },
-    { code: "plus_12", label: "12 ans et +", rate: 1 }
-  ];
-
-  function mealQuote(kind, prices, dishes, people, supplement) {
+  /* Guests: 3 counters (2026-11-27) — Adultes (and 12+), 4–11 ans −50 %,
+     moins de 4 ans offert. No age entry any more (exact ages come from the
+     passports). Breakfast extras: Coupe de fruits frais (per table),
+     Œufs façon tajine (per person), prices in meal-prices.js. */
+  function mealQuote(kind, prices, dishes, people, supplement, extras) {
     var kids = people.kids || {};
     var free = Number(kids.moins_4) || 0;
     var half = Number(kids.de_4_a_11) || 0;
+    var full = (Number(people.adults) || 0) + (Number(kids.plus_12) || 0);
     var plates = [];
     if (kind === "breakfast") {
-      var full = (Number(people.adults) || 0) + (Number(kids.plus_12) || 0);
-      var i;
-      for (i = 0; i < free; i++) plates.push({ unit: prices.breakfast, label: "" });
-      for (i = 0; i < half; i++) plates.push({ unit: prices.breakfast, label: "" });
-      for (i = 0; i < full; i++) plates.push({ unit: prices.breakfast, label: "" });
+      for (var i = 0; i < full + half + free; i++) plates.push({ unit: prices.breakfast, label: "" });
     } else {
       var table = kind === "dinner" ? prices.dinner : prices.lunch;
       dishes.forEach(function (item) {
         for (var n = 0; n < item.count; n++) plates.push({ unit: Number(table[item.cat]) || 0, label: item.label });
       });
-      plates.sort(function (a, b) { return a.unit - b.unit; });
+      plates.sort(function (a, b) { return b.unit - a.unit; });
     }
+    // Rate per plate: adults, then 4–11, then under 4, extra plates full
+    // price; sorted dearest rate first so full price meets the dearest plates.
+    var rates = plates.map(function (plate, index) {
+      return index < full ? 1 : (index < full + half ? 0.5 : (index < full + half + free ? 0 : 1));
+    }).sort(function (a, b) { return b - a; });
     var sums = {};
     var groups = [];
     var total = 0;
     plates.forEach(function (plate, index) {
-      var rate = index < free ? 0 : (index < free + half ? 0.5 : 1);
+      var rate = rates[index];
       var amount = Math.round(plate.unit * rate * 100) / 100;
       total += amount;
       if (plate.label) sums[plate.label] = (sums[plate.label] || 0) + amount;
@@ -1016,8 +1199,12 @@
       else groups.push({ rate: rate, amount: amount, count: 1 });
     });
     var extra = Number(supplement) || 0;
-    total = Math.round((total + extra) * 100) / 100;
-    return { total: total, sums: sums, groups: groups, supplement: extra, plates: plates.length };
+    var x = extras || {};
+    var xp = (prices && prices.breakfastExtras) || { fruitBowl: 15, tajineEgg: 5 };
+    var fruit = kind === "breakfast" && x.fruit_bowl ? Number(xp.fruitBowl) || 0 : 0;
+    var tajine = kind === "breakfast" ? (Number(x.tajine_eggs) || 0) * (Number(xp.tajineEgg) || 0) : 0;
+    total = Math.round((total + extra + fruit + tajine) * 100) / 100;
+    return { total: total, sums: sums, groups: groups, supplement: extra, fruit: fruit, tajine: tajine, tajineCount: kind === "breakfast" ? Number(x.tajine_eggs) || 0 : 0, plates: plates.length };
   }
 
   function euroAmount(amount) {
@@ -1034,8 +1221,26 @@
     var names = { breakfast: "Petit-déjeuner", lunch: "Déjeuner", dinner: "Dîner" };
     var windows = { breakfast: [7 * 60, 11 * 60 + 30], lunch: [12 * 60, 15 * 60 + 30], dinner: [19 * 60, 21 * 60] };
     var maxCount = 16;
+    var MAX_SALADS = 2;
+    function paintSaladLimit() {
+      var full = form.querySelectorAll("[data-salad][aria-pressed='true']").length >= MAX_SALADS;
+      form.querySelectorAll("[data-salad]").forEach(function (button) {
+        var blocked = full && button.getAttribute("aria-pressed") !== "true";
+        if (blocked) button.setAttribute("aria-disabled", "true");
+        else button.removeAttribute("aria-disabled");
+      });
+    }
     var maxKids = 10;
-    var kidAges = [];
+    // Guests prefilled from the booking (adults, 4–11, under 4) until the
+    // guest changes a counter (opening « Modifier » alone does not lock them).
+    // Before the stay answer (slow staging / preview), without a stay link, or
+    // when the booking has no adults: 2 adults (+ the booking's children if
+    // known), shown closed like the real values, replaced by the booking
+    // numbers as soon as they arrive (Jedy 29/11 07:49).
+    var guestsTouched = false;
+    var guestsFrom = "";
+    var guestsOpen = false;
+    var noEggsOk = false;
 
     var euro = euroAmount;
     function personWord(n) {
@@ -1060,9 +1265,13 @@
       if (!time || time >= rule.before) return 0;
       return Number(rule.supplementEur) || 0;
     }
+    // Heure proposée par défaut (Jedy, 28/11 21:12) : 9 h 30, 12 h 30, 19 h à
+    // l'ouverture et à chaque changement de repas ; l'invité peut en choisir une
+    // autre, et son choix est gardé pour ce repas.
+    var defaultTimes = { breakfast: "09:30", lunch: "12:30", dinner: "19:00" };
+    var pickedTimes = {};
     function fillTimes(kind) {
       var select = form.querySelector("[name='time']");
-      var previous = select.value;
       var range = windows[kind];
       var rule = earlyRule();
       var html = "<option value=\"\">Choisir</option>";
@@ -1075,7 +1284,8 @@
         html += "<option value=\"" + value + "\">" + label + "</option>";
       }
       select.innerHTML = html;
-      if (select.querySelector("option[value='" + previous + "']")) select.value = previous;
+      var wanted = pickedTimes[kind] || defaultTimes[kind];
+      select.value = select.querySelector("option[value='" + wanted + "']") ? wanted : "";
     }
     function paintHours(kind) {
       var el = form.querySelector("[data-meal-hours]");
@@ -1107,40 +1317,66 @@
       form.querySelector("[data-people-kind='" + name + "'][data-dir='1']").disabled = count >= max;
       return count;
     }
-    // One row of age chips per child; existing choices are kept.
-    function paintKids(count) {
-      var list = form.querySelector("[data-kid-list]");
-      kidAges.length = Math.min(kidAges.length, count);
-      while (kidAges.length < count) kidAges.push("");
-      if (list.children.length !== count) {
-        var html = "";
-        for (var i = 0; i < count; i++) {
-          html += "<div class=\"kid-row\"><span class=\"kid-name\" id=\"kid-" + i + "\">Enfant " + (i + 1) + "</span>"
-            + "<div class=\"meal-chips chips kid-ages\" role=\"radiogroup\" aria-labelledby=\"kid-" + i + "\">";
-          KID_AGES.forEach(function (age) {
-            html += "<button type=\"button\" role=\"radio\" data-kid=\"" + i + "\" data-age=\"" + age.code + "\">" + age.label + "</button>";
-          });
-          html += "</div></div>";
-        }
-        list.innerHTML = html;
-      }
-      list.querySelectorAll("[data-kid]").forEach(function (button) {
-        var on = kidAges[Number(button.getAttribute("data-kid"))] === button.getAttribute("data-age");
-        button.setAttribute("aria-checked", on ? "true" : "false");
-        button.setAttribute("aria-pressed", on ? "true" : "false");
-      });
+    function guestsText(people) {
+      var bits = [people.adults + (people.adults > 1 ? " adultes" : " adulte")];
+      if (people.kids.de_4_a_11) bits.push(people.kids.de_4_a_11 + (people.kids.de_4_a_11 > 1 ? " enfants" : " enfant"));
+      if (people.kids.moins_4) bits.push(people.kids.moins_4 + (people.kids.moins_4 > 1 ? " bébés" : " bébé"));
+      return bits.join(" · ");
     }
     function readPeople() {
       var adults = readPeopleCount("adults", maxCount);
-      var children = readPeopleCount("children", maxKids);
-      paintKids(children);
-      var kids = { moins_4: 0, de_4_a_11: 0, plus_12: 0 };
-      var missing = 0;
-      kidAges.forEach(function (code) {
-        if (kids.hasOwnProperty(code)) kids[code]++;
-        else missing++;
+      var k411 = readPeopleCount("kids411", maxKids);
+      var k4 = readPeopleCount("kids4", maxKids);
+      var kids = { moins_4: k4, de_4_a_11: k411, plus_12: 0 };
+      var people = { adults: adults, children: k411 + k4, kids: kids, missing: 0, total: adults + k411 + k4 };
+      var summary = form.querySelector("[data-guests-summary]");
+      var counters = form.querySelector("[data-guests-counters]");
+      var text = form.querySelector("[data-guests-text]");
+      var prefilled = summary && summary.hasAttribute("data-prefilled");
+      if (summary) summary.hidden = !prefilled;
+      if (counters) counters.hidden = prefilled && !guestsOpen;
+      if (text) text.textContent = guestsText(people);
+      var edit = form.querySelector("[data-guests-edit]");
+      if (edit) edit.setAttribute("aria-expanded", guestsOpen ? "true" : "false");
+      return people;
+    }
+    // Prefill from the stay (GuestStay: adults, children_4_11, under_4).
+    function prefillGuests(stay) {
+      if (guestsTouched) return;
+      var booked = !!stay && Number(stay.adults) > 0;
+      if (!booked && guestsFrom === "stay") return;
+      var k411 = !stay ? 0 : stay.children_4_11 != null ? Number(stay.children_4_11) || 0 : Number(stay.children) || 0;
+      var k4 = stay ? Number(stay.under_4) || 0 : 0;
+      guestsFrom = booked ? "stay" : "fallback";
+      form.querySelector("[name='adults']").value = String(booked ? Number(stay.adults) : 2);
+      form.querySelector("[name='kids411']").value = String(k411);
+      form.querySelector("[name='kids4']").value = String(k4);
+      var summary = form.querySelector("[data-guests-summary]");
+      if (summary) summary.setAttribute("data-prefilled", "");
+      paintMeal();
+    }
+    function bfTab(name) {
+      form.querySelectorAll("[data-bf-tab]").forEach(function (button) {
+        button.setAttribute("aria-selected", button.getAttribute("data-bf-tab") === name ? "true" : "false");
       });
-      return { adults: adults, children: children, kids: kids, missing: missing, total: adults + children };
+      form.querySelectorAll("[data-bf-panel]").forEach(function (panel) {
+        panel.hidden = panel.getAttribute("data-bf-panel") !== name;
+      });
+    }
+    function readExtras(total) {
+      var fruit = form.querySelector("[data-extra='fruit_bowl']");
+      var input = form.querySelector("[name='extra_tajine']");
+      if (!input) return { fruit_bowl: false, tajine_eggs: 0 };
+      var n = Math.max(0, Math.min(total, Math.floor(Number(input.value) || 0)));
+      input.value = String(n);
+      var row = form.querySelector("[data-egg-row='tajine']");
+      row.querySelector("[data-extra-count]").textContent = String(n);
+      row.querySelector("[data-extra-step='tajine'][data-dir='-1']").disabled = n <= 0;
+      row.querySelector("[data-extra-step='tajine'][data-dir='1']").disabled = n >= total;
+      var xp = prices.breakfastExtras || { fruitBowl: 15, tajineEgg: 5 };
+      form.querySelectorAll("[data-extra-price='fruit_bowl']").forEach(function (el) { el.textContent = euro(xp.fruitBowl); });
+      form.querySelectorAll("[data-extra-price='tajine']").forEach(function (el) { el.textContent = euro(xp.tajineEgg); });
+      return { fruit_bowl: !!fruit && fruit.getAttribute("aria-pressed") === "true", tajine_eggs: n };
     }
     // One stepper per egg style; at most one egg per guest in total.
     var EGG_STYLES = ["dur", "brouille", "au_plat"];
@@ -1217,8 +1453,10 @@
         if (group.rate === 0) return group.count + kid + (group.count > 1 ? " offerts" : " offert");
         if (group.rate < 1) return group.count + kid + " × " + euro(group.amount);
         return group.count + " × " + euro(group.amount);
-      }).reverse();
+      });
       if (quote.supplement) bits.push("supplément " + euro(quote.supplement));
+      if (quote.fruit) bits.push("coupe de fruits " + euro(quote.fruit));
+      if (quote.tajine) bits.push(quote.tajineCount + " œuf" + (quote.tajineCount > 1 ? "s" : "") + " tajine × " + euro(quote.tajine / quote.tajineCount));
       return bits.join(" + ");
     }
     function paintMeal() {
@@ -1226,16 +1464,17 @@
       var people = readPeople();
       var eggs = readEggs(people.total);
       var dishes = kind === "breakfast" ? [] : chosenDishes();
-      var quote = mealQuote(kind, prices, dishes, people, supplementEuro());
-      var verb = { breakfast: "petit-déjeuner", lunch: "déjeuner", dinner: "dîner" };
-      var send = form.querySelector("[data-send-label]");
-      if (send) send.textContent = "Réserver mon " + verb[kind] + " · " + euro(quote.total);
+      var extras = readExtras(people.total);
+      var quote = mealQuote(kind, prices, dishes, people, supplementEuro(), extras);
+      var totalLine = form.querySelector("[data-meal-total]");
+      if (totalLine) totalLine.textContent = "Total estimé · " + euro(quote.total);
       var line = form.querySelector("[data-meal-breakdown]");
       var text = quote.plates ? breakdownText(quote) : "";
       if (line) {
-        line.hidden = !text || !people.children;
+        line.hidden = !text || !(people.children || quote.fruit || quote.tajine);
         line.textContent = text;
       }
+      quote.extras = extras;
       quote.people = people;
       quote.eggs = eggs;
       quote.dishes = dishes;
@@ -1250,6 +1489,7 @@
       return d.getFullYear() + "-" + m + "-" + day;
     }
     form.querySelector("[name='date']").min = tomorrowISO();
+    form.querySelector("[name='date']").setAttribute("data-date-floor", tomorrowISO());
     form.querySelectorAll(".care-cat").forEach(function (item) {
       item.addEventListener("toggle", function () {
         if (!item.open) return;
@@ -1263,8 +1503,12 @@
       if (tab) showMeal(tab.getAttribute("data-meal"));
       var salad = event.target.closest("[data-salad]");
       if (salad) {
+        // Salads at lunch and dinner: 2 to choose out of 3 (Jedy 29/11).
         var on = salad.getAttribute("aria-pressed") === "true";
-        salad.setAttribute("aria-pressed", on ? "false" : "true");
+        if (on || form.querySelectorAll("[data-salad][aria-pressed='true']").length < MAX_SALADS) {
+          salad.setAttribute("aria-pressed", on ? "false" : "true");
+        }
+        paintSaladLimit();
       }
       var egg = event.target.closest("[data-egg]");
       if (egg) {
@@ -1272,21 +1516,34 @@
         eggInput.value = String(Number(eggInput.value) + Number(egg.getAttribute("data-dir")));
         showError(error, "");
       }
-      var kid = event.target.closest("[data-kid]");
-      if (kid) {
-        kidAges[Number(kid.getAttribute("data-kid"))] = kid.getAttribute("data-age");
-        showError(error, "");
+      var kid = null;
+      var bft = event.target.closest("[data-bf-tab]");
+      if (bft) bfTab(bft.getAttribute("data-bf-tab"));
+      var xtra = event.target.closest("[data-extra]");
+      if (xtra) xtra.setAttribute("aria-pressed", xtra.getAttribute("aria-pressed") === "true" ? "false" : "true");
+      var xstep = event.target.closest("[data-extra-step]");
+      if (xstep) {
+        var xi = form.querySelector("[name='extra_tajine']");
+        xi.value = String(Number(xi.value) + Number(xstep.getAttribute("data-dir")));
       }
+      var gedit = event.target.closest("[data-guests-edit]");
+      if (gedit) guestsOpen = !guestsOpen;
       var step = event.target.closest("[data-people-kind], [data-dish-step]");
+      if (step && step.hasAttribute("data-people-kind")) guestsTouched = true;
       if (step) {
         var dish = step.closest(".dish");
         var input = dish ? dish.querySelector("input[type='hidden']") : form.querySelector("[name='" + step.getAttribute("data-people-kind") + "']");
         input.value = String(Number(input.value) + Number(step.getAttribute("data-dir") || step.getAttribute("data-dish-step")));
         showError(error, "");
       }
-      if (tab || salad || step || kid || egg) paintMeal();
+      if (egg) noEggsOk = false;
+      if (tab || salad || step || kid || egg || xtra || xstep || gedit) paintMeal();
     });
-    form.querySelector("[name='time']").addEventListener("change", function () { paintMeal(); });
+    form.querySelector("[name='time']").addEventListener("change", function () {
+      var value = form.querySelector("[name='time']").value;
+      if (value) pickedTimes[mealKind()] = value;
+      paintMeal();
+    });
     var typingTimer = 0;
     function typingField(el) {
       if (!el || !el.tagName) return false;
@@ -1333,8 +1590,14 @@
         showError(error, "Veuillez indiquer le nombre d’adultes et d’enfants.");
         return;
       }
-      if (people.missing) {
-        showError(error, "Veuillez indiquer l’âge de chaque enfant.");
+      // Breakfast sent without any egg: open « Vos œufs » once; a second tap
+      // on « Envoyer ma demande » sends without eggs.
+      if (kind === "breakfast" && !eggs.sum && !noEggsOk) {
+        noEggsOk = true;
+        bfTab("oeufs");
+        showError(error, "Choisissez vos œufs, ou appuyez à nouveau sur « Envoyer ma demande » pour continuer sans œufs.");
+        var eggBox = form.querySelector("[data-bf-panel='oeufs']");
+        if (eggBox && eggBox.scrollIntoView) eggBox.scrollIntoView({ block: "center" });
         return;
       }
       showError(error, "");
@@ -1347,10 +1610,10 @@
       var breakfast = kind === "breakfast";
       var eggLabel = breakfast ? eggs.label : "";
       var kidRows = [
-        ["Enfants 12 ans et plus", people.kids.plus_12],
         ["Enfants 4 à 11 ans", people.kids.de_4_a_11],
         ["Enfants moins de 4 ans", people.kids.moins_4]
       ].filter(function (row) { return row[1] > 0; });
+      var extras = breakfast ? quote.extras : { fruit_bowl: false, tajine_eggs: 0 };
       var fields = {
         meal: kind,
         meal_label: names[kind],
@@ -1364,7 +1627,10 @@
         people: people.total,
         adults: people.adults,
         children: people.children,
-        children_ages: people.kids,
+        // 3 counters (the Sheet no longer gets children_ages; old rows are still read).
+        enfants_4_11: people.kids.de_4_a_11,
+        enfants_moins_4: people.kids.moins_4,
+        extras: breakfast ? { fruit_bowl: !!extras.fruit_bowl, tajine_eggs: extras.tajine_eggs || 0 } : null,
         allergies: allergies,
         supplement_dh: quote.supplement || 0,
         bill_label: quote.bill
@@ -1383,6 +1649,8 @@
         rows.push([item.label, item.count + " · " + euro(quote.sums[item.label] || 0)]);
       });
       if (quote.supplement) rows.push(["Supplément", "Petit-déjeuner avant " + clockLabel(earlyRule().before) + " : " + euro(quote.supplement)]);
+      if (quote.fruit) rows.push(["Coupe de fruits frais", "pour la table · " + euro(quote.fruit)]);
+      if (quote.tajine) rows.push(["Œufs façon tajine", quote.tajineCount + " · " + euro(quote.tajine)]);
       rows.push(["Total", personWord(people.total) + " · " + euro(quote.total)]);
       if (allergies) rows.push(["Allergies ou demandes", allergies]);
       // Staff summary (Sheet resume, WhatsApp): never a price.
@@ -1395,13 +1663,25 @@
       if (breakfast) staffRows.push(["Œufs", eggLabel || "aucun"]);
       staffRows.push(["Personnes", String(people.total)], ["Adultes", String(people.adults)]);
       kidRows.forEach(function (row) { staffRows.push([row[0], String(row[1])]); });
+      // Extras for staff: counts only, never a price (Code.gs translates the labels).
+      if (breakfast && extras.fruit_bowl) staffRows.push(["Coupe de fruits frais", "1"]);
+      if (breakfast && extras.tajine_eggs) staffRows.push(["Œufs façon tajine", String(extras.tajine_eggs)]);
       if (salads.length) staffRows.push(["Salades", salads.join(", ")]);
       dishes.forEach(function (item) { staffRows.push([item.label, String(item.count)]); });
       if (allergies) staffRows.push(["Allergies ou demandes", allergies]);
       var record = baseRecord("restauration", guest, fields, { price_base: quote.total, supplements: [], total: quote.total, blocked: false });
-      sendAutoService(root, record, rows, staffRows, kind, "Fouzia");
+      sendAutoService(root, record, rows, staffRows, kind, "Fouzia", {
+        service: "restauration",
+        recap: [["Type", names[kind]], ["Date", shortDateFr(date)], ["Heure", hourFr(time)], ["Personnes", String(people.total)]],
+        total: quote.total
+      });
     });
     showMeal("lunch");
+    bfTab("inclus");
+    // Guests prefilled from the booking, on all three meals (2 adults until it is known).
+    var snap0 = window.GuestStay ? window.GuestStay.snapshot() : null;
+    prefillGuests(snap0 && snap0.stay);
+    if (window.GuestStay) window.GuestStay.onChange(function (snap) { if (snap && snap.stay) prefillGuests(snap.stay); });
   }
 
   function initServices(root) {
@@ -1451,7 +1731,11 @@
         if (fields.comment) lines.push("Note : " + fields.comment);
         lines.push("", "Merci d’avance.");
         fields.message = lines.join("\n");
-        sendAutoService(root, baseRecord("menage", guest, fields, null), rows, null, scope.value === "chambres" ? "chambres" : "maison", "Nadera");
+        sendAutoService(root, baseRecord("menage", guest, fields, null), rows, null, scope.value === "chambres" ? "chambres" : "maison", "Nadera", {
+          service: "menage",
+          recap: [["Type", "Ménage"], ["Périmètre", label], ["Date", shortDateFr(fields.date)], ["Heure", hourFr(fields.time)]],
+          total: null
+        });
       });
     }
 
@@ -1506,7 +1790,11 @@
         if (fields.comment) lines.push("Note : " + fields.comment);
         lines.push("", "Merci d’avance.");
         fields.message = lines.join("\n");
-        sendAutoService(root, baseRecord("piscine", guest, fields, null), rows, null, "nettoyage", "Khalid");
+        sendAutoService(root, baseRecord("piscine", guest, fields, null), rows, null, "nettoyage", "Khalid", {
+          service: "piscine",
+          recap: [["Type", "Entretien"], ["Détail", labels.join(", ")], ["Date", shortDateFr(fields.date)], ["Heure", hourFr(fields.time)]],
+          total: null
+        });
       });
     }
 
@@ -1665,7 +1953,11 @@
         lines.push("", "Merci d’avance.");
         fields.message = lines.join("\n");
         var price = !priced || !quote.vehicles ? null : { price_base: quote.total, supplements: [], total: quote.total, blocked: false };
-        sendAutoService(root, baseRecord("activites", guest, fields, price), rows, null, chosen.value, "Khalid");
+        sendAutoService(root, baseRecord("activites", guest, fields, price), rows, null, chosen.value, "Khalid", {
+          service: "activites",
+          recap: [["Type", fields.activity_label + (fields.duration ? ", " + fields.duration : "")], ["Date", shortDateFr(fields.date)], ["Heure", hourFr(fields.time)], ["Personnes", String(priced ? quote.people : quote.riders)]],
+          total: price ? madToEuro(quote.total) : null
+        });
       });
     }
 
@@ -1808,9 +2100,78 @@
         if (fields.comment) lines.push("Note : " + fields.comment);
         lines.push("Total : " + moneyFr(total), "", "Merci d’avance.");
         fields.message = lines.join("\n");
-        dispatchService(root, baseRecord("massage", guest, fields, { price_base: total, supplements: [], total: total, blocked: false }), rows, details.map(function (item) { return item.id; }).join("+"), "Massages & soins", RECIPIENTS.massages, false);
+        dispatchService(root, baseRecord("massage", guest, fields, { price_base: total, supplements: [], total: total, blocked: false }), rows, details.map(function (item) { return item.id; }).join("+"), "Massages & soins", RECIPIENTS.massages, false, {
+          service: "massage",
+          recap: [
+            ["Type", details.map(function (item) { return item.minutes ? item.label + ", " + item.minutes : item.label; }).join(" · ")],
+            ["Date", shortDateFr(fields.date)],
+            ["Heure", hourFr(fields.time)],
+            ["Personnes", String(Math.max.apply(null, details.map(function (item) { return item.people; })))]
+          ],
+          total: madToEuro(total)
+        });
       });
     }
+  }
+
+  /* Date fields bounded to the stay (Jedy 29/11 07:52 and 14:30): every
+     date field opens on the arrival date and only arrival → departure
+     (inclusive) can be chosen. The existing floor stays (today, or tomorrow
+     for meals): min = max(floor, arrival), max = departure. Prefill only an
+     empty field (or one still holding our own prefill). Checked again at
+     submit, before the form's own handler. No stay known: unchanged. */
+  function stayRange() {
+    var stay = currentStay();
+    if (!stay) return null;
+    var a = String(stay.arrival || "").slice(0, 10), d = String(stay.departure || "").slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(a) || !/^\d{4}-\d{2}-\d{2}$/.test(d) || d < a) return null;
+    return { arrival: a, departure: d };
+  }
+  function dateFloor(input) {
+    return input.getAttribute("data-date-floor") || todayISO();
+  }
+  function boundStayDates(root) {
+    var range = stayRange();
+    if (!range) return;
+    root.querySelectorAll("input[type='date']").forEach(function (input) {
+      var floor = dateFloor(input);
+      var min = floor > range.arrival ? floor : range.arrival;
+      input.min = min;
+      input.max = range.departure;
+      var mine = input.getAttribute("data-stay-prefill");
+      if ((!input.value || (mine && input.value === mine)) && min <= range.departure && input.value !== min) {
+        input.value = min;
+        input.setAttribute("data-stay-prefill", min);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    });
+  }
+  function bindStayDates(root) {
+    root.querySelectorAll("input[type='date']").forEach(function (input) {
+      input.addEventListener("input", function (event) {
+        if (event.isTrusted) input.removeAttribute("data-stay-prefill");
+      });
+    });
+    // Capture phase: runs before the form's own submit handler.
+    root.addEventListener("submit", function (event) {
+      var form = event.target;
+      var range = stayRange();
+      if (!range || !form || !form.querySelectorAll) return;
+      var bad = Array.prototype.filter.call(form.querySelectorAll("input[type='date']"), function (input) {
+        return input.value && (input.value < range.arrival || input.value > range.departure);
+      });
+      if (!bad.length) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      clearInvalid(form);
+      bad.forEach(function (input) { input.setAttribute("aria-invalid", "true"); });
+      showError(form.querySelector("[data-errors]"), text(
+        "Choisissez une date pendant votre séjour, du " + formatDate(range.arrival) + " au " + formatDate(range.departure) + ".",
+        "Please choose a date during your stay, from " + formatDate(range.arrival) + " to " + formatDate(range.departure) + "."));
+    }, true);
+    boundStayDates(root);
+    if (window.GuestStay && window.GuestStay.onChange) window.GuestStay.onChange(function () { boundStayDates(root); });
   }
 
   function init() {
@@ -1839,10 +2200,11 @@
         var step = event.target.closest("[data-step]");
         if (step) {
           var name = step.getAttribute("data-step");
+          if (name === "passengers" || name === "vehicles") transferTouched = true;
           var input = transfer.querySelector("[name='" + name + "']");
           var dir = Number(step.getAttribute("data-dir"));
           var vehicles = Number(transfer.querySelector("[name='vehicles']").value) || 1;
-          var next = Number(input.value) + dir;
+          var next = input ? Number(input.value) + dir : 0; // « baby » has no input of its own (baby_seats)
           if (name === "passengers") {
             var max = rates.maxPassengers * vehicles;
             if (vehicles === 1 && Number(input.value) >= rates.maxPassengers && dir > 0) {
@@ -1858,7 +2220,8 @@
           } else if (name === "luggage") {
             next = Math.max(0, Math.min(16, next));
           } else if (name === "baby") {
-            next = Math.max(1, Math.min(3, Number(transfer.querySelector("[name='baby_seats']").value) + dir));
+            var babyFloor = transfer.querySelector("[name='baby_seat']") ? 1 : 0;
+            next = Math.max(babyFloor, Math.min(3, (Number(transfer.querySelector("[name='baby_seats']").value) || 0) + dir));
             transfer.querySelector("[name='baby_seats']").value = String(next);
             syncTransfer(transfer);
             return;
@@ -1886,9 +2249,18 @@
         record.token = newToken();
         data.fields.message = withStaffConfirm(transferMessage(data.guest, data.fields, data.price), record.id, record.token);
         submitRequest(record);
-        openGuestWhatsApp(requestWhatsApp(RECIPIENTS.hicham, data.fields.message));
-        sendToVilla(root, sheetPayload(record, record.token, data.fields.trip_type === "departure" ? "départ" : "arrivée", "Hicham", staffTransferRows(data)));
-        showReceived(root, rows);
+        var villaName = data.guest.villa || "Villa Zen’O";
+        sendWithGuestWhatsApp(root, requestWhatsApp(RECIPIENTS.hicham, data.fields.message), sheetPayload(record, record.token, data.fields.trip_type === "departure" ? "départ" : "arrivée", "Hicham", staffTransferRows(data)), rows, {
+          service: "transfert",
+          recap: [
+            ["Type", "Transfert aéroport"],
+            ["Trajet", data.fields.trip_type === "arrival" ? "Aéroport RAK → " + villaName : villaName + " → Aéroport RAK"],
+            ["Date", shortDateFr(data.fields.date)],
+            ["Heure", hourFr(data.fields.flight_arrival_time || data.fields.pickup_time)],
+            ["Passagers", String(data.fields.passengers)]
+          ],
+          total: madToEuro(data.price.total)
+        });
       });
     }
 
@@ -1899,6 +2271,7 @@
       city.addEventListener("click", function (event) {
         var step = event.target.closest("[data-city-step]");
         if (!step) return;
+        cityTouched = true;
         var input = city.querySelector("[name='passengers']");
         input.value = String(Number(input.value) + Number(step.getAttribute("data-city-step")));
         syncCity(city);
@@ -1927,10 +2300,39 @@
         record.token = newToken();
         fields.message = withStaffConfirm(cityMessage(guest, fields), record.id, record.token);
         submitRequest(record);
-        openGuestWhatsApp(requestWhatsApp(RECIPIENTS.hicham, fields.message));
-        sendToVilla(root, sheetPayload(record, record.token, "en ville", "Hicham", staffRows));
-        showReceived(root, rows);
+        sendWithGuestWhatsApp(root, requestWhatsApp(RECIPIENTS.hicham, fields.message), sheetPayload(record, record.token, "en ville", "Hicham", staffRows), rows, {
+          service: "course",
+          recap: [["Type", "Course en ville"], ["Destination", fields.destination], ["Date", shortDateFr(fields.date)], ["Heure", hourFr(fields.pickup_time)], ["Personnes", String(fields.passengers)]],
+          total: null
+        });
       });
+    }
+
+    // Travellers prefilled from the booking (adults + children), like the
+    // meals; the guest can still change them. Without a known stay the
+    // page defaults stay (3 passengers, 1 person in town).
+    var transferTouched = false;
+    var cityTouched = false;
+    function prefillTravelers(stay) {
+      var n = stayTravelers(stay);
+      if (!n) return;
+      if (transfer && !transferTouched) {
+        var pax = Math.min(n, rates.maxPassengers * 2);
+        transfer.querySelector("[name='vehicles']").value = pax > rates.maxPassengers ? "2" : "1";
+        transfer.querySelector("[name='passengers']").value = String(pax);
+        transfer.setAttribute("data-prefilled", String(pax));
+        syncTransfer(transfer);
+      }
+      if (city && !cityTouched) {
+        city.querySelector("[name='passengers']").value = String(Math.min(n, 8));
+        city.setAttribute("data-prefilled", String(Math.min(n, 8)));
+        syncCity(city);
+      }
+    }
+    if ((transfer || city) && window.GuestStay) {
+      var travelSnap = window.GuestStay.snapshot();
+      if (travelSnap && travelSnap.stay) prefillTravelers(travelSnap.stay);
+      window.GuestStay.onChange(function (snap) { if (snap && snap.stay) prefillTravelers(snap.stay); });
     }
 
     if (rental) {
@@ -1968,12 +2370,30 @@
         record.token = newToken();
         fields.message = withStaffConfirm(rentalMessage(guest, fields), record.id, record.token);
         submitRequest(record);
-        openGuestWhatsApp(requestWhatsApp(RECIPIENTS.massillya, fields.message));
-        sendToVilla(root, sheetPayload(record, record.token, fields.car_type === "4x4" ? "4x4" : "citadine", "Massillya", staffRentalRows));
-        showReceived(root, rentalRows);
+        sendWithGuestWhatsApp(root, requestWhatsApp(RECIPIENTS.massillya, fields.message), sheetPayload(record, record.token, fields.car_type === "4x4" ? "4x4" : "citadine", "Massillya", staffRentalRows), rentalRows, {
+          service: "location_voiture",
+          recap: [
+            ["Type", "Location de voiture"],
+            ["Véhicule", fields.car_type === "4x4" ? "4×4" : "Citadine"],
+            ["Prise en charge", shortDateFr(fields.start_date) + (fields.pickup_time ? ", " + hourFr(fields.pickup_time) : "")],
+            ["Restitution", shortDateFr(fields.end_date) + (fields.return_time ? ", " + hourFr(fields.return_time) : "")],
+            ["Livraison", fields.delivery === "airport" ? "À l’aéroport" : "À la villa"]
+          ],
+          total: null
+        });
       });
     }
     initServices(root);
+    bindStayDates(root);
+    restorePending(root);
+    // Back from WhatsApp with the page still alive: nothing to restore later.
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "visible") forgetPending();
+    });
+    // Page kept in the back-forward cache: the write may have been cut, ask it again (same id).
+    window.addEventListener("pageshow", function (event) {
+      if (event.persisted && root.vzRetryWrite) root.vzRetryWrite();
+    });
   }
 
   if (window.paintVillaWhatsApp) window.paintVillaWhatsApp(TEST_MODE);
@@ -2050,6 +2470,17 @@
     var en = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
     return d.getDate() + " " + (isEn() ? en : fr)[d.getMonth()] + " " + d.getFullYear();
   }
+  // « 12 → 19 décembre · 7 nuits » ; « 28 décembre → 4 janvier » quand le mois change (maquette accueil-plume).
+  function paintPlumeDates(card, times, stay) {
+    var a = gateDate(stay.arrival), d = gateDate(stay.departure);
+    var months = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+    var sameMonth = a.getMonth() === d.getMonth() && a.getFullYear() === d.getFullYear();
+    if (times[0]) times[0].textContent = a.getDate() + (sameMonth ? "" : " " + months[a.getMonth()]);
+    if (times[1]) times[1].textContent = d.getDate() + " " + months[d.getMonth()];
+    var nights = Math.round((d.getTime() - a.getTime()) / 86400000);
+    var span = card.querySelector("[data-stay-nights]");
+    if (span) span.textContent = nights > 0 ? " · " + nights + (nights > 1 ? " nuits" : " nuit") : "";
+  }
   function validWelcome(stay) {
     return !!(stay && gateDate(stay.arrival) && gateDate(stay.departure));
   }
@@ -2058,7 +2489,11 @@
     if (!card || !validWelcome(stay)) return false;
     var name = window.VZFields.firstName(stay) || text("Invité", "Guest");
     var title = card.querySelector("h1");
-    if (title) {
+    // Accueil au nouveau design (FR, data-welcome-plume) : « Marhaba, Léa » et « 12 → 19 décembre · 7 nuits ».
+    var plume = card.hasAttribute("data-welcome-plume");
+    if (title && plume) {
+      title.textContent = "Marhaba, " + name;
+    } else if (title) {
       title.textContent = "";
       var em = document.createElement("em");
       em.textContent = "Marhaba";
@@ -2070,6 +2505,7 @@
     var times = card.querySelectorAll(".stay-range time");
     if (times[0]) { times[0].setAttribute("datetime", String(stay.arrival).slice(0, 10)); times[0].textContent = welcomeDate(stay.arrival); }
     if (times[1]) { times[1].setAttribute("datetime", String(stay.departure).slice(0, 10)); times[1].textContent = welcomeDate(stay.departure); }
+    if (plume) paintPlumeDates(card, times, stay);
     card.setAttribute("aria-label", text(
       "Marhaba " + name + ", bienvenue à la Villa Zen’O. Arrivée le " + welcomeLong(stay.arrival) + ", départ le " + welcomeLong(stay.departure) + ".",
       "Marhaba " + name + ", welcome to Villa Zen’O. Arrival " + welcomeLong(stay.arrival) + ", departure " + welcomeLong(stay.departure) + "."

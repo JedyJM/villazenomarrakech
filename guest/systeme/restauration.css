@@ -1,0 +1,148 @@
+/* Villa Zen'O — Restauration (maquettes validées par Jedy : site/restauration.html, -petitdej, -supplements, -diner,
+   -modifier @c096688, dépôt villazeno-ios-check). Base : zeno.css (copie identique) + zeno-barre.css (barre du système).
+   1) <style> des maquettes, tels quels (les règles .dish valent aussi pour .mrow : lignes qui ne sont pas des plats pour
+      requests.js — salades, œufs, suppléments). 2) Adaptation au formulaire réel (mêmes name=, data-*, id). */
+
+/* Lignes .mrow = .dish de zeno.css */
+.dishes{list-style:none;flex:none}
+.mrow{height:clamp(38px,5.6svh,50px);display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--sable-2)}
+.mrow:last-child{border-bottom:0}
+.mrow span{font:400 14px/1.2 var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mrow .stepper button{width:30px;height:30px;font-size:17px}
+@media (max-height: 620px){.mrow{height:32px}.mrow span{font-size:13.5px}}
+
+/* --- maquette restauration.html --- */
+.meal-tab .plume-t{width:34px;height:34px;color:#2B2420}
+.meal-tab[aria-selected=true] .plume-t{color:#F1E4D0}
+.meal-tab{gap:1px}
+.c3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;flex:none}
+.c3>div{border:1px solid var(--sable);border-radius:var(--r);background:var(--lin);padding:6px 4px 5px;display:flex;flex-direction:column;align-items:center}
+.c3 .lbl{font:500 13px/1.15 var(--sans);white-space:nowrap}
+.c3 .lbl em{display:block;text-align:center;font:400 10.5px/1.2 var(--sans);font-style:normal;color:var(--taupe)}
+.c3 .stepper{margin-top:3px}
+.c3 .stepper button{width:30px;height:30px;font-size:17px}
+.sub{display:flex;align-items:center;justify-content:space-between;height:38px;margin-top:6px;padding:0 6px 0 12px;border:1px dashed var(--sable);border-radius:var(--r);flex:none}
+.sub span{font:400 13px/1.1 var(--sans)}.sub em{font-style:normal;color:var(--taupe);font-size:11.5px}
+.dish .tick,.mrow .tick{width:26px;height:26px;border-radius:50%;border:1px solid var(--sable);display:grid;place-items:center;flex:none}
+.dish .tick.on,.mrow .tick.on{background:var(--pise);border-color:var(--pise);color:var(--lin)}
+.dish .tick svg,.mrow .tick svg{width:15px;height:15px}
+.dish .off,.mrow .off{font:400 11.5px/1 var(--sans);color:var(--taupe);margin-left:auto;margin-right:8px}
+.incl{background:var(--lin);border:1px solid var(--sable);border-radius:var(--r);padding:8px 6px 6px;flex:none}
+.incl h2,.h2{font:400 17px/1 var(--serif);flex:none}
+.incl h2{padding-left:6px}
+.incl ul{list-style:none;display:grid;grid-template-columns:repeat(4,1fr);row-gap:4px;margin-top:4px}
+.incl li{display:flex;flex-direction:column;align-items:center;gap:1px;font:400 10.5px/1.15 var(--sans);color:var(--encre);white-space:nowrap}
+.incl .plume-i{width:38px;height:38px;color:#2B2420}
+.act2{flex-direction:column;align-items:stretch;gap:5px}.act2 .btn{width:100%}
+.cash{font:400 11.5px/1.2 var(--sans);color:var(--taupe);text-align:center;margin-top:6px;flex:none}
+.hrow{display:flex;justify-content:space-between;align-items:baseline;flex:none}
+.hrow small{font:400 11.5px/1 var(--sans);color:var(--taupe)}
+@media (min-height:621px) and (max-height:680px){
+  .meal-tab{height:58px}.meal-tab .plume-t{width:26px;height:26px}
+  .field{height:46px}.dish,.mrow{height:36px}.c3>div{padding:4px 4px 4px}
+}
+@media (max-height:620px){
+  .meal-tab{height:46px}.dish,.mrow{height:30px}.field{height:38px}.note{height:38px}.btn{height:40px}
+  .meal-tab .plume-t{width:20px;height:20px}
+  .c3>div{padding:3px 4px 4px}
+  .c3 .lbl{font-size:12px;line-height:1.1}
+  .c3 .lbl em{font-size:10px;line-height:1.1}
+  .c3 .stepper{margin-top:2px}
+  .c3 .stepper button{width:26px;height:26px;font-size:15px}
+  .c3 .stepper output{min-width:18px;font-size:15px}
+  .cash{font-size:10.5px;margin-top:3px}
+  .action{padding-top:4px}
+  .act2{gap:3px}
+  .sub{height:32px;margin-top:4px}
+  .incl{padding:5px 4px 4px}
+  .incl .plume-i{width:28px;height:28px}
+  .incl h2,.h2{font-size:15px}
+  .incl ul{margin-top:2px;row-gap:2px}
+  .dish .tick,.mrow .tick{width:24px;height:24px}
+  .dish .stepper button,.mrow .stepper button{width:26px;height:26px;font-size:15px}
+  .dish .stepper output,.mrow .stepper output{min-width:20px;font-size:15px}
+}
+.guests{width:100%;text-align:left}
+.guests .val{font-size:15px}
+.guests .edit{margin-left:auto;font:500 13px/1 var(--sans);color:var(--pise);white-space:nowrap}
+.mini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--pise);border-radius:var(--r);background:var(--lin);flex:none}
+.mini>div{display:flex;flex-direction:column;align-items:center;padding:6px 2px 6px;gap:3px}
+.mini>div+div{border-left:1px solid var(--sable-2)}
+.mini .lbl{font:500 12px/1.1 var(--sans);white-space:nowrap}
+.mini .lbl em{font-style:normal;font-weight:400;color:var(--taupe);font-size:10.5px;margin-left:3px}
+.mini .stepper button{width:26px;height:26px;font-size:15px}
+.mini .stepper output{min-width:20px;font-size:15px}
+.mini-foot{display:flex;justify-content:space-between;align-items:center;margin-top:4px;flex:none}
+.mini-foot .caption{margin:0}
+.mini-foot b{font:500 12.5px/1 var(--sans);color:var(--pise)}
+@media (max-height:620px){.mini-foot{margin-top:1px}.mini{margin-top:6px}.guests .val{font-size:14px}.mini>div{padding:4px 2px;gap:2px}.mini .stepper button{width:24px;height:24px}}
+/* --- maquette restauration-petitdej.html / -supplements.html --- */
+.dish .pl,.mrow .pl{width:30px;height:30px;color:#2B2420;flex:none;margin-right:-2px}
+.dish .nm,.mrow .nm{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.dish .nm span,.mrow .nm span{font:400 14px/1.2 var(--sans)}
+.dish .nm small,.mrow .nm small{font:400 11px/1.1 var(--sans);color:var(--taupe);white-space:nowrap}
+.dish .px,.mrow .px{font:400 13px/1 var(--sans);color:var(--pise);white-space:nowrap}
+.seg3{grid-template-columns:repeat(3,1fr)}
+.incl2{list-style:none;display:grid;grid-template-columns:repeat(4,1fr);row-gap:4px;margin-top:6px;flex:none}
+.incl2 li{display:flex;flex-direction:column;align-items:center;gap:1px;font:400 10.5px/1.15 var(--sans);white-space:nowrap}
+.incl2 .plume-i{width:36px;height:36px;color:#2B2420}
+.dishes.tall .dish,.dishes.tall .mrow{height:clamp(44px,6.4svh,54px)}
+@media (max-height:620px){.dish .pl,.mrow .pl{width:24px;height:24px}.incl2 .plume-i{width:26px;height:26px}.dishes.tall .dish,.dishes.tall .mrow{height:36px}.dish .nm small,.mrow .nm small{font-size:10px}}
+
+/* ===== 2) Adaptation au formulaire réel (hors maquette : rien de visible en plus, sauf erreurs et écran « Demande reçue ») ===== */
+[hidden]{display:none!important}
+.vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.meal-form{flex:1;min-height:0;display:flex;flex-direction:column}
+.page-head h1{margin:0}
+.back{text-decoration:none}
+/* Date et Heure : le champ natif (date, select) couvre toute la case, transparent ; la valeur s'affiche au format de la maquette. */
+.field{position:relative}
+.field>div{min-width:0}
+.picker-native,.field select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;border:0;margin:0;padding:0;-webkit-appearance:none;appearance:none;background:transparent;color:transparent;z-index:1}
+.field:has([aria-invalid=true]){border-color:var(--pise)}
+/* Convives : la case entière ouvre les compteurs (bouton « Modifier ») ; ouverte, la case laisse la place aux 3 compteurs. */
+.guests .edit{background:none;border:0;padding:0;touch-action:manipulation}
+.guests .edit::after{content:"";position:absolute;inset:0}
+.guests .val{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.guests-box:has(.guests [data-guests-edit][aria-expanded=true]) .guests{display:none}
+.guests-box:has(.guests[hidden]) .mini-foot{display:none}
+.mini [data-unit-price]{display:none!important}
+.mini-foot .ok{background:none;border:0;padding:14px 0 14px 16px;margin:-14px 0;font:inherit;line-height:1;touch-action:manipulation}
+/* La marge au-dessus des compteurs est celle de .mini (maquette) : le conteneur n'en ajoute pas quand ils sont ouverts. */
+.guests-box:has(.guests [data-guests-edit][aria-expanded=true]){margin-top:0}
+/* Onglets texte (menu, petit-déjeuner) : compteur discret seulement s'il y a un choix. */
+.seg sup:empty{display:none}
+/* Salades et coupe de fruits : la ligne entière se coche (aria-pressed). */
+.mpick{display:flex;align-items:center;gap:10px;width:100%;height:100%;text-align:left;color:inherit}
+.mpick>span:first-child,.mpick>.nm{flex:1;min-width:0}
+.mpick[aria-pressed=true] .tick{background:var(--pise);border-color:var(--pise);color:var(--lin)}
+.mpick[aria-pressed=false] .tick svg{visibility:hidden}
+.mpick[aria-disabled=true]{opacity:.45}
+.dish [data-meal-price]{display:none}
+.mrow .nm small span{font:inherit;color:inherit}
+textarea.note{display:block;resize:none;padding:13px 12px 0;line-height:1.2;font-family:var(--sans)}
+@media (max-height:620px){textarea.note{padding-top:10px}}
+.form-error{margin-top:auto;padding-top:6px;font:400 12px/1.3 var(--sans);color:var(--pise);flex:none}
+.form-error:not([hidden])+.action{margin-top:0}
+.total strong{white-space:nowrap}
+.meal-send{touch-action:manipulation}
+/* Séjour terminé (requests.js) : la carte remplace le formulaire. */
+body.is-stay-closed [data-request-page] form{display:none!important}
+.stay-closed-card{display:none}
+body.is-stay-closed .stay-closed-card{display:flex;flex-direction:column;align-items:center;gap:var(--s3);margin-top:var(--s4);padding:var(--s5) var(--s4);background:var(--lin);border:var(--line);border-radius:var(--r);text-align:center}
+.stay-closed-card p{font:var(--t-h2)}
+.stay-closed-card a{display:flex;align-items:center;min-height:var(--hit);font:var(--t-btn);color:var(--pise);text-decoration:none}
+/* Écran « Demande reçue » (après l'envoi), aux styles de la page. */
+.confirm{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:16px var(--m) 12px}
+.confirm .label{font:500 9.5px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--taupe)}
+.confirm h2{font:400 27px/1 var(--serif)}
+.confirm .lead{font:400 12.5px/1.3 var(--sans);color:var(--taupe)}
+.confirm-card{background:var(--lin);border:1px solid var(--sable);border-radius:var(--r);padding:4px 12px}
+.confirm-list div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--sable-2);font:400 13.5px/1.3 var(--sans)}
+.confirm-list div:last-child{border-bottom:0}
+.confirm-list dt{color:var(--taupe)}
+.confirm-list dd{text-align:right}
+.send-status{font:400 12.5px/1.3 var(--sans);color:var(--taupe)}
+.send-status.is-ok{color:var(--palmeraie)}
+.send-status.is-error{color:var(--pise)}
+.confirm .btn{display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:auto}

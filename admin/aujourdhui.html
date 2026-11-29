@@ -5,40 +5,35 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=overlays-content">
 <title>Aujourd’hui | Villa Zen’O</title>
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#f6f1ea">
+<meta name="theme-color" content="#F5EFE6">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:ital,wght@0,500;1,500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/admin.css?v=20261125n">
+<link rel="stylesheet" href="css/admin.css?v=20261129e">
 </head>
-<body class="page-today" data-page="aujourdhui" data-tab="aujourdhui">
-<header class="site-header">
-<div class="wrap header-inner"><a class="logo" href="aujourdhui.html">Villa Zen’O<small>Administration</small></a></div>
-</header>
-<main class="page wrap" data-today>
-<div class="today-head"><h1>Aujourd’hui</h1><p data-date></p></div>
-<a class="block stay-card" data-stay href="sejour.html"></a>
-<a class="block stay-card" data-next href="sejour.html"></a>
-<div class="split">
-<a class="block mini" data-depart href="sejour.html"></a>
-<a class="block mini" data-arrive href="sejour.html"></a>
+<body class="page-today zen" data-page="aujourdhui" data-tab="aujourdhui">
+<div class="app">
+<main class="today-v2" data-today>
+<header class="top"><div><h1>Aujourd’hui</h1><p data-date></p></div><div class="sync" data-sync></div></header>
+<div class="chips" role="group" aria-label="Choisir un bien" data-biens>
+<button type="button" data-bien="tous" aria-pressed="true">Tous</button><button type="button" data-bien="zeno" aria-pressed="false">Zen’O</button><button type="button" data-bien="mavenue" aria-pressed="false">M Avenue</button><button type="button" data-bien="tour" aria-pressed="false">La Tour</button>
 </div>
-<section class="block">
-<p class="kicker">Alertes · <span data-alert-count>0</span> envoyées</p>
-<div data-alerts></div>
+<a class="pill" href="demandes.html" data-alert hidden><span class="dotp" aria-hidden="true"></span><span data-alert-text><span data-alert-count>0</span> demandes à confirmer</span><span class="chev" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="m9.5 6 6 6-6 6"/></svg></span></a>
+<section class="block2" aria-labelledby="mv-title">
+<div class="sec"><h2 id="mv-title">Mouvements du jour</h2></div>
+<div class="moves"><div class="card mv" data-depart></div><div class="card mv" data-arrive></div></div>
+<a class="more" href="sejours.html" data-more hidden></a>
 </section>
-<section class="block">
-<p class="kicker">Services du jour</p>
-<div data-services></div>
+<section class="block2" aria-labelledby="wk-title">
+<div class="sec"><h2 id="wk-title">Cette semaine</h2><div class="wnav"><span data-week-label></span><button type="button" aria-label="Semaine précédente" data-week="-1"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg></button><button type="button" aria-label="Semaine suivante" data-week="1"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></button></div></div>
+<div class="card wkc"><div class="g" role="region" data-gantt></div><div class="wtot"><span data-week-moves></span><span data-week-occ></span></div></div>
 </section>
 </main>
-<script src="../js/vz-fields.js?v=20261125n"></script>
-<script src="../js/vz-api.js?v=20261125n"></script>
-<script src="js/sample.js?v=20261125n"></script>
-<script src="js/calc.js?v=20261125n"></script>
-<script src="js/shell.js?v=20261125n"></script>
-<script src="js/stays.js?v=20261125n"></script>
-<script src="js/aujourdhui.js?v=20261125n"></script>
+</div>
+<script src="../js/vz-fields.js?v=20261129e"></script>
+<script src="../js/vz-api.js?v=20261129e"></script>
+<script src="js/sample.js?v=20261129e"></script>
+<script src="js/calc.js?v=20261129e"></script>
+<script src="js/shell.js?v=20261129e"></script>
+<script src="js/stays.js?v=20261129e"></script>
+<script src="js/aujourdhui.js?v=20261129e"></script>
 </body>
 </html>

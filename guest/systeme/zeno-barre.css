@@ -1,0 +1,19 @@
+/* Villa Zen'O — pages au dessin des maquettes validées (zeno.css) : barre du bas et fenêtre Contacts du système
+   (arbitrage 7 : variante data-variant="systeme" de guest-shell.js, comme Accueil, La Villa, Wi-Fi & TV, Loisirs).
+   Jetons repris de systeme.css (ceux que lit shell.css) ; règles .nav de systeme.css, qui remplacent celles de zeno.css. */
+:root{
+  --line:1px solid var(--sable); --hit:44px;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:20px; --s6:24px;
+  --t-h1:400 28px/1.05 var(--serif); --t-h2:400 18px/1.15 var(--serif);
+  --t-label:500 12px/1 var(--sans); --t-nav:500 12px/1.1 var(--sans); --t-btn:500 15px/1 var(--sans); --t-note:400 12px/1.3 var(--sans);
+}
+@media (max-height:700px){:root{--t-h1:400 24px/1.05 var(--serif); --t-h2:400 16px/1.15 var(--serif)}}
+@media (max-height:600px){:root{--s4:8px; --s3:8px}}
+.nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--lin);border-top:var(--line);padding:6px 2px calc(4px + env(safe-area-inset-bottom))}
+.nav a{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;height:auto;min-height:48px;padding-top:2px;text-decoration:none;color:var(--taupe);font:var(--t-nav);letter-spacing:normal;text-align:center;position:relative;white-space:nowrap}
+.nav a span{display:block}
+.nav .ico{width:22px;height:22px}
+.nav a[aria-current]{color:var(--encre)}
+.nav a[aria-current]::before{content:"";position:absolute;top:-7px;width:20px;height:2px;background:var(--pise);border-radius:2px}
+@media (max-height:620px){.nav{padding:6px 2px calc(4px + env(safe-area-inset-bottom))}.nav a{height:auto}.nav .ico{width:22px;height:22px}}
+@media (max-height:600px){.nav a{min-height:44px;gap:2px}.nav .ico{width:20px;height:20px}.nav{padding:4px 2px calc(2px + env(safe-area-inset-bottom))}}

@@ -3,8 +3,10 @@
   "use strict";
 
   var TEST_MODE = true;
-  // One URL and one client for the whole site: js/vz-api.js.
-  var SCRIPT_URL = window.VZApi ? window.VZApi.URL : "";
+  // One URL and one client for the whole site: js/vz-api.js. Only a
+  // "client present" flag here: the /exec URL itself is never read
+  // synchronously (on a preview it is only known after /api/vz-env).
+  var SCRIPT_URL = window.VZApi ? "VZApi" : "";
   // Public OAuth web client ID (safe in the front-end). The script checks aud.
   var GOOGLE_CLIENT_ID = "971461193352-3kafun281dtmvorv1tpp2j7n9l2g8klf.apps.googleusercontent.com";
   var GIS_SRC = "https://accounts.google.com/gsi/client";
@@ -64,12 +66,14 @@
     window.location.href = "index.html";
   }
 
+  // Barre du bas des maquettes admin validées (pictos trait 1,3 : maison,
+  // listes, calendrier, histogramme, soleil). Libellés inchangés.
   var ICONS = {
-    aujourdhui: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3.5v3M16 3.5v3"/>',
-    demandes: '<path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><path d="M9 3.5h6v4H9z"/><path d="M9 12h6M9 16h4"/>',
-    sejours: '<path d="M4 11.2 12 4l8 7.2"/><path d="M7 10.5V20h10v-9.5"/>',
-    stats: '<path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M3 20h18"/>',
-    reglages: '<path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="2.1"/><circle cx="15" cy="12" r="2.1"/><circle cx="10" cy="17" r="2.1"/>'
+    aujourdhui: '<path d="M4 10.6 12 4l8 6.6V20a1 1 0 0 1-1 1h-4.4v-5.6H9.4V21H5a1 1 0 0 1-1-1z"/>',
+    demandes: '<rect x="5" y="4.6" width="14" height="16.4" rx="1.8"/><path d="M9 3.4h6v2.6H9z"/><path d="m8.6 11.6 1.4 1.4 2.6-2.6M14 12h1.6M8.6 16.6h6.8"/>',
+    sejours: '<rect x="4" y="5.5" width="16" height="14.5" rx="1.6"/><path d="M8 3.6v3.6M16 3.6v3.6M4 10h16"/>',
+    stats: '<path d="M4 20h16"/><path d="M6.5 17v-5M10.5 17V8M14.5 17v-7M18.5 17V5"/>',
+    reglages: '<circle cx="12" cy="12" r="2.8"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4 18 18M6 18l1.6-1.6M16.4 7.6 18 6"/>'
   };
   var TABS = [
     ["aujourdhui", "aujourdhui.html", "Aujourd’hui"],
@@ -79,16 +83,27 @@
     ["reglages", "reglages.html", "Réglages"]
   ];
 
+  // Connexion v1c (maquettes/admin/connexion-v1c). Same markup as
+  // index.html, also shown on any admin page opened without a session.
+  var G_ICON = '<svg class="g-icon" viewBox="0 0 48 48" width="18" height="18" aria-hidden="true">'
+    + '<path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>'
+    + '<path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>'
+    + '<path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>'
+    + '<path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
   function gateHtml() {
-    return '<div class="gate" data-gate>'
-      + '<p class="logo">Villa Zen’O<small>Administration</small></p>'
-      + '<h1>Espace de Mehdi</h1>'
-      + '<p class="lead">Connexion réservée à Mehdi et Jedy.</p>'
-      + '<div class="google-slot" data-google-slot></div>'
-      + '<button type="button" class="primary" data-google>Continuer avec Google</button>'
-      + (TEST_ALLOWED ? '<button type="button" class="ghost" data-test>Mode test</button>' : '')
+    return '<main class="gate" data-gate>'
+      + '<img class="gate-photo" src="img/villa-pise-jacuzzi.webp" alt="" width="2048" height="1536" decoding="async">'
+      + '<div class="gate-veil" aria-hidden="true"></div>'
+      + '<section class="gate-content" aria-labelledby="gate-title">'
+      + '<h1 id="gate-title" class="gate-brand">Villa Zen’O</h1>'
+      + '<p class="gate-kicker">Administration</p>'
+      + '<span class="gate-rule" aria-hidden="true"></span>'
+      + '<p class="gate-lead">Accès réservé</p>'
+      + '<div class="gate-btn-wrap"><button type="button" class="gate-google" data-google>' + G_ICON + '<span>Se connecter avec Google</span></button>'
+      + '<div class="google-slot" data-google-slot></div></div>'
+      + (TEST_ALLOWED ? '<button type="button" class="gate-test" data-test>Mode test</button>' : '')
       + '<p class="note" data-gate-note role="status" aria-live="polite"></p>'
-      + '</div>';
+      + '</section></main>';
   }
 
   function loadGis(done) {
@@ -122,7 +137,8 @@
       }
       clearSession();
       if (!note) return;
-      if (result.kind === "network" || result.kind === "timeout" || result.kind === "busy") note.textContent = MSG_NETWORK;
+      if (result.kind === "unavailable") note.textContent = window.VZApi.message(result);
+      else if (result.kind === "network" || result.kind === "timeout" || result.kind === "busy") note.textContent = MSG_NETWORK;
       else note.textContent = result.error === "invalid_token" ? MSG_INVALID : MSG_DENIED;
     });
   }
@@ -137,7 +153,7 @@
       slot = document.createElement("div");
       slot.className = "google-slot";
       slot.setAttribute("data-google-slot", "");
-      google.parentNode.insertBefore(slot, google);
+      google.parentNode.insertBefore(slot, google.nextSibling);
     }
     if (google) google.addEventListener("click", function () {
       if (!GOOGLE_CLIENT_ID) {
@@ -178,12 +194,13 @@
           ready = true;
         }
         if (slot && !slot.hasChildNodes()) {
-          var width = Math.min(320, Math.max(200, (slot.parentNode && slot.parentNode.clientWidth ? slot.parentNode.clientWidth - 48 : 320)));
+          // Laid over the v1c button (transparent, see admin.css): same
+          // size, so the tap opens the usual Google sign-in.
+          var width = Math.min(400, Math.max(200, Math.round(slot.clientWidth || (slot.parentNode && slot.parentNode.clientWidth) || 290)));
           window.google.accounts.id.renderButton(slot, {
-            type: "standard", theme: "outline", size: "large", shape: "pill",
-            text: "continue_with", logo_alignment: "left", locale: "fr", width: width
+            type: "standard", theme: "outline", size: "large", shape: "rectangular",
+            text: "signin_with", logo_alignment: "center", locale: "fr", width: width
           });
-          if (google) google.hidden = true;
           if (note && note.textContent === "Chargement de Google…") note.textContent = "";
         }
       });
@@ -209,14 +226,27 @@
     return 0;
   }
 
+  // « N demandes à confirmer »: one number for the Aujourd'hui pill and
+  // the Demandes badge of the bottom bar.
+  function setConfirmer(count) {
+    count = Math.max(0, Number(count) || 0);
+    try { sessionStorage.setItem("vz.admin.confirmer", String(count)); } catch (e) {}
+    var link = document.querySelector("[data-nav='demandes']");
+    if (!link) return;
+    link.classList.toggle("has-dot", count > 0);
+    var badge = link.querySelector("[data-nav-count]");
+    if (badge) badge.textContent = count > 0 ? String(count) : "";
+  }
+
   function paintNav() {
     var tab = document.body.getAttribute("data-tab") || "";
     var html = '<nav class="bottom-nav" aria-label="Administration">' + TABS.map(function (item) {
       var current = item[0] === tab ? ' aria-current="location"' : "";
-      var dot = item[0] === "demandes" && confirmerCount() > 0 ? " has-dot" : "";
-      return '<a href="' + item[1] + '"' + current + ' class="' + dot + '" data-nav="' + item[0] + '">'
-        + '<svg viewBox="0 0 24 24" aria-hidden="true"><g class="stroke">' + ICONS[item[0]] + '</g></svg>'
-        + item[2] + '</a>';
+      var count = item[0] === "demandes" ? confirmerCount() : 0;
+      return '<a href="' + item[1] + '"' + current + ' class="' + (count > 0 ? "has-dot" : "") + '" data-nav="' + item[0] + '">'
+        + '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[item[0]] + '</svg>'
+        + (item[0] === "demandes" ? '<span class="dot" data-nav-count>' + (count > 0 ? count : "") + '</span>' : "")
+        + '<span>' + item[2] + '</span></a>';
     }).join("") + "</nav>";
     document.body.insertAdjacentHTML("beforeend", html);
     var nav = document.querySelector(".bottom-nav");
@@ -287,15 +317,43 @@
     var all = list || [];
     return testData() ? all.slice() : all.filter(function (row) { return !isTestRow(row); });
   }
+  /* Requests of the test stays: hidden like those stays in Séjours /
+     Stats, shown with « Jeu de test » (and in the test session ?test=1,
+     where everything is test). action=demandes returns them even to a
+     Google session, which never gets the test stays in action=stays.
+     Test = the demo stay, same rule as the script (isDemoStay_: id
+     FAMDEMO2812 or name « Famille Démo »), or a stay of the given list
+     (raw action=stays) whose origine is test. A request whose stay is
+     unknown stays visible (old stays of the Sheet). */
+  var DEMO_STAY_ID = "FAMDEMO2812";
+  function isDemoName(name) {
+    return String(name || "").toLowerCase().replace(/\s+/g, " ").trim() === "famille d\u00e9mo";
+  }
+  function realDemandes(items, stays) {
+    var all = items || [];
+    if (testData() || session() === "test") return all.slice();
+    var testIds = {};
+    (stays || []).forEach(function (stay) { if (stay && stay.id && isTestRow(stay)) testIds[String(stay.id)] = true; });
+    return all.filter(function (item) {
+      var id = String(item.stay_id || "");
+      return id !== DEMO_STAY_ID && !testIds[id] && !isDemoName(item.stay);
+    });
+  }
 
-  /* Daily data cache (Séjours, Stats, Aujourd'hui). Raw API answers are
-     kept in localStorage per session kind (test / Google account) and
-     per local day: one network update per day, or on « Actualiser ».
-     An answer from an earlier day is shown at once, then refreshed in
-     the background. Filters (origine test, Jeu de test) apply at render
-     time, never in the cache. Signing out clears it. */
-  var CACHE_PREFIX = "vz.admin.cache.v2.";
+  /* Data cache (Aujourd'hui, Demandes, Encaissement, Séjours, Stats).
+     Raw API answers are kept in localStorage per session kind (test /
+     Google account). Every page OPEN shows the cached answer at once, then
+     asks the script again in the background (stale-while-revalidate): a
+     request sent today is never hidden until tomorrow (root cause of
+     2026-11-27: the old cache was refreshed once per day). « Actualiser »
+     forces the same network read. One call per feed at a time: a second
+     ask while one is running joins it (no stacked requests). Filters
+     (origine test, Jeu de test) apply at render time, never in the cache.
+     Signing out clears it. */
+  var CACHE_PREFIX = "vz.admin.cache.v3.";
   var inflight = {};
+  // Feeds read by this page load (network): warm() never re-reads them.
+  var readThisLoad = {};
   function localDay(d) {
     d = d || new Date();
     var m = d.getMonth() + 1;
@@ -329,26 +387,39 @@
       }
     } catch (e) {}
   }
-  function clearCache() { invalidate(""); }
+  function clearCache() {
+    invalidate("");
+    // Older cache generations (v2 = once a day).
+    try {
+      for (var i = localStorage.length - 1; i >= 0; i--) {
+        var key = localStorage.key(i);
+        if (key && key.indexOf("vz.admin.cache.") === 0) localStorage.removeItem(key);
+      }
+    } catch (e) {}
+  }
+  function running(params) { return !!inflight[params]; }
   // name: cache key. params: query string after the token ("action=stays").
-  // done(data, meta) runs once with the cached answer (meta.cached) and
-  // again if a network answer follows; data is null when nothing is known.
-  // opts.force: skip today's cache (« Actualiser »).
+  // done(data, meta) runs at once with the cached answer (meta.cached) and
+  // again when the network answer arrives; data is null when nothing is
+  // known. opts.force: no cached paint first (« Actualiser »: the page
+  // already shows data). opts.maxAge (ms): skip the network when the cache
+  // is younger (background warm-up only). Pages never pass maxAge: each
+  // open refreshes.
   function cachedGet(name, params, done, opts) {
     opts = opts || {};
-    var entry = opts.force ? null : readCache(name);
+    var entry = readCache(name);
     // A cached answer the page can no longer use (e.g. saved before a field
     // existed) is dropped and refetched at once.
     var valid = opts.valid || (name.indexOf("stays") === 0 ? hasTotals : null);
     if (entry && valid && !valid(entry.data)) entry = null;
-    var fresh = entry && entry.day === localDay();
-    if (entry) done(entry.data, { cached: true, at: entry.at, stale: !fresh });
-    if (fresh) return;
+    if (entry && !opts.force) done(entry.data, { cached: true, at: entry.at, stale: true });
+    if (entry && opts.maxAge && Date.now() - entry.at < opts.maxAge) return;
     if (!window.VZApi || !session()) { if (!entry) done(null, { at: 0, error: true, result: { ok: false, kind: "session" } }); return; }
     var job = inflight[params];
     if (!job) {
       var query = {};
       new URLSearchParams(params).forEach(function (value, key) { query[key] = value; });
+      readThisLoad[name] = true;
       job = inflight[params] = apiGet(query);
       job.then(function () { delete inflight[params]; });
     }
@@ -368,9 +439,11 @@
     for (var i = 0; i < list.length; i++) if (list[i] && list[i].portal !== false && !("totalVoyageur" in list[i])) return false;
     return true;
   }
-  function isFresh(name) {
+  // Cached answer younger than maxAge ms (default 10 min).
+  function isFresh(name, maxAge) {
     var entry = readCache(name);
-    return !!(entry && entry.day === localDay() && !(name.indexOf("stays") === 0 && !hasTotals(entry.data)));
+    var age = maxAge == null ? WARM_MAX_AGE : maxAge;
+    return !!(entry && Date.now() - entry.at < age && !(name.indexOf("stays") === 0 && !hasTotals(entry.data)));
   }
   // The feeds Aujourd'hui, Séjours and Stats share (one cache key each).
   function feeds() {
@@ -382,18 +455,33 @@
       ["depenses-" + year, "action=depenses&year=" + year]
     ];
   }
-  // Fills, in the background and side by side, the shared feeds that have
-  // no answer from today yet, so the next tab opens at once. At most one
-  // call per feed and per day; nothing when everything is fresh.
+  // Fills, in the background, the shared feeds this page did not read and
+  // that have no answer younger than 10 minutes, so the next tab opens at
+  // once (that tab still refreshes when it opens). Never twice per load.
+  var WARM_MAX_AGE = 10 * 60 * 1000;
   var warming = false;
   function warm(delay) {
     if (warming || !session() || !SCRIPT_URL || !window.fetch) return;
     warming = true;
     window.setTimeout(function () {
       feeds().forEach(function (feed) {
-        if (!isFresh(feed[0])) cachedGet(feed[0], feed[1], function () {});
+        if (readThisLoad[feed[0]] || running(feed[1]) || isFresh(feed[0])) return;
+        cachedGet(feed[0], feed[1], function () {}, { maxAge: WARM_MAX_AGE });
       });
     }, delay == null ? 300 : delay);
+  }
+
+  /* « Actualiser » line: stamp + button. el = container (.sync). state:
+     { at, busy }. The button is disabled while a read runs (no double
+     send). */
+  function syncHtml(at, busy, short) {
+    return '<span data-stamp>' + (busy ? "Mise à jour…" : (short ? stampShort(at) : stampText(at))) + '</span>'
+      + '<button type="button" data-refresh' + (busy ? ' disabled aria-busy="true"' : "") + '>Actualiser</button>';
+  }
+  // opts.short: one-line form of Demandes v2 (« Mis à jour à 18:40 »).
+  function paintSync(el, at, busy, opts) {
+    if (!el) return;
+    el.innerHTML = syncHtml(at, busy, !!(opts && opts.short));
   }
 
   // "Mis à jour aujourd’hui à 08:12" / "hier à 21:40" / "le 22 nov. à 09:05".
@@ -408,6 +496,20 @@
     if (day === localDay(y)) return "Mis à jour hier à " + hm;
     var months = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
     return "Mis à jour le " + d.getDate() + "\u00A0" + months[d.getMonth()] + " à " + hm;
+  }
+
+  // Demandes v2 (one line): « Mis à jour à 18:40 », « Mis à jour hier, 21:40 », « Mis à jour le 22 nov. ».
+  function stampShort(at) {
+    if (!at) return "Données non chargées";
+    var d = new Date(at);
+    var hm = (d.getHours() < 10 ? "0" : "") + d.getHours() + ":" + (d.getMinutes() < 10 ? "0" : "") + d.getMinutes();
+    var day = localDay(d);
+    var y = new Date();
+    y.setDate(y.getDate() - 1);
+    if (day === localDay()) return "Mis à jour à " + hm;
+    if (day === localDay(y)) return "Mis à jour hier, " + hm;
+    var months = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+    return "Mis à jour le " + d.getDate() + "\u00A0" + months[d.getMonth()];
   }
 
   /* Shared admin calls (js/vz-api.js): token and test flag added here,
@@ -454,6 +556,39 @@
     var text = String(value || "").trim();
     return text ? text.charAt(0).toLocaleUpperCase("fr-FR") + text.slice(1) : text;
   }
+  /* French labels for the raw script values (2026-11-27 review: « Menage ·
+     maison », « Transfert · departure », « Massage · decouverte »). */
+  var SERVICE_FR = {
+    restauration: "Restauration", menage: "Ménage", piscine: "Piscine", activites: "Activités",
+    transfert: "Transfert", course: "Transfert en ville", location_voiture: "Location", massage: "Massage"
+  };
+  var EXTRA_FR = {
+    departure: "départ", "départ": "départ", depart: "départ", arrival: "arrivée", "arrivée": "arrivée", arrivee: "arrivée",
+    maison: "toute la maison", chambres: "chambres uniquement", nettoyage: "entretien",
+    breakfast: "petit-déjeuner", lunch: "déjeuner", dinner: "dîner",
+    quad: "quad", dromadaire: "dromadaire", cheval: "balade à cheval",
+    citadine: "citadine", "4x4": "4×4", "en ville": ""
+  };
+  var SOIN_FR = {
+    decouverte: "Massage découverte", relaxant: "Massage relaxant ou tonique", amincissant: "Massage amincissant",
+    signature: "Massage Signature", manucure: "Manucure", pedicure: "Pédicure", vernis: "Pose vernis ou French",
+    jambes: "Épilation jambes", dos: "Épilation dos", bras: "Épilation bras", duvet: "Épilation duvet, sourcils ou menton",
+    aisselles: "Épilation aisselles", maillot: "Épilation maillot"
+  };
+  // { label, extra } in French. Massage: the treatments are the label.
+  function frenchLabel(raw) {
+    var service = String(raw.service || "").toLowerCase();
+    var sous = String(raw.trip || raw.sous_type || "").trim();
+    var label = SERVICE_FR[service] || serviceLabel(raw.service) || "Demande";
+    if (service === "massage" && sous) {
+      var names = sous.split("+").map(function (id) { return SOIN_FR[id.trim().toLowerCase()] || id.trim(); });
+      return { label: names.join(" + "), extra: "" };
+    }
+    var key = sous.toLowerCase();
+    var extra = EXTRA_FR.hasOwnProperty(key) ? EXTRA_FR[key] : sous;
+    return { label: label, extra: extra };
+  }
+
   /* Admin demande from action=demandes (shared field model). when: local
      date + time; hasTime false when the script sent no time (never a
      made-up 00:00). */
@@ -464,8 +599,9 @@
     var d = (day || "1970-01-01").split("-");
     var t = clock ? clock.split(":") : ["0", "0"];
     var when = new Date(Number(d[0]), (Number(d[1]) || 1) - 1, Number(d[2]) || 1, Number(t[0]), Number(t[1]));
-    var service = serviceLabel(raw.service) || "Demande";
-    var key = service.toLowerCase();
+    var fr = frenchLabel(raw);
+    var service = fr.label;
+    var key = (String(raw.service || "") + " " + (serviceLabel(raw.service) || "")).toLowerCase();
     var kind = "menage";
     if (key.indexOf("petit") >= 0 || raw.meal === "breakfast") kind = "breakfast";
     else if (key.indexOf("ner") >= 0 || key.indexOf("dinner") >= 0 || raw.meal === "dinner") kind = "dinner";
@@ -482,7 +618,11 @@
       service: String(raw.service || ""),
       adults: Number(raw.adults) || 0,
       children: Number(raw.children) || 0,
-      extra: raw.trip || raw.sous_type || "",
+      kids_4_11: Number(raw.kids_4_11) || 0,
+      kids_under_4: Number(raw.kids_under_4) || 0,
+      extras: String(raw.extras || ""),
+      extra: fr.extra,
+      sous_type: String(raw.sous_type || ""),
       guest: fields && fields.isPlaceholderName(guest) ? "" : guest,
       stay: guest,
       stay_id: String(raw.stay || ""),
@@ -504,13 +644,18 @@
     api: { get: apiGet, post: apiPost },
     showError: showError,
     loadError: loadError,
+    setConfirmer: setConfirmer,
     demandeFromApi: demandeFromApi,
+    frenchLabel: frenchLabel,
     serviceLabel: serviceLabel,
     cachedGet: cachedGet,
     warm: warm,
     isFresh: isFresh,
+    running: running,
+    paintSync: paintSync,
     invalidate: invalidate,
     stampText: stampText,
+    stampShort: stampShort,
     localDay: localDay,
     TEST_MODE: TEST_MODE,
     TEST_ALLOWED: TEST_ALLOWED,
@@ -519,6 +664,7 @@
     setTestData: setTestData,
     isTestRow: isTestRow,
     realOnly: realOnly,
+    realDemandes: realDemandes,
     SCRIPT_URL: SCRIPT_URL,
     GOOGLE_CLIENT_ID: GOOGLE_CLIENT_ID,
     session: session,

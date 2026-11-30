@@ -34,32 +34,44 @@ test("private link: /guest/?stay=&k= → home with the real name and stay dates"
   await stayReady(page);
   await page.locator(".stay-card[data-stay-ready]").waitFor();
   const title = await page.locator(".stay-card h1").innerText();
-  assert.match(title, /Marhaba Léa,/);
+  assert.equal(title.trim(), "Marhaba, Léa"); // Accueil au nouveau design (maquette accueil-plume)
   assert.doesNotMatch(title, /Invité/);
   assert.equal(await page.locator(".mini-example").count(), 0, "no Exemple badge");
   const dates = await page.locator(".stay-range time").evaluateAll((els) => els.map((e) => e.getAttribute("datetime")));
   assert.deepEqual(dates, [b.addDays(-1), b.addDays(7)]);
+  assert.match(await page.locator(".hero-dates").innerText(), /^\d{1,2}( [a-zéû]+)? → \d{1,2} [a-zéû]+ · 8 nuits$/, "dates au format de la maquette");
   await shot(page, "guest-home.png");
 });
 
-test("restauration: breakfast before 9h = +10 € (100 DH) per table, real name in the Sheet", async () => {
+test("restauration: default 9 h 30 preselected (Jedy 28/11 21:12), guest picks 8 h → +10 € (100 DH) per table, real name in the Sheet", async () => {
   const page = P.page;
   await page.goto(srv.origin + "/guest/restauration.html");
   await stayReady(page);
   await page.click("[data-meal='breakfast']");
   await setField(page, "[name='date']", TOMORROW);
+  // Heure par défaut 9 h 30, liste complète, modifiable : l'invité choisit 8 h.
+  assert.equal(await page.inputValue("[name='time']"), "09:30");
+  assert.ok((await page.locator("[name='time'] option").count()) > 2, "full list of times");
+  assert.match(await page.locator("[data-meal-hours]").innerText(), /Servi de 9\s?h à 12\s?h\.[\s\S]*Avant 9\s?h, un supplément de 10\s?€ vous sera demandé\./);
   await page.selectOption("[name='time']", "08:00");
-  for (let i = 0; i < 3; i++) await page.click("[data-people-kind='adults'][data-dir='1']");
+  // Guests prefilled from the booking (2 adults), « Modifier » → 3 adults.
+  await page.locator("[data-guests-summary]:not([hidden])").waitFor();
+  assert.match(await page.locator("[data-guests-text]").innerText(), /2 adultes/);
+  await page.click("[data-guests-edit]");
+  await page.click("[data-people-kind='adults'][data-dir='1']");
+  await page.click("[data-bf-tab='oeufs']");
+  await page.click("[data-egg='dur'][data-dir='1']");
   await page.click("[data-meal-form] button[type='submit']");
   await sentOk(page);
   const rows = await page.locator("[data-confirm-list]").innerText();
-  assert.match(rows, /Supplément[\s\S]*10\s€/);
-  assert.match(rows, /Total[\s\S]*3 personnes · 40\s€/, "3 × 10 € + 10 € per table");
+  // Confirmation v1b (29/11 12:31) : récap affiché raccourci, total en € + « 1 € = 10 MAD ».
+  assert.match(rows, /^Type\s+Petit-déjeuner\s+Date\s+\S+ \d+ \S+\s+Heure\s+8\s?h\s?00\s+Personnes\s+3\s+Total\s+40\s€$/, "3 × 10 € + 10 € per table");
+  assert.equal(await page.locator("[data-cf-rate]").innerText(), "1\u00A0€ = 10\u00A0MAD");
   const row = lastRow();
   assert.equal(row.service, "restauration");
   assert.equal(row.nom_client, "Léa Bernard");
   assert.equal(row.details.supplement_dh, 10);
-  assert.equal(row.details.time, "08:00");
+  assert.equal(row.details.time, "08:00", "the time chosen by the guest is sent");
   assert.doesNotMatch(row.details.resume, /€|DH/, "staff summary has no price");
 });
 
@@ -112,6 +124,9 @@ test("transfert aéroport: guest WhatsApp with the real name, the time and the C
   const row = lastRow();
   assert.equal(row.service, "transfert");
   assert.ok(text.includes(srv.origin + "/c/" + row.id + "-" + row.details.token), "compact Confirmer link");
+  // Décision 28/11 16:03 : phrase exacte juste avant le lien, sur sa propre ligne.
+  assert.ok(text.includes("\n\nMerci de confirmer en cliquant sur le lien :\n" + srv.origin + "/c/" + row.id + "-" + row.details.token), "phrase before the link");
+  assert.doesNotMatch(text, /\nConfirmer :\n/);
   // The generated text rendered on a page (evidence).
   const view = await P.ctx.newPage();
   await view.setContent("<meta name=viewport content='width=device-width'><body style='font:16px -apple-system,sans-serif;padding:16px;background:#e7ffdb'><p style='color:#555'>Texte WhatsApp généré (transfert aéroport)</p><pre style='white-space:pre-wrap;background:#fff;padding:12px;border-radius:10px'></pre></body>");
@@ -161,7 +176,7 @@ test("transfert ville, location, massage: real name, times, Confirmer link", asy
   text = lastWa();
   assert.match(text, /Nom : Léa Bernard/);
   assert.match(text, /Heure : 11:00/);
-  assert.match(text, /\/c\/[0-9a-z]+-[0-9a-z]+/);
+  assert.match(text, /\n\nMerci de confirmer en cliquant sur le lien :\nhttps?:\/\/[^\s]+\/c\/[0-9a-z]+-[0-9a-z]+/);
   assert.equal(lastRow().service, "massage");
   P.wa.forEach((u) => assert.doesNotMatch(waText(u), /Invité/, "no « Invité » in any WhatsApp text"));
 });
@@ -178,7 +193,7 @@ test("Mes demandes: the 8 demandes, real times (never 00:00), stable over 3 relo
     assert.doesNotMatch(text, /00:00/);
     assert.match(text, /15:30/);
     assert.match(text, /Location de voiture[\s\S]*10:00/);
-    assert.ok(await page.locator("[data-stay-dates]").innerText(), "stay dates shown");
+    assert.match(await page.locator("[data-demand-sum]").innerText(), /^8 demandes · \d+ en attente$/); // maquette mes-demandes-1128
     await shot(page, "mes-demandes-reload-" + i + ".png");
   }
 });

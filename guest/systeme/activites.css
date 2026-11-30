@@ -1,0 +1,11 @@
+/* Villa Zen'O — Expériences (maquettes validées par Jedy : site/exp-quad.html, exp-cheval.html @04f6669 ; Dromadaire au gabarit
+   de Quad). Feuilles : zeno.css, zeno-services.css, zeno-formulaire.css, zeno-options.css (copies identiques), zeno-barre.css,
+   zeno-pages.css ; ici, le propre à la page. */
+/* Onglets illustrés = boutons radio name=activity (la case entière est le radio, invisible). */
+.meal-tab{position:relative;cursor:pointer;touch-action:manipulation}
+.meal-tab input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}
+.meal-tab:has(input:checked){background:var(--palmeraie);border-color:var(--palmeraie);color:var(--lin)}
+.meal-tab:has(input:checked) .plume-t{color:#F1E4D0}
+.meal-tab:has(input:focus-visible){outline:2px solid var(--pise);outline-offset:2px}
+/* Cheval : pas de total, le bouton descend en bas (maquette .btn.full). */
+.foot{margin-top:auto}

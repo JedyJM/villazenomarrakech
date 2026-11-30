@@ -1,0 +1,62 @@
+/* Villa Zen'O — pages de service au dessin des maquettes validées (zeno.css + zeno-services.css + zeno-formulaire.css) :
+   adaptation commune au formulaire réel (mêmes name=, data-*, id que requests.js lit). Rien de visible en plus de la
+   maquette, sauf les messages d'erreur et l'écran « Demande reçue ». */
+[hidden]{display:none!important}
+.vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.page-head h1{margin:0}
+.back{text-decoration:none}
+/* Panneau de formulaire : colonne qui remplit l'écran, pied en bas (maquette : .sum / .btn.full en margin-top:auto). */
+.pane{flex:1;min-height:0;display:flex;flex-direction:column}
+.pane>form{flex:1;min-height:0;display:flex;flex-direction:column}
+.foot{margin-top:auto;flex:none;display:flex;flex-direction:column}
+.foot .sum{margin-top:0}
+.foot .btn{width:100%;flex:none}
+/* Date / heure : le champ natif couvre toute la case, transparent ; la valeur s'affiche au format de la maquette. */
+.field{position:relative}
+.field>div{min-width:0;flex:1}
+.picker-native{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;border:0;margin:0;padding:0;-webkit-appearance:none;appearance:none;background:transparent;color:transparent;z-index:1}
+/* Champs texte dans une case : écrits à la place de la valeur, 16 px (pas de zoom iOS). */
+.field input.val{display:block;width:100%;border:0;padding:0;margin:0;background:transparent;font:400 16px/1.1 var(--sans);color:var(--encre);-webkit-appearance:none;appearance:none;outline:none}
+.field input.val::placeholder{color:#9A8E80}
+.field:has([aria-invalid=true]){border-color:var(--pise)}
+.field:focus-within{border-color:var(--pise)}
+/* Choix à deux (segment, pastilles) faits de boutons radio : la case entière est le radio, invisible. */
+.rseg label,.pills label{position:relative;display:grid;place-items:center;cursor:pointer;touch-action:manipulation}
+.rseg input,.pills input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}
+.rseg label{height:36px;font:500 12.5px/1 var(--sans);color:var(--taupe);white-space:nowrap}
+.rseg label:has(input:checked){color:var(--encre)}
+.rseg label:has(input:checked)::after{content:"";position:absolute;left:18%;right:18%;bottom:-1px;height:2px;background:var(--pise)}
+.rseg label:has(input:focus-visible){outline:2px solid var(--pise);outline-offset:-2px}
+@media (max-height:620px){.rseg label{height:32px}}
+.pills label{height:32px;border:1px solid var(--sable);border-radius:var(--r);background:var(--lin);font:500 12.5px/1 var(--sans);color:var(--encre)}
+.pills label:has(input:checked){background:var(--palmeraie);border-color:var(--palmeraie);color:var(--lin)}
+.pills label:has(input:focus-visible){outline:2px solid var(--pise);outline-offset:1px}
+@media (max-height:620px){.pills label{height:28px}}
+/* Case Voyageurs / Convives : la case entière ouvre les compteurs ; ouverte, elle laisse la place aux compteurs. */
+.guests{position:relative}
+.guests .edit{background:none;border:0;padding:0;touch-action:manipulation}
+.guests .edit::after{content:"";position:absolute;inset:0}
+.okc{background:none;touch-action:manipulation}
+.addnote{background:none;border:0;touch-action:manipulation}
+.form-error{padding:0 0 6px;font:400 12px/1.3 var(--sans);color:var(--pise);flex:none}
+.hint[data-vehicle-prompt]{margin-top:4px}
+/* Séjour terminé (requests.js) : la carte remplace le formulaire. */
+body.is-stay-closed [data-request-page] form{display:none!important}
+.stay-closed-card{display:none}
+body.is-stay-closed .stay-closed-card{display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:16px;padding:20px 16px;background:var(--lin);border:1px solid var(--sable);border-radius:var(--r);text-align:center}
+.stay-closed-card p{font:400 18px/1.15 var(--serif)}
+.stay-closed-card a{display:flex;align-items:center;min-height:44px;font:500 15px/1 var(--sans);color:var(--pise);text-decoration:none}
+/* Écran « Demande reçue » (après l'envoi), aux styles de la page. */
+.done{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:16px 0 4px}
+.done .label{font:500 9.5px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--taupe)}
+.done h2{font:400 27px/1 var(--serif)}
+.done .lead{font:400 12.5px/1.3 var(--sans);color:var(--taupe)}
+.confirm-card{background:var(--lin);border:1px solid var(--sable);border-radius:var(--r);padding:4px 12px}
+.confirm-list div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--sable-2);font:400 13.5px/1.3 var(--sans)}
+.confirm-list div:last-child{border-bottom:0}
+.confirm-list dt{color:var(--taupe)}
+.confirm-list dd{text-align:right}
+.send-status{font:400 12.5px/1.3 var(--sans);color:var(--taupe)}
+.send-status.is-ok{color:var(--palmeraie)}
+.send-status.is-error{color:var(--pise)}
+.done .btn{display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:auto;width:100%}

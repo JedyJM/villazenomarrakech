@@ -40,17 +40,6 @@
     if (isEn()) return "€" + body.replace(",", ".");
     return body + "\u00A0€";
   }
-  function dirhams(eurosAmount) {
-    var cents = Math.round(Number(eurosAmount) * 100);
-    var dhCents = cents * EURO_DH;
-    var neg = dhCents < 0;
-    dhCents = Math.abs(dhCents);
-    var whole = Math.floor(dhCents / 100);
-    var frac = dhCents % 100;
-    var text = String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, "\u00A0");
-    if (frac) text += "," + (frac < 10 ? "0" : "") + frac;
-    return (neg ? "−" : "") + text + "\u00A0DH";
-  }
   function pad(n) { return (n < 10 ? "0" : "") + n; }
   // Local date (+ time when given). hasTime is false when there is no
   // usable time: the row then shows the day only, never a made-up 00:00.
@@ -201,19 +190,123 @@
     return text;
   }
 
+  /* Mes demandes, cartes de la maquette mes-demandes-1128 : titre = nom de la
+     page du service, détail avec le nombre de personnes (Jedy 29/11 10 h 51),
+     date « Sam. 12 déc. · 14:35 », prix en € (29/11 11 h 28). */
+  var WEEKDAYS = ["Dim.", "Lun.", "Mar.", "Mer.", "Jeu.", "Ven.", "Sam."];
+  function cardWhen(item) {
+    var when = whenOf(item);
+    if (!when) return "";
+    var label = WEEKDAYS[when.getDay()] + " " + when.getDate() + "\u00A0" + MONTHS[when.getMonth()];
+    return when.hasTime ? label + " · " + clock(when) : label;
+  }
+  function cardTitle(item) {
+    switch (item.service) {
+      case "restauration": return "Restauration";
+      case "transfert": case "course": return "Transfert";
+      case "location_voiture": return "Location de voiture";
+      case "massage": return "Massages & soins";
+      case "piscine": return "Piscine & jacuzzi";
+      case "menage": return "Ménage";
+      case "activites": return "Expériences";
+    }
+    return "Demande";
+  }
+  function cardPicto(item) {
+    var s = item.service;
+    if (s === "restauration") return "restauration";
+    if (s === "transfert" || s === "course") return "transfert";
+    if (s === "location_voiture") return "location";
+    if (s === "massage" || s === "piscine" || s === "menage") return s;
+    if (s === "activites") {
+      var a = item.activity || item.sous_type || (item.local && item.local.activity) || "";
+      return a === "cheval" || a === "dromadaire" ? a : "quad";
+    }
+    return "menage";
+  }
+  function plural(n, one, many) {
+    return n + " " + (n > 1 ? many : one);
+  }
+  function persons(n) {
+    n = Number(n) || 0;
+    return n ? n + "\u00A0pers." : "";
+  }
+  // Party of the stay (adults + children): for services without a count
+  // of their own (ménage, piscine, location de voiture).
+  function stayParty(stay) {
+    if (!stay) return 0;
+    return (Number(stay.adults) || 0) + (Number(stay.children) || 0);
+  }
+  function mealPeople(item) {
+    var local = item.local || {};
+    var adults = Number(item.adults) || Number(local.adults) || 0;
+    var kids = Number(item.kids_4_11) || Number(local.enfants_4_11) || 0;
+    var babies = Number(item.kids_under_4) || Number(local.enfants_moins_4) || 0;
+    if (!adults && !kids && !babies) return persons(item.people || local.people);
+    var bits = [];
+    if (adults) bits.push(plural(adults, "adulte", "adultes"));
+    if (kids) bits.push(plural(kids, "enfant", "enfants"));
+    if (babies) bits.push(plural(babies, "bébé", "bébés"));
+    return bits.join(" · ");
+  }
+  function cardDetail(item, stay) {
+    var local = item.local || {};
+    var bits = [];
+    var s = item.service;
+    if (s === "restauration") {
+      var meal = item.meal || local.meal;
+      bits.push(meal === "breakfast" ? "Petit-déjeuner" : meal === "dinner" ? "Dîner" : "Déjeuner");
+      bits.push(mealPeople(item));
+    } else if (s === "transfert" || s === "course") {
+      var trip = item.trip_type || local.trip_type;
+      var dest = item.destination || local.destination || "";
+      if (s === "course" || trip === "city") bits.push(dest ? "Villa → " + dest : "Trajet en ville");
+      else bits.push(trip === "departure" ? "Villa → aéroport" : "Aéroport → villa");
+      var pax = Number(item.people) || Number(local.passengers) || 0;
+      if (pax) bits.push(plural(pax, "passager", "passagers"));
+    } else if (s === "massage") {
+      var soins = Array.isArray(local.soins) ? local.soins : [];
+      if (soins.length === 1) bits.push(soins[0].label || "1 soin");
+      else if (soins.length > 1) bits.push(soins.length + " soins");
+      else if (item.sous_type) bits.push(plural(String(item.sous_type).split("+").length, "soin", "soins"));
+      var most = soins.reduce(function (m, x) { return Math.max(m, Number(x.people) || 0); }, 0);
+      bits.push(persons(most || item.people));
+    } else if (s === "activites") {
+      bits.push(item.activity_label || local.activity_label || "Activité");
+      bits.push(persons(item.people || local.people || local.riders));
+    } else if (s === "piscine") {
+      var phrases = { piscine: "de la piscine", jacuzzi: "du jacuzzi", jardin: "du jardin" };
+      var areas = (Array.isArray(local.areas) ? local.areas : []).map(function (a) { return phrases[a]; }).filter(Boolean);
+      var last = areas.pop();
+      bits.push(last ? "Entretien " + (areas.length ? areas.join(", ") + " et " : "") + last : "Entretien");
+      bits.push(persons(stayParty(stay)));
+    } else if (s === "menage") {
+      bits.push((item.scope || local.scope) === "chambres" ? "Chambres uniquement" : "Toute la maison");
+      bits.push(persons(stayParty(stay)));
+    } else if (s === "location_voiture") {
+      bits.push((item.car_type || local.car_type) === "4x4" ? "4×4" : "Citadine");
+      bits.push(persons(stayParty(stay)));
+    } else {
+      bits.push(detailLine(item));
+    }
+    return bits.filter(Boolean).join(" · ");
+  }
+
   function demoPack() {
     return {
       stay: {
         arrival: "2026-11-21",
         departure: "2026-11-28",
+        adults: 2,
+        children: 2,
         pool: { days: 4, rate: 60, offert: false },
         jacuzzi: { days: 3, rate: 35, offert: true }
       },
       items: [
-        { service: "transfert", trip_type: "arrival", total: 350, unit: "dh", status: "Confirmée", when_date: "2026-11-27", when_time: "15:30", date_creation: "2026-11-24T10:00:00", date_confirmation: "2026-11-25 14:32" },
+        { service: "transfert", trip_type: "arrival", people: 4, total: 350, unit: "dh", status: "Confirmée", when_date: "2026-11-27", when_time: "15:30", date_creation: "2026-11-24T10:00:00", date_confirmation: "2026-11-25 14:32" },
         { service: "location_voiture", total: "", status: "Envoyée", start_date: "2026-11-23", pickup_time: "10:00", date_creation: "2026-11-21T13:00:00" },
         { service: "restauration", meal: "breakfast", people: 2, dish: "", total: 20, unit: "eur", status: "Envoyée", when_date: "2026-11-22", when_time: "10:00", date_creation: "2026-11-21T12:00:00" },
-        { service: "restauration", meal: "dinner", people: 4, dish: "Tajine d’agneau aux pruneaux", total: 80, unit: "eur", status: "Confirmée", when_date: "2026-11-21", when_time: "20:00", date_creation: "2026-11-21T09:00:00", date_confirmation: "2026-11-21 10:05" },
+        { service: "restauration", meal: "dinner", people: 4, adults: 2, kids_4_11: 1, kids_under_4: 1, dish: "Tajine d’agneau aux pruneaux", total: 80, unit: "eur", status: "Confirmée", when_date: "2026-11-21", when_time: "20:00", date_creation: "2026-11-21T09:00:00", date_confirmation: "2026-11-21 10:05" },
         { service: "piscine", total: "", status: "Envoyée", when_date: "2026-11-24", when_time: "", date_creation: "2026-11-21T08:30:00" },
         { service: "restauration", meal: "lunch", people: 4, dish: "Tajine d’agneau aux pruneaux", total: 80, unit: "eur", status: "Terminée", when_date: "2026-11-15", when_time: "13:00", date_creation: "2026-11-14T18:00:00" },
         { service: "activites", activity: "quad", sous_type: "quad", activity_label: "1 quad · 1 personne", total: 300, unit: "dh", status: "Terminée", when_date: "2026-11-14", when_time: "14:30", date_creation: "2026-11-13T16:00:00" },
@@ -305,6 +398,7 @@
     } catch (e) {}
     (items || []).forEach(function (item) {
       var record = local[item.id];
+      if (record && record.fields) item.local = record.fields;
       if (!record || (item.when_date && item.when_time)) return;
       var when = window.VZFields.when(record.service || item.service, record.fields || {});
       if (!item.when_date) item.when_date = when.date;
@@ -339,47 +433,61 @@
     var empty = root.querySelector("[data-demand-empty]");
     var dates = root.querySelector("[data-stay-dates]");
     var sum = root.querySelector("[data-demand-sum]");
+    var rate = root.querySelector("[data-demand-rate]");
     if (dates) dates.textContent = stayDates(data.stay);
     var waiting = data.items.filter(function (item) { return item.status === "Envoyée"; }).length;
     if (sum) {
       var n = data.items.length;
-      sum.textContent = n + " demande" + (n > 1 ? "s" : "") + " · " + waiting + " en attente";
+      sum.textContent = n ? n + " demande" + (n > 1 ? "s" : "") + " · " + waiting + " en attente" : "";
     }
     if (!data.items.length) {
       // « Aucune demande » only after a successful empty answer.
       if (empty) empty.hidden = !emptyIsSure;
       if (list) list.hidden = true;
-      if (sum && !emptyIsSure) sum.textContent = "";
+      if (rate) rate.hidden = true;
       return;
     }
     if (empty) empty.hidden = true;
     list.hidden = false;
+    var priced = false;
     list.innerHTML = data.items.map(function (item) {
       var status = item.status;
-      var chip = status === "Annulée" ? "status-annulee" : status === "Confirmée" ? "status-confirmee" : status === "Terminée" ? "status-terminee" : "status-envoyee";
+      var chip = status === "Confirmée" ? "ok" : status === "Terminée" ? "done" : status === "Annulée" ? "off" : "wait";
       var price = eurosOf(item);
-      var priceHtml = price == null ? "" : "<b>" + esc(euros(price)) + "</b>";
+      if (price != null) priced = true;
       var confirmed = confirmedText(item);
-      return '<li class="demand-card' + (confirmed ? " has-confirmed" : "") + '">' + iconSvg(kindOf(item))
-        + '<strong>' + esc(guestName(item)) + '</strong>'
-        + '<span class="status-chip ' + chip + '">' + esc(status) + '</span>'
-        + '<p class="demand-detail">' + esc(detailLine(item)) + '</p>'
-        + '<p class="demand-when">' + esc(whenText(item)) + '</p>'
-        + (confirmed ? '<p class="demand-confirmed">' + esc(confirmed) + '</p>' : '')
-        + priceHtml
+      return '<li class="dcard' + (status === "Annulée" ? " is-off" : "") + '" data-service="' + esc(item.service) + '">'
+        + '<span class="pl pl--' + cardPicto(item) + '" aria-hidden="true"></span>'
+        + '<strong>' + esc(cardTitle(item)) + '</strong>'
+        + '<span class="chip ' + chip + '">' + esc(status) + '</span>'
+        + '<span class="det">' + esc(cardDetail(item, data.stay)) + '</span>'
+        + '<span class="when">' + esc(cardWhen(item)) + (confirmed ? '<span class="vh"> · ' + esc(confirmed) + '</span>' : '') + '</span>'
+        + (price == null ? '' : '<span class="px">' + esc(euros(price)) + '</span>')
         + '</li>';
     }).join("");
+    if (rate) rate.hidden = !priced;
   }
 
+  /* offerts (Sheet, written by the admin Encaissement v3): « id » = whole
+     line offered, « id:n » = n units of the line offered (Offert counter).
+     → { id: true } or { id: n }. */
   function offertSet(stay) {
     var raw = stay && stay.offerts;
     var list = Array.isArray(raw) ? raw : String(raw || "").split(",");
     var map = {};
     list.forEach(function (id) {
-      var key = String(id || "").trim();
-      if (key) map[key] = true;
+      var bits = String(id || "").replace(/\s+/g, "").split(":");
+      if (!bits[0]) return;
+      map[bits[0]] = bits.length > 1 && Number(bits[1]) > 0 ? Math.floor(Number(bits[1])) : true;
     });
     return map;
+  }
+  // Persons of a meal demande, as the admin Encaissement counts them
+  // (adults + children, or people); 0 = unknown.
+  function mealPersons(item) {
+    var adults = Number(item.adults) || Number(item.people) || 0;
+    var kids = (Number(item.kids_4_11) || 0) + (Number(item.kids_under_4) || 0);
+    return adults ? adults + kids : 0;
   }
   function paidWhen(iso) {
     var parts = String(iso || "").slice(0, 10).split("-");
@@ -387,11 +495,12 @@
     var month = (isEn() ? MONTHS_EN : MONTHS)[Number(parts[1]) - 1] || "";
     return Number(parts[2]) + (isEn() ? " " : "\u00A0") + month;
   }
+  // Payment method name only: the Sheet stores « Espèces € » / « Espèces DH »
+  // (admin Encaissement needs the currency), but on the récap header the
+  // currency belongs to the amount alone → « Espèces · 137,50 € ».
   function modeName(mode) {
-    var value = String(mode || "");
-    if (!isEn()) return value;
-    if (value === "Espèces €") return "Cash €";
-    if (value === "Espèces DH") return "Cash DH";
+    var value = String(mode || "").replace(/\s*(€|eur|euros?|dh|dhs|mad|dirhams?)\s*$/i, "").trim();
+    if (isEn() && /^esp[eè]ces$/i.test(value)) return "Cash";
     return value;
   }
   function showSettled(root, stay, linesHtml, due) {
@@ -399,10 +508,12 @@
     var billCard = root.querySelector("[data-bill-card]");
     var dock = root.querySelector("[data-pay-dock]");
     if (!card) return false;
+    var choice = dock ? dock.querySelector(".pay-choice") : null;
     if (!stay || !stay.encaisse_le) {
       card.hidden = true;
       if (billCard) billCard.hidden = false;
       if (dock) dock.hidden = false;
+      if (choice) choice.hidden = false;
       return false;
     }
     var title = card.querySelector("[data-settled-title]");
@@ -413,10 +524,15 @@
     if (line) {
       line.textContent = text("Réglé le ", "Paid on ") + paidWhen(stay.encaisse_le) + " · " + modeName(stay.encaisse_mode) + " · " + euros(amount);
     }
-    if (list) list.innerHTML = linesHtml;
+    // Settled (2026-11-27 review): the banner says so, and the detail stays
+    // visible: « À régler à la villa » lines with « Total réglé », « Déjà
+    // réglé aux prestataires », and the 1 € = 10 DH rate. Only the payment
+    // buttons go away.
+    if (list) { list.innerHTML = ""; list.hidden = true; }
     card.hidden = false;
-    if (billCard) billCard.hidden = true;
-    if (dock) dock.hidden = true;
+    if (billCard) billCard.hidden = false;
+    if (dock) dock.hidden = false;
+    if (choice) choice.hidden = true;
     return true;
   }
   function heatingRow(label, heat) {
@@ -449,18 +565,43 @@
       tax.id = "taxe";
       rows.push(tax);
     }
+    // Meal lines grouped like the Encaissement (one line per meal: cents,
+    // quantity = persons, known only when every demande has it).
+    var groups = {};
     data.items.forEach(function (item) {
       if (item.service !== "restauration" || item.status !== "Terminée" || item.service === "menage") return;
       var mealId = item.meal === "breakfast" ? "petit_dejeuner" : item.meal === "dinner" ? "diner" : "dejeuner";
-      rows.push({ id: mealId, label: guestName(item), detail: billLabel(item), amount: eurosOf(item) || 0, offert: !!item.offert, kind: kindOf(item) });
+      var row = { id: mealId, label: guestName(item), detail: billLabel(item), amount: eurosOf(item) || 0, offert: !!item.offert, kind: kindOf(item) };
+      rows.push(row);
+      if (row.offert) return;
+      var g = groups[mealId] || (groups[mealId] = { cents: 0, qty: 0, known: true, label: row.label, kind: row.kind });
+      g.cents += Math.round(row.amount * 100);
+      var persons = mealPersons(item);
+      if (persons > 0) g.qty += persons; else g.known = false;
     });
     var offered = offertSet(data.stay);
+    var partial = [];
     rows.forEach(function (row) {
-      if (row.id && offered[row.id]) row.offert = true;
+      var off = row.id && offered[row.id];
+      if (!off) return;
+      var g = groups[row.id];
+      // « id:n » (n < quantity): the line stays due, n units are deducted at
+      // the line's average price, rounded like the Encaissement.
+      if (off !== true && g && g.known && g.qty > off) {
+        if (!g.done) {
+          g.done = true;
+          var dueCents = Math.round(g.cents * (g.qty - off) / g.qty);
+          partial.push({ id: row.id, label: g.label, detail: off + text(" sur ", " of ") + g.qty + text(off > 1 ? " offerts" : " offert", " complimentary"), amount: (g.cents - dueCents) / 100, offert: true, minus: true, kind: g.kind });
+        }
+        return;
+      }
+      row.offert = true;
     });
+    rows = rows.concat(partial);
     var due = 0;
     function moneyLine(row) {
-      if (!row.offert) due += row.amount;
+      if (row.minus) due = Math.round((due - row.amount) * 100) / 100;
+      else if (!row.offert) due = Math.round((due + row.amount) * 100) / 100;
       var price = '<span class="' + (row.offert ? "is-offert" : "") + '">' + esc(euros(row.amount)) + "</span>";
       var tag = row.offert ? "<small>" + esc(text("Offert", "Complimentary")) + "</small>" : "";
       return "<li>" + iconSvg(row.kind || "menage") + "<span><strong>" + esc(row.label) + "</strong><em>" + esc(row.detail) + "</em></span><b>" + price + tag + "</b></li>";
@@ -475,8 +616,8 @@
         return "<li>" + iconSvg(kindOf(item)) + "<span><strong>" + esc(guestName(item)) + "</strong><em>" + esc(detailLine(item)) + "</em></span><b>" + esc(euros(eurosOf(item))) + "<small>RÉGLÉ</small></b></li>";
       }).join("");
     }
-    function paintTotal(mode) {
-      var paypal = mode === "paypal";
+    function paintTotal(mode, settledNow) {
+      var paypal = mode === "paypal" && !settledNow;
       var grand = due;
       var fee = 0;
       if (paypal) {
@@ -487,7 +628,7 @@
         ? '<li class="recap-fee-line"><span>' + esc(text("Frais PayPal (4,4\u00A0% + 0,35\u00A0€)", "PayPal fee (4.4% + €0.35)")) + "</span><b>" + esc(euros(fee)) + "</b></li>"
         : "";
       bill.innerHTML = linesHtml + feeHtml
-        + '<li class="recap-sum"><span>' + esc(text("Total à régler", "Total due")) + "</span><b><strong>" + esc(euros(grand)) + "</strong><small>" + esc(text("soit ", "or ") + dirhams(grand)) + "</small></b></li>";
+        + '<li class="recap-sum" data-recap-total="' + grand + '"><span>' + esc(settledNow ? text("Total réglé", "Total settled") : text("Total à régler", "Total due")) + "</span><b><strong>" + esc(euros(grand)) + "</strong></b></li>";
       if (feeNode) feeNode.hidden = true;
       if (payBtn) {
         var testPay = window.GuestRequests && window.GuestRequests.TEST_MODE;
@@ -505,7 +646,8 @@
       if (cashBtn) cashBtn.setAttribute("aria-pressed", paypal ? "false" : "true");
       if (payBtn) payBtn.setAttribute("aria-pressed", paypal ? "true" : "false");
     }
-    if (!showSettled(root, data.stay, linesHtml, due)) paintTotal("cash");
+    var settledNow = showSettled(root, data.stay, linesHtml, due);
+    paintTotal("cash", settledNow);
     root.__paintTotal = paintTotal;
     if (root.__payBound) return;
     root.__payBound = true;
@@ -538,7 +680,7 @@
     node.setAttribute("data-demand-state", "");
     node.setAttribute("role", "status");
     node.setAttribute("aria-live", "polite");
-    var head = root.querySelector(".demand-head") || root.querySelector("h1");
+    var head = root.querySelector("[data-demand-sum]") || root.querySelector(".demand-head") || root.querySelector("h1");
     var anchor = head && head.parentNode ? head : null;
     if (anchor) anchor.parentNode.insertBefore(node, anchor.nextSibling);
     else root.insertBefore(node, root.firstChild);
@@ -553,7 +695,8 @@
     if (name === "loading") { node.textContent = text("Chargement de vos demandes…", "Loading your requests…"); return; }
     if (name === "updating") { node.textContent = text("Mise à jour…", "Updating…"); return; }
     window.VZApi.showError(node, (snap && snap.error) || { kind: name === "invalid" ? "invalid_link" : name === "expired" ? "expired" : "network" }, retry, {
-      text: name === "error" ? text("Impossible de charger vos demandes. Vérifiez le réseau, puis réessayez.", "Your requests could not be loaded. Check your connection, then try again.") : ""
+      // A preview without /exec keeps the « contretemps » message (VZApi.message).
+      text: name === "error" && !(snap && snap.error && snap.error.kind === "unavailable") ? text("Impossible de charger vos demandes. Vérifiez le réseau, puis réessayez.", "Your requests could not be loaded. Check your connection, then try again.") : ""
     });
   }
 

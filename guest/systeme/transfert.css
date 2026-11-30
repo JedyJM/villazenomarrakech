@@ -1,0 +1,11 @@
+/* Villa Zen'O — Transfert (maquettes validées par Jedy : site/tr-aeroport.html, tr-ville.html, tr-location.html,
+   tr-modifier.html @04f6669). Feuilles : zeno.css, zeno-services.css, zeno-formulaire.css (copies identiques),
+   zeno-barre.css (barre du système), zeno-pages.css (adaptation commune) ; ici, le propre à la page. */
+/* En ville : une seule colonne de compteur (Personnes) + OK. */
+.mini.open.one{grid-template-columns:minmax(0,1fr) 46px}
+.mini.open.one>div{flex-direction:row;justify-content:space-between;padding:6px 6px 6px 12px}
+/* Location : pastilles en pleine largeur de la ligne (maquette : 200 px). */
+.prow .pills{flex:none}
+/* Case Voyageurs ouverte : la maquette tr-modifier remplace la case par les compteurs. */
+.travel.open .guests{display:none}
+.travel:not(.open) .mini{display:none}

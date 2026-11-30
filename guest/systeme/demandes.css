@@ -1,0 +1,52 @@
+/* Villa Zen'O — Mes demandes (maquette validée le 28/11 : villa-zeno-os maquettes/invites/mes-demandes-1128,
+   md-liste.html / md-vide.html). Règles de la maquette reprises telles quelles (.dlist, .dcard, .chip, .recap).
+   Ajouts : picto plume en masque (fichiers pictos/plume), mention « 1 € = 10 MAD » sous la liste, ligne d'état
+   (chargement / erreur + Réessayer), « Confirmée le … » gardé pour les lecteurs d'écran (.vh). */
+.page-demandes .page{overflow:auto}
+.dlist{list-style:none;flex:none;display:flex;flex-direction:column;gap:8px}
+.dlist[hidden]{display:none}
+.dcard{display:grid;grid-template-columns:40px 1fr auto;column-gap:10px;row-gap:2px;align-items:center;border:1px solid var(--sable);border-radius:var(--r);background:var(--lin);padding:10px 12px}
+.dcard .pl{grid-row:1/4;width:40px;height:40px;background:#2B2420;-webkit-mask:var(--pl) center/contain no-repeat;mask:var(--pl) center/contain no-repeat}
+.dcard strong{font:400 17px/1.1 var(--serif);white-space:nowrap}
+.chip{font:500 11px/1 var(--sans);padding:4px 8px;border-radius:999px;white-space:nowrap;justify-self:end}
+.chip.ok{background:#E6EBE3;color:var(--palmeraie)}.chip.wait{background:var(--sable-2);color:var(--taupe)}
+.chip.done{background:var(--sable-2);color:var(--encre)}.chip.off{background:transparent;border:1px solid var(--sable);color:var(--taupe)}
+.dcard .det{font:400 12.5px/1.25 var(--sans);color:var(--encre);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dcard .when{font:400 12px/1.2 var(--sans);color:var(--taupe);grid-column:2}.dcard .det{grid-column:2/4;grid-row:2}.dcard strong{grid-column:2;grid-row:1}.dcard .chip{grid-column:3;grid-row:1}.dcard .when{grid-row:3}
+.dcard .px{grid-column:3;grid-row:3;align-self:end;justify-self:end;font:400 15px/1 var(--serif);color:var(--encre);white-space:nowrap}
+.dcard.is-off strong,.dcard.is-off .det{color:var(--taupe)}
+.recap{display:flex;align-items:center;justify-content:center;gap:8px;height:46px;border:1px solid var(--palmeraie);border-radius:var(--r);color:var(--palmeraie);font:500 14px/1 var(--sans);text-decoration:none;margin-top:auto;flex:none}
+.recap svg{width:17px;height:17px}
+/* Quand la liste remplit l'écran (la maquette n'a que 4 cartes), 12 px restent avant le bouton ; sinon margin-top:auto l'absorbe. */
+.page-demandes .dlist{margin-bottom:12px}
+.page-demandes .dlist + .md-rate{margin-top:-6px;margin-bottom:12px}
+
+/* Pictos par service (dessins plume de la maquette). */
+.pl--transfert{--pl:url(pictos/plume/md-avion.svg)}
+.pl--restauration{--pl:url(pictos/plume/md-tajine.svg)}
+.pl--massage{--pl:url(pictos/plume/md-massage.svg)}
+.pl--piscine{--pl:url(pictos/plume/md-piscine.svg)}
+.pl--location{--pl:url(pictos/plume/md-cle-voiture.svg)}
+.pl--menage{--pl:url(pictos/plume/services-maison.svg)}
+.pl--quad{--pl:url(pictos/plume/exp-quad.svg)}
+.pl--cheval{--pl:url(pictos/plume/exp-cheval.svg)}
+.pl--dromadaire{--pl:url(pictos/plume/md-dromadaire.svg)}
+
+/* Taux sous la liste, quand une carte affiche un prix (décision du 29/11, 14 h 32). */
+.md-rate{flex:none;margin-top:6px;text-align:right;font:400 12px/1.3 var(--sans);color:var(--taupe)}
+.md-rate[hidden]{display:none}
+
+/* État vide (md-vide.html). */
+.md-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px}
+.md-empty[hidden]{display:none}
+.md-bell{width:72px;height:72px;background:#2B2420;-webkit-mask:url(pictos/plume/md-cloche.svg) center/contain no-repeat;mask:url(pictos/plume/md-cloche.svg) center/contain no-repeat}
+.md-empty-title{font:400 19px/1.2 var(--serif)}
+.md-empty-text{font:400 13px/1.4 var(--sans);color:var(--taupe);max-width:260px}
+
+/* Ligne d'état (chargement, erreur + Réessayer, lien plus valable). */
+.demand-state{flex:none;margin:8px 0 0 46px;font:400 12.5px/1.35 var(--sans);color:var(--taupe)}
+.demand-state[hidden]{display:none}
+.demand-state[data-api-error]{color:#8C3F2A}
+.demand-state .api-retry{display:inline-flex;align-items:center;margin-left:8px;min-height:36px;padding:0 14px;border:1px solid currentColor;border-radius:999px;background:transparent;color:inherit;font:500 12.5px/1 var(--sans);white-space:nowrap;touch-action:manipulation}
+
+@media (max-height:620px){.dcard{padding:7px 10px}.dcard .pl{width:32px;height:32px}.dcard strong{font-size:15px}.recap{height:40px}.demand-state{margin-left:42px}}

@@ -8,7 +8,7 @@ const path = require("node:path");
 const { webkit, devices } = require("playwright");
 const { createBackend, ROOT } = require("./backend");
 
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "application/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".json": "application/json", ".ico": "image/x-icon", ".woff2": "font/woff2", ".mp4": "video/mp4" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "application/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".json": "application/json", ".ico": "image/x-icon", ".woff2": "font/woff2", ".ttf": "font/ttf", ".mp4": "video/mp4" };
 const SHOTS = process.env.VZ_SHOTS || (fs.existsSync("/workspace/shots") ? "/workspace/shots/bugfix" : path.join(__dirname, "out"));
 fs.mkdirSync(SHOTS, { recursive: true });
 
@@ -54,6 +54,10 @@ async function phone(origin, backend, opts) {
     if (url.startsWith("https://script.google.com/macros/")) return backend.route(route);
     if (url.startsWith("https://wa.me/") || url.startsWith("https://api.whatsapp.com/")) {
       wa.push(url);
+      // 204 = no navigation: like the WhatsApp app taking the wa.me link,
+      // the portal page stays (same tab since 29/11). opts.waPage (verify):
+      // a real wa.me page instead, as when the app does not take the link.
+      if (!opts.waPage) return route.fulfill({ status: 204, body: "" });
       return route.fulfill({ status: 200, contentType: "text/html", body: "<html><body>wa.me (test)</body></html>" });
     }
     return route.abort();

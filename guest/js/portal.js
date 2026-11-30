@@ -222,10 +222,22 @@ window.paintVillaWhatsApp = paintVillaWhatsApp;
     if (key) setCurrent(key);
   })();
 
-  /* iPhone keyboard: while a text field is focused the bottom nav stays hidden
-     (html.is-keyboard), even when visualViewport scrolls or resizes. It comes
-     back only after blur. The focused field is scrolled above the keyboard. */
-  var nav = document.querySelector(".bottom-nav");
+  /* iPhone keyboard, one mechanism for every input / textarea / select of the
+     guest pages (fields revealed later included: focusin is caught on the
+     document). While a field is focused (html.is-keyboard):
+     - the bottom bar is hidden (.bottom-nav, and .app > .nav on « systeme »
+       pages, see shell.css);
+     - « systeme » pages: .app is a 100svh box with the bar in its last row.
+       iOS keeps that box and pans the visible window to show the field, which
+       brought the bar up above the keyboard and hid the field. So .app is
+       pinned to the visible window (visualViewport: --vv-top / --vv-h,
+       html.is-kb-pin) and its .screen scrolls; the focused field is scrolled
+       into that window;
+     - older pages (fixed .bottom-nav): room under the page (--kb-space) and
+       the window scrolls.
+     It all goes back after blur. */
+  var nav = document.querySelector(".bottom-nav") || document.querySelector(".app > .nav");
+  var shell = document.querySelector(".app");
   var root = document.documentElement;
   var keyboardTimer = 0;
   var revealTimer = 0;
@@ -237,26 +249,48 @@ window.paintVillaWhatsApp = paintVillaWhatsApp;
     var type = (el.type || "text").toLowerCase();
     return ["hidden", "checkbox", "radio", "button", "submit", "reset", "file", "range", "image", "color"].indexOf(type) === -1;
   }
-  // Room under the page for the keyboard, so a low field can scroll above it.
+  // Follows the visible window: pinned shell (systeme) or room under the page.
   function keyboardSpace() {
     var view = window.visualViewport;
+    if (shell && view) {
+      root.style.setProperty("--vv-top", Math.round(view.offsetTop) + "px");
+      root.style.setProperty("--vv-h", Math.round(view.height) + "px");
+      root.classList.add("is-kb-pin");
+      return;
+    }
     var space = view ? Math.max(0, Math.round(window.innerHeight - view.height)) : 0;
     root.style.setProperty("--kb-space", space + "px");
     root.classList.toggle("is-kb-open", space >= 80);
   }
   function setKeyboard(on) {
+    var was = root.classList.contains("is-keyboard");
     root.classList.toggle("is-keyboard", on);
     if (on) keyboardSpace();
     else {
       root.style.removeProperty("--kb-space");
-      root.classList.remove("is-kb-open");
+      root.style.removeProperty("--vv-top");
+      root.style.removeProperty("--vv-h");
+      root.classList.remove("is-kb-open", "is-kb-pin");
+      // Back in place: the shell scrolls from its top again, as before typing.
+      if (was && shell) {
+        var screen = shell.querySelector(".screen");
+        if (screen) screen.scrollTop = 0;
+        if (window.scrollY) window.scrollTo(0, 0);
+      }
     }
     if (!nav) return;
     nav.classList.toggle("is-keyboard", on);
     nav.setAttribute("aria-hidden", on ? "true" : "false");
     if (on) nav.style.transform = "";
   }
-  // Keeps the focused field between the sticky header and the top of the keyboard.
+  function scroller(el) {
+    for (var p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      if (/(auto|scroll)/.test(getComputedStyle(p).overflowY) && p.scrollHeight > p.clientHeight + 1) return p;
+    }
+    return null;
+  }
+  // Keeps the focused field between the top of the visible window (or the
+  // sticky header) and the top of the keyboard.
   function revealField(el) {
     if (!el || !el.getBoundingClientRect || document.activeElement !== el) return;
     var view = window.visualViewport;
@@ -266,25 +300,32 @@ window.paintVillaWhatsApp = paintVillaWhatsApp;
     var headBottom = head ? Math.max(0, head.getBoundingClientRect().bottom) : 0;
     var box = el.closest(".field, .when-card, .meal-allergies, label") || el;
     var rect = box.getBoundingClientRect();
+    if (rect.height > height / 2) rect = el.getBoundingClientRect();
     var margin = 16;
     var minTop = Math.max(top, headBottom) + margin;
     var maxBottom = top + height - margin;
     var delta = 0;
     if (rect.bottom > maxBottom) delta = rect.bottom - maxBottom;
     if (rect.top - delta < minTop) delta = rect.top - minTop;
-    if (Math.abs(delta) > 1) window.scrollBy(0, delta);
+    if (Math.abs(delta) <= 1) return;
+    var box2 = scroller(el);
+    if (box2) box2.scrollTop += delta;
+    else window.scrollBy(0, delta);
   }
-  document.addEventListener("focusin", function (event) {
-    if (!isTypingField(event.target)) return;
-    window.clearTimeout(keyboardTimer);
-    setKeyboard(true);
-    var field = event.target;
+  function revealSoon(field) {
     window.clearTimeout(revealTimer);
+    revealField(field);
     // The keyboard animates in; check again once it has settled.
     revealTimer = window.setTimeout(function () {
       revealField(field);
       revealTimer = window.setTimeout(function () { revealField(field); }, 250);
     }, 300);
+  }
+  document.addEventListener("focusin", function (event) {
+    if (!isTypingField(event.target)) return;
+    window.clearTimeout(keyboardTimer);
+    setKeyboard(true);
+    revealSoon(event.target);
   });
   document.addEventListener("focusout", function (event) {
     if (!isTypingField(event.target)) return;
@@ -295,16 +336,18 @@ window.paintVillaWhatsApp = paintVillaWhatsApp;
   });
   if (window.visualViewport) {
     var lastHeight = window.visualViewport.height;
-    window.visualViewport.addEventListener("resize", function () {
+    var lastTop = window.visualViewport.offsetTop;
+    var follow = function () {
+      var view = window.visualViewport;
+      var moved = Math.abs(view.height - lastHeight) > 1 || Math.abs(view.offsetTop - lastTop) > 1;
+      lastHeight = view.height;
+      lastTop = view.offsetTop;
       var active = document.activeElement;
-      var shrank = window.visualViewport.height < lastHeight - 40;
-      lastHeight = window.visualViewport.height;
       if (!isTypingField(active)) return;
       setKeyboard(true);
-      if (shrank) revealField(active);
-    });
-    window.visualViewport.addEventListener("scroll", function () {
-      if (isTypingField(document.activeElement)) setKeyboard(true);
-    });
+      if (moved) revealField(active);
+    };
+    window.visualViewport.addEventListener("resize", follow);
+    window.visualViewport.addEventListener("scroll", follow);
   }
 })();

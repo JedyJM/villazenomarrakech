@@ -22,3 +22,9 @@
 .contact-row svg{width:44px;height:44px;padding:11px;border:var(--line);border-radius:50%;color:var(--pise)}
 .contact-hit{position:absolute;inset:0;z-index:1}
 @media (max-height:700px){.contact-row{min-height:50px}.contacts-body section{margin-top:var(--s2)}}
+/* Clavier iPhone (portal.js) : pendant la saisie la barre du bas est masquée
+   et la coquille suit la zone visible au-dessus du clavier ; .screen défile
+   pour amener le champ. Tout revient au blur. */
+html.is-keyboard .app>.nav{display:none!important}
+html.is-kb-pin .app{position:fixed;left:0;right:0;top:var(--vv-top,0px);height:var(--vv-h,100svh)}
+html.is-kb-pin .app>.screen{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}

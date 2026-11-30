@@ -1105,10 +1105,11 @@
      validée par Jedy le 29/11 à 11 h 06). Données du séjour (stay.pool /
      stay.jacuzzi de action=list : jours, tarif €, offert). 28 °C est une
      règle d'affichage, pas une donnée. Au moins un équipement pris :
-     « Chauffage réservé », une ligne par équipement (jours × tarif = total ·
-     28 °C) ; l'équipement non pris invite à en parler. Aucun : « Aucune
-     prestation de chauffage » + la phrase + « À demander 48 h à l'avance ». */
-  var HEAT_ASK = "pour porter l’eau à 28\u00A0°C, ou la rafraîchir, il vous suffit de nous en parler.";
+     « Chauffage prévu », une ligne par équipement (jours × tarif = total ·
+     28 °C) ; l'équipement non pris invite à en parler. Aucun : « Chauffage
+     sur demande » + la phrase du HTML (textes validés le 30/11, maquette
+     textes-villa-piscine-v1). */
+  var HEAT_ASK = "si vous souhaitez l’eau à 28\u00A0°C, ou plus fraîche, il vous suffit de nous en parler.";
   function reservedHeat(label, item) {
     if (!item || !(Number(item.days) > 0) || (!(Number(item.rate) > 0) && !item.offert)) return null;
     var days = Number(item.days);
@@ -1129,7 +1130,7 @@
       var pool = stay ? reservedHeat("Piscine", stay.pool) : null;
       var jacuzzi = stay ? reservedHeat("Jacuzzi", stay.jacuzzi) : null;
       var any = !!(pool || jacuzzi);
-      if (title) title.textContent = any ? "Chauffage réservé" : "Aucune prestation de chauffage";
+      if (title) title.textContent = any ? "Chauffage prévu" : "Chauffage sur demande";
       if (card) {
         card.classList.toggle("hv-res", any);
         card.classList.toggle("hv-none", !any);

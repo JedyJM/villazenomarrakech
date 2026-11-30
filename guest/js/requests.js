@@ -1115,7 +1115,9 @@
     var days = Number(item.days);
     var rate = Number(item.rate) || 0;
     var when = days + "\u00A0jour" + (days > 1 ? "s" : "");
-    var price = item.offert ? when + " · offert" : when + " × " + rate + "\u00A0€ = " + (days * rate) + "\u00A0€";
+    // Offert : même ligne que le cas payant, sans prix et sans le mot « offert »
+    // (décision Jedy 30/11 13:05 : jamais « offert » sur la page Piscine).
+    var price = item.offert ? when : when + " × " + rate + "\u00A0€ = " + (days * rate) + "\u00A0€";
     return { label: label, text: price + " · 28\u00A0°C" };
   }
   function paintHeating(root) {

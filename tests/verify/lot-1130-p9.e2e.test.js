@@ -155,12 +155,16 @@ for (const [w, h, dev] of SIZES) {
   });
 }
 
-// ---------- Piscine : états « aucun », A et C (maquette textes-villa-piscine-v1) ----------
+// ---------- Piscine : états « aucun », A et C (maquette textes-villa-piscine-v1) + chauffage offert (pièce 11) ----------
 const POOL = (pool, jacuzzi) => ({ prenom: "Camille", nom: "Durand", arrival: "2026-12-12", departure: "2026-12-19", adults: 2, pool, jacuzzi });
 const PISCINE = {
   aucun: { stay: null, title: "Chauffage sur demande", items: [], empty: "Si vous souhaitez l’eau à 28" + NB + "°C, ou plus fraîche, il vous suffit de nous en parler. Merci de nous prévenir 48" + NB + "h à l’avance.", cls: "hv-none" },
   A: { stay: POOL({ days: 4, rate: 60, offert: false }, { days: 4, rate: 35, offert: false }), title: "Chauffage prévu", items: ["Piscine · 4" + NB + "jours × 60" + NB + "€ = 240" + NB + "€ · 28" + NB + "°C", "Jacuzzi · 4" + NB + "jours × 35" + NB + "€ = 140" + NB + "€ · 28" + NB + "°C"], empty: null, cls: "hv-res" },
   C: { stay: POOL({ days: 4, rate: 60, offert: false }, { days: 0, rate: 35, offert: false }), title: "Chauffage prévu", items: ["Piscine · 4" + NB + "jours × 60" + NB + "€ = 240" + NB + "€ · 28" + NB + "°C", "Jacuzzi · si vous souhaitez l’eau à 28" + NB + "°C, ou plus fraîche, il vous suffit de nous en parler."], empty: null, cls: "hv-res" },
+  // Pièce 11 : chauffage offert = même titre et même ligne que le cas payant, sans prix ni « offert ».
+  "offert-piscine": { stay: POOL({ days: 4, rate: 0, offert: true }, { days: 0, rate: 35, offert: false }), title: "Chauffage prévu", items: ["Piscine · 4" + NB + "jours · 28" + NB + "°C", "Jacuzzi · si vous souhaitez l’eau à 28" + NB + "°C, ou plus fraîche, il vous suffit de nous en parler."], empty: null, cls: "hv-res", shot: "p11-piscine-offert-piscine-" },
+  "offert-jacuzzi": { stay: POOL({ days: 0, rate: 60, offert: false }, { days: 3, rate: 35, offert: true }), title: "Chauffage prévu", items: ["Piscine · si vous souhaitez l’eau à 28" + NB + "°C, ou plus fraîche, il vous suffit de nous en parler.", "Jacuzzi · 3" + NB + "jours · 28" + NB + "°C"], empty: null, cls: "hv-res", shot: "p11-piscine-offert-jacuzzi-" },
+  "offert-deux": { stay: POOL({ days: 4, rate: 60, offert: true }, { days: 1, rate: 35, offert: true }), title: "Chauffage prévu", items: ["Piscine · 4" + NB + "jours · 28" + NB + "°C", "Jacuzzi · 1" + NB + "jour · 28" + NB + "°C"], empty: null, cls: "hv-res", shot: "p11-piscine-offert-" },
 };
 for (const [w, h, dev] of SIZES) {
   for (const [state, X] of Object.entries(PISCINE)) {
@@ -180,8 +184,11 @@ for (const [w, h, dev] of SIZES) {
         assert.equal(v.empty, X.empty);
         assert.match(v.cls, new RegExp("\\b" + X.cls + "\\b"));
         assert.doesNotMatch(await P.page.locator("main").innerText(), /sans frais|réservé|Aucune prestation|rafraîchir|À demander/, "anciens textes absents");
+        // Pièce 11 : jamais « offert » (ni « gratuit ») dans un texte affiché ou lu, quel que soit l'état.
+        const shown = await P.page.evaluate(() => document.body.innerText + "\n" + [...document.querySelectorAll("[aria-label],[title],[alt],[placeholder]")].map((e) => [e.getAttribute("aria-label"), e.getAttribute("title"), e.getAttribute("alt"), e.getAttribute("placeholder")].join(" ")).join("\n") + "\n" + document.title);
+        assert.doesNotMatch(shown, /offert|gratuit/i, "aucun « offert » sur la page Piscine");
         assert.equal(v.scroll, 0, "aucun défilement"); assert.equal(v.x, 0);
-        await P.page.screenshot({ path: SHOT("p9-piscine-" + state + "-" + dev + ".png") });
+        await P.page.screenshot({ path: SHOT((X.shot || "p9-piscine-" + state + "-") + dev + ".png") });
         assert.deepEqual(P.errors, []);
       } finally { await P.ctx.close(); }
     });

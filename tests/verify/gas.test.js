@@ -107,7 +107,7 @@ test("guest list: real name, time per service, confirmation date; Sheet gets the
   assert.equal(JSON.stringify(r).includes("tokg1"), false, "token never listed");
 });
 
-test("staff WhatsApp templates: real name, HH:MM, no price, for every auto service", () => {
+test("staff WhatsApp templates: real name, HH:MM, no price (except activities), for every auto service", () => {
   const b = createBackend();
   [["restauration", TYPES.restauration], ["menage", { service: "menage", sous_type: "maison", destinataire: "Nadera", total_dh: "", details: { scope: "maison", scope_label: "Toute la maison", date: D1, time: "10:00" } }],
     ["piscine", { service: "piscine", sous_type: "nettoyage", destinataire: "Khalid", details: { areas: ["piscine"], areas_label: "Piscine", date: D1, time: "09:30" } }],
@@ -120,7 +120,10 @@ test("staff WhatsApp templates: real name, HH:MM, no price, for every auto servi
       const params = m.payload.template.components[0].parameters.map((p) => p.text);
       assert.equal(params[1], "Léa Bernard", service + ": real guest name, never « Invité »");
       assert.match(params[2], /\d{2}:\d{2}/, service + ": time as HH:MM");
-      assert.doesNotMatch(params.join(" "), /€|\bDH\b|\bMAD\b|\b80\b|\b350\b/i, service + ": no price");
+      // Activities keep their price for Khalid (decision 28/11), in MAD; never € nor the resume total.
+      if (service === "activites") assert.match(params[4], /350 MAD/, "activites: price kept");
+      else assert.doesNotMatch(params.join(" "), /€|\bDH\b|\bMAD\b|\b80\b|\b350\b/i, service + ": no price");
+      assert.doesNotMatch(params.join(" "), /€|\bDH\b|\b80\b/i, service + ": no € / resume total");
       assert.doesNotMatch(JSON.stringify(m.payload), /Invit/, service);
     });
   });

@@ -321,9 +321,13 @@ async function chain(G, A, tag, opts) {
     } else {
       const msgs = b.whatsapp.filter((m) => JSON.stringify(m.payload).indexOf("") >= 0).slice(-3);
       assert.ok(msgs.length >= 1, tag + ": staff WhatsApp sent");
+      if (opts.service === "activites") assert.ok(msgs.some((m) => m.payload.template.components[0].parameters[0].text === "الأنشطة"), tag + ": activity message sent");
       for (const m of msgs) {
         assert.equal(m.payload.to, "33600000099", "staging: test number only");
-        assert.doesNotMatch(m.payload.template.components[0].parameters.map((p) => p.text).join(" "), PRICE, tag + ": no price for staff");
+        const params = m.payload.template.components[0].parameters.map((p) => p.text);
+        // Activities keep their price for Khalid (decision 28/11), in MAD only.
+        if (params[0] === "الأنشطة") assert.match(params.join(" "), /\d+ MAD/, tag + ": activity price kept for Khalid");
+        else assert.doesNotMatch(params.join(" "), PRICE, tag + ": no price for staff");
       }
     }
   }
@@ -1360,10 +1364,14 @@ test("S2 flood limit: 30 requests per hour per stay", async () => {
   for (const key of Object.keys(b.box.cache)) if (key.indexOf("rl_dem_") === 0) delete b.box.cache[key];
 });
 
-test("S3 no price in any staff message", async () => {
+test("S3 no price in any staff message (activities excepted: price kept for Khalid, 28/11)", async () => {
   if (REAL) return; // staff messages are only proved as sent on staging
   assert.ok(b.whatsapp.length >= 5);
-  for (const m of b.whatsapp) assert.doesNotMatch(m.payload.template.components[0].parameters.map((p) => p.text).join(" "), PRICE);
+  for (const m of b.whatsapp) {
+    const params = m.payload.template.components[0].parameters.map((p) => p.text);
+    if (params[0] === "الأنشطة") continue;
+    assert.doesNotMatch(params.join(" "), PRICE);
+  }
 });
 
 test("S4 slow network: no double send, clear message", async () => {

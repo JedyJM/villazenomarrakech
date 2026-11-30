@@ -6,7 +6,14 @@
 // Clavier émulé comme sur iOS : la fenêtre (innerHeight, clientHeight) ne
 // change pas, seule la zone visible (visualViewport.height) rétrécit ; iOS
 // peut aussi décaler cette zone (visualViewport.offsetTop) pour montrer le
-// champ. Les deux cas sont joués.
+// champ, au ras du bord (comme Safari, sans marge). Les deux cas sont joués.
+//
+// Pièce 13 (run iOS réel 46440477044) : sur iOS 26, une coquille .app en
+// position fixed calée sur visualViewport était dessinée depuis le haut de la
+// page alors que les mesures JS la disaient au bon endroit (faux succès de ce
+// test). Le test exige donc aussi ce que le banc iOS juge : la coquille reste
+// dans le flux (jamais fixed) et c'est le DOCUMENT qui défile ; le champ reste
+// visible pendant la frappe au clavier ; la barre est masquée sur place.
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -40,6 +47,15 @@ function fakeViewport() {
     kb = px; top = off || 0;
     fake.dispatchEvent(new Event("resize"));
     fake.dispatchEvent(new Event("scroll"));
+  };
+  // Comme Safari : zone visible décalée juste assez pour montrer le bas du
+  // champ actif au ras du clavier (aucune marge), jamais plus que le clavier.
+  window.__kbSafari = (px) => {
+    const el = document.activeElement;
+    const r = el.getBoundingClientRect();
+    const off = Math.max(0, Math.min(px, Math.ceil(r.bottom - (de().clientHeight - px))));
+    window.__kb(px, off);
+    return off;
   };
 }
 
@@ -85,9 +101,11 @@ function seen(sel) {
     return r.height > 0 && r.bottom > top && r.top < bottom;
   });
   const r = el.getBoundingClientRect();
+  const app = document.querySelector(".app");
   return {
     active: document.activeElement === el,
     navOver,
+    appPos: app ? getComputedStyle(app).position : null,
     top: Math.round(r.top - top), bottom: Math.round(bottom - r.bottom),
     fs: parseFloat(getComputedStyle(el).fontSize),
   };
@@ -141,9 +159,17 @@ for (const [w, h, kb] of SIZES) {
         for (const f of fields) {
           for (const pan of [0, 1]) { // 1 = iOS décale la zone visible vers le bas
             await P.page.focus(f.sel);
-            await P.page.evaluate(([px, off]) => window.__kb(px, off), [kb, pan ? Math.round(kb / 2) : 0]);
+            await P.page.evaluate(([px, pan]) => (pan ? window.__kbSafari(px) : window.__kb(px, 0)), [kb, pan]);
             await P.page.waitForTimeout(650);
             const v = await P.page.evaluate(seen, f.sel);
+            // Frappe au clavier : le champ reste visible (texte et note seulement).
+            let typed = null;
+            if (/^(TEXTAREA|INPUT)$/.test(await P.page.evaluate((s) => document.querySelector(s).tagName, f.sel)) && /allergies|comment|destination|flight|origin|nom|name/.test(f.name)) {
+              await P.page.keyboard.type("abc");
+              await P.page.waitForTimeout(150);
+              typed = await P.page.evaluate(seen, f.sel);
+              await P.page.evaluate((s) => { const e = document.querySelector(s); e.value = ""; e.dispatchEvent(new Event("input", { bubbles: true })); }, f.sel);
+            }
             if (/allergies|comment|destination/.test(f.name) && !pan) await H.shot(P.page, "p5-clavier-" + file.replace(".html", "") + (pane ? "-" + pane : "") + "-" + w + "x" + h + ".png");
             await P.page.evaluate(() => document.activeElement && document.activeElement.blur());
             await P.page.evaluate(() => window.__kb(0, 0));
@@ -156,6 +182,11 @@ for (const [w, h, kb] of SIZES) {
             assert.ok(v.top >= 0, where + " : champ coupé en haut (" + v.top + ")");
             assert.ok(v.bottom >= 8, where + " : champ derrière le clavier (" + v.bottom + " px)");
             assert.ok(v.fs >= 16, where + " : texte < 16 px (zoom iOS)");
+            assert.notEqual(v.appPos, "fixed", where + " : coquille .app en position fixed clavier ouvert (iOS 26 la dessine au mauvais endroit)");
+            if (typed) {
+              assert.ok(typed.active && typed.top >= 0 && typed.bottom >= 8, where + " : champ caché pendant la frappe " + JSON.stringify(typed));
+              assert.equal(typed.navOver, false, where + " : barre du bas revenue pendant la frappe");
+            }
             assert.deepEqual(after, before, where + " : mise en page pas revenue en place après blur");
           }
         }

@@ -23,8 +23,9 @@
 .contact-hit{position:absolute;inset:0;z-index:1}
 @media (max-height:700px){.contact-row{min-height:50px}.contacts-body section{margin-top:var(--s2)}}
 /* Clavier iPhone (portal.js) : pendant la saisie la barre du bas est masquée
-   et la coquille suit la zone visible au-dessus du clavier ; .screen défile
-   pour amener le champ. Tout revient au blur. */
-html.is-keyboard .app>.nav{display:none!important}
-html.is-kb-pin .app{position:fixed;left:0;right:0;top:var(--vv-top,0px);height:var(--vv-h,100svh)}
-html.is-kb-pin .app>.screen{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+   SUR PLACE (rien ne bouge sous le doigt) et une marge de la hauteur du
+   clavier s'ajoute sous la page : le document défile et amène le champ
+   au-dessus du clavier. Jamais de coquille fixed (iOS 26 la dessine au
+   mauvais endroit). Tout revient au blur. */
+html.is-keyboard .app>.nav{visibility:hidden!important;pointer-events:none}
+html.is-kb-open body{height:auto;min-height:100%;padding-bottom:var(--kb-space,0px)}

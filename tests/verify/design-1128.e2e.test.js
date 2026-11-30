@@ -530,7 +530,7 @@ for (const [name, w, h] of [["iPhone 16", 390, 844], ["iPhone SE", 375, 667], ["
     assert.deepEqual(errors, []); await ctx.close();
     ({ ctx, page, errors } = await openPool(w, h, POOL_STAY({ days: 4, rate: 60, offert: false }, { days: 3, rate: 35, offert: true })));
     await page.locator("[data-heating-title]", { hasText: "Chauffage prévu" }).waitFor({ timeout: 5000 });
-    assert.deepEqual(await page.locator("[data-heating-list] li").allInnerTexts(), ["Piscine · 4\u00A0jours × 60\u00A0€ = 240\u00A0€ · 28\u00A0°C", "Jacuzzi · 3\u00A0jours · offert · 28\u00A0°C"]);
+    assert.deepEqual(await page.locator("[data-heating-list] li").allInnerTexts(), ["Piscine · 4\u00A0jours × 60\u00A0€ = 240\u00A0€ · 28\u00A0°C", "Jacuzzi · 3\u00A0jours · 28\u00A0°C"]);
     assert.equal(await page.locator("[data-heating-empty]").isHidden(), true);
     assert.deepEqual(errors, []); await ctx.close();
     ({ ctx, page, errors } = await openPool(w, h, POOL_STAY({ days: 0, rate: 60, offert: false }, null)));

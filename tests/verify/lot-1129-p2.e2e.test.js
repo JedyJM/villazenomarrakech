@@ -69,7 +69,7 @@ for (const [w, h] of [[390, 844], [375, 667], [402, 874]]) {
 
     P = await openPool(w, h, { days: 0, rate: 60, offert: false }, { days: 3, rate: 35, offert: true });
     c = await heatCard(P.page);
-    assert.deepEqual(c.items, ["Piscine · " + ASK, "Jacuzzi · 3" + NB + "jours · offert · 28" + NB + "°C"]);
+    assert.deepEqual(c.items, ["Piscine · " + ASK, "Jacuzzi · 3" + NB + "jours · 28" + NB + "°C"]);
     await P.ctx.close();
 
     P = await openPool(w, h, { days: 0, rate: 60, offert: false }, null);

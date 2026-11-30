@@ -44,7 +44,11 @@ async function open(w, h, path, opts) {
       log.push(action + (q.get("year") ? ":" + q.get("year") : ""));
       const fail = opts.failAt && body && posts.length === opts.failAt && !opts.failed;
       if (fail) opts.failed = true;
+      // Ce mock imite le script d'avant le 30/11 : depenses-batch inconnue,
+      // passée au chemin invité (invalid_link) → repli ligne par ligne.
+      // L'envoi en un seul appel est couvert par lot-1130-p2.e2e.test.js.
       const out = fail ? { ok: false, error: "busy" }
+        : action === "depenses-batch" ? { ok: false, error: "invalid_link" }
         : action === "depenses" ? { ok: true, depenses: q.get("year") === "2026" ? (opts.exp || EXP) : [] }
         : action === "get-reglages" ? { ok: true, reglages: { notif_email_on: true, notif_email_to: "x@example.com", recap_8h_on: true, recap_whatsapp_on: false, recap_whatsapp_heure: "07:30" } }
         : { ok: true, items: [] };
@@ -247,9 +251,10 @@ for (const [w, h] of [[390, 844], [375, 667]]) {
   });
 }
 
-test("Dépenses « Du mois » : mois déjà enregistré repris, ligne remise à 0 supprimée, échec → Réessayer reprend où il s'est arrêté", async () => {
+test("Dépenses « Du mois » (script ancien, repli) : mois déjà enregistré repris, ligne remise à 0 supprimée, échec → Réessayer reprend où il s'est arrêté", async () => {
   // Rouvrir octobre (lien d'une écriture récurrente depuis Stats).
-  const opts = { failAt: 2 };
+  // Envoi 1 = depenses-batch refusé (script ancien), envoi 3 = Nadera.
+  const opts = { failAt: 3 };
   const P = await open(390, 844, "/admin/depense.html?test=1&id=m-2026-10-nader", opts);
   try {
     await P.page.locator("[data-month]").waitFor();
@@ -262,6 +267,7 @@ test("Dépenses « Du mois » : mois déjà enregistré repris, ligne remise à 
     await P.page.getByRole("button", { name: "Réessayer" }).click();
     await P.page.waitForURL(/stats\.html\?vue=depenses/, { timeout: 10000 });
     const ids = P.posts.map((b) => b.action + ":" + (b.id || (b.depense && b.depense.id)));
+    assert.equal(ids.shift(), "depenses-batch:undefined", "un seul essai groupé d'abord");
     assert.deepEqual(ids, ["save-depense:m-2026-10-fouzia", "save-depense:m-2026-10-nader", "save-depense:m-2026-10-nader", "save-depense:m-2026-10-khalid", "save-depense:m-2026-10-youssef", "save-depense:m-2026-10-jardin", "delete-depense:m-2026-10-saidia"]);
     assert.deepEqual(P.errors, []);
   } finally { await P.ctx.close(); }

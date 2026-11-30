@@ -57,6 +57,19 @@ function fakeViewport() {
     window.__kb(px, off);
     return off;
   };
+  // Comme Safari iOS 26 (run 46465677020) : clavier ouvert, puis Safari fait
+  // défiler LE DOCUMENT lui-même, par à-coups relatifs pendant 700 ms (le temps du clavier), et
+  // centre le champ dans la zone visible (mesuré : Ménage SE, champ 130–182
+  // dans une zone de 314 px). La page ne doit pas ajouter son propre
+  // défilement par-dessus (Allergies envoyé à -90 px, hors de l'écran).
+  window.__kbSafariScroll = (px) => {
+    // Safari choisit son défilement avant que la page ne réagisse au clavier.
+    const r = document.activeElement.getBoundingClientRect();
+    const total = Math.max(0, Math.round((r.top + r.bottom) / 2 - (de().clientHeight - px) / 2));
+    window.__kb(px, 0);
+    for (let i = 1; i <= 10; i++) setTimeout(() => window.scrollBy(0, total / 10), i * 70);
+    return total;
+  };
 }
 
 async function phoneAt(b, w, h) {
@@ -157,10 +170,10 @@ for (const [w, h, kb] of SIZES) {
         const expected = pane === "city" ? /destination/ : /comment|allergies/; // « En ville » : pas de note, Destination
         assert.ok(fields.some((f) => expected.test(f.name)), file + " " + pane + " : champ texte trouvé");
         for (const f of fields) {
-          for (const pan of [0, 1]) { // 1 = iOS décale la zone visible vers le bas
+          for (const pan of [0, 1, 2]) { // 1 = iOS décale la zone visible vers le bas ; 2 = Safari fait défiler le document
             await P.page.focus(f.sel);
-            await P.page.evaluate(([px, pan]) => (pan ? window.__kbSafari(px) : window.__kb(px, 0)), [kb, pan]);
-            await P.page.waitForTimeout(650);
+            await P.page.evaluate(([px, pan]) => (pan === 2 ? window.__kbSafariScroll(px) : pan ? window.__kbSafari(px) : window.__kb(px, 0)), [kb, pan]);
+            await P.page.waitForTimeout(pan === 2 ? 1300 : 650);
             const v = await P.page.evaluate(seen, f.sel);
             // Frappe au clavier : le champ reste visible (texte et note seulement).
             let typed = null;
@@ -175,7 +188,7 @@ for (const [w, h, kb] of SIZES) {
             await P.page.evaluate(() => window.__kb(0, 0));
             await P.page.waitForTimeout(350);
             const after = await P.page.evaluate(rest);
-            const where = file + (pane ? "#" + pane : "") + " " + f.name + (pan ? " (zone décalée)" : "");
+            const where = file + (pane ? "#" + pane : "") + " " + f.name + (pan === 2 ? " (Safari fait défiler)" : pan ? " (zone décalée)" : "");
             report.push(where + " " + JSON.stringify(v));
             assert.ok(v.active, where + " : garde le focus");
             assert.equal(v.navOver, false, where + " : barre du bas visible au-dessus du clavier");

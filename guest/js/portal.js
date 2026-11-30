@@ -318,15 +318,32 @@ window.paintVillaWhatsApp = paintVillaWhatsApp;
     }
     if (Math.abs(delta) > 1) window.scrollBy(0, delta);
   }
-  function revealSoon(field) {
+  // Safari scrolls the focused field into view by itself while the keyboard
+  // slides in (run 46465677020: scrollY moves on its own). Scrolling at the
+  // same time added both moves and sent the field above the screen. So the
+  // field is checked once nothing moves any more (no window scroll, no
+  // visualViewport resize or scroll for 200 ms), in both directions, during
+  // the 2 s after the focus or after the keyboard grew.
+  var settleField = null;
+  var settleUntil = 0;
+  function settleCheck() {
+    if (!settleField) return;
     window.clearTimeout(revealTimer);
-    revealField(field);
-    // The keyboard animates in; check again once it has settled.
     revealTimer = window.setTimeout(function () {
+      var field = settleField;
+      if (Date.now() > settleUntil) settleField = null;
       revealField(field);
-      revealTimer = window.setTimeout(function () { revealField(field); }, 250);
-    }, 300);
+    }, 200);
   }
+  function revealSoon(field) {
+    settleField = field;
+    settleUntil = Date.now() + 2000;
+    settleCheck();
+  }
+  window.addEventListener("scroll", function () {
+    if (settleField && Date.now() <= settleUntil) settleCheck();
+    else settleField = null;
+  }, { passive: true });
   document.addEventListener("focusin", function (event) {
     if (!isTypingField(event.target)) return;
     window.clearTimeout(keyboardTimer);
@@ -337,7 +354,7 @@ window.paintVillaWhatsApp = paintVillaWhatsApp;
     if (!isTypingField(event.target)) return;
     window.clearTimeout(keyboardTimer);
     keyboardTimer = window.setTimeout(function () {
-      if (!isTypingField(document.activeElement)) setKeyboard(false);
+      if (!isTypingField(document.activeElement)) { settleField = null; setKeyboard(false); }
     }, 150);
   });
   // Keyboard opening or growing (the visible window shrinks): room updated and
@@ -354,6 +371,7 @@ window.paintVillaWhatsApp = paintVillaWhatsApp;
       if (!isTypingField(active)) return;
       setKeyboard(true);
       if (event.type === "resize" && shrank) revealSoon(active);
+      else if (settleField && Date.now() <= settleUntil) settleCheck();
     };
     window.visualViewport.addEventListener("resize", follow);
     window.visualViewport.addEventListener("scroll", follow);

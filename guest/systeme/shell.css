@@ -22,3 +22,10 @@
 .contact-row svg{width:44px;height:44px;padding:11px;border:var(--line);border-radius:50%;color:var(--pise)}
 .contact-hit{position:absolute;inset:0;z-index:1}
 @media (max-height:700px){.contact-row{min-height:50px}.contacts-body section{margin-top:var(--s2)}}
+/* Clavier iPhone (portal.js) : pendant la saisie la barre du bas est masquée
+   SUR PLACE (rien ne bouge sous le doigt) et une marge de la hauteur du
+   clavier s'ajoute sous la page : le document défile et amène le champ
+   au-dessus du clavier. Jamais de coquille fixed (iOS 26 la dessine au
+   mauvais endroit). Tout revient au blur. */
+html.is-keyboard .app>.nav{visibility:hidden!important;pointer-events:none}
+html.is-kb-open body{height:auto;min-height:100%;padding-bottom:var(--kb-space,0px)}

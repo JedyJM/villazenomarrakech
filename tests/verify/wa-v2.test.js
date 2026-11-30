@@ -66,7 +66,7 @@ test("v2 housekeeping: no persons → « — », scope in details, note in {{6}}
   assert.equal(p[0], "التنظيف");
   assert.match(p[2], when("10:00"));
   assert.equal(p[3], "—");
-  assert.equal(p[4], "النطاق : Toute la maison");
+  assert.equal(p[4], "النطاق : المنزل كامل");
   assert.equal(p[5], FSI + "Merci de passer après la piscine" + PDI);
 });
 

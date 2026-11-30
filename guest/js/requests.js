@@ -212,7 +212,7 @@
      message + « Réessayer » (reloads the stay). No link: allowed. */
   function stayReady(node) {
     var gs = window.GuestStay;
-    if (!gs || !gs.id()) return true;
+    if (!gs || (!gs.id() && !(gs.pending && gs.pending()))) return true;
     var snap = gs.snapshot();
     if (snap.stay && window.VZFields.guestName(snap.stay)) return true;
     if (!node) return false;
@@ -253,6 +253,27 @@
     var m = String(d.getMonth() + 1).padStart(2, "0");
     var day = String(d.getDate()).padStart(2, "0");
     return d.getFullYear() + "-" + m + "-" + day;
+  }
+
+  // Veille (Jedy 29/11, 30/11) : repas et activités se demandent pour le lendemain au plus tôt.
+  function tomorrowISO() {
+    var d = new Date();
+    d.setDate(d.getDate() + 1);
+    var m = String(d.getMonth() + 1).padStart(2, "0");
+    var day = String(d.getDate()).padStart(2, "0");
+    return d.getFullYear() + "-" + m + "-" + day;
+  }
+
+  // Heure préremplie (Jedy 30/11) : 10:00 si le champ est vide. Si le champ a
+  // des bornes (min/max) qui excluent 10:00, la première heure permise ≥ 10:00.
+  function prefillTime(input, wanted) {
+    if (!input || input.value) return;
+    var value = wanted;
+    if (input.min && value < input.min) value = input.min.slice(0, 5);
+    if (input.max && value > input.max.slice(0, 5)) return;
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
   function newId() {
@@ -424,6 +445,18 @@
     }
     node.hidden = false;
     node.textContent = message;
+    revealError(node);
+  }
+
+  // Erreur bien visible (Jedy 30/11) : le message est annoncé, le premier
+  // champ en erreur (aria-invalid) est mis en évidence par le CSS et la page
+  // défile jusqu’à lui ; sans champ marqué, jusqu’au message lui-même.
+  function revealError(node) {
+    node.setAttribute("role", "alert");
+    var form = node.closest ? node.closest("form") : null;
+    var bad = form ? form.querySelector("[aria-invalid='true']") : null;
+    var target = bad ? (bad.closest(".field, .picks") || bad) : node;
+    if (target.scrollIntoView) target.scrollIntoView({ block: "center" });
   }
 
   // Baby seats: a direct counter from 0 (0 = none, 3 max). The English page
@@ -1029,12 +1062,14 @@
     return el ? el.value.trim() : "";
   }
 
-  function requireWhen(form) {
-    var date = form.querySelector("[name='date']").value;
+  function requireWhen(form, lateMessage) {
+    var dateInput = form.querySelector("[name='date']");
+    var date = dateInput.value;
     var time = form.querySelector("[name='time']").value;
-    if (!date || date < todayISO()) {
+    var floor = dateInput.getAttribute("data-date-floor") || todayISO();
+    if (!date || date < floor) {
       setInvalid(form, "date", true);
-      return "Veuillez indiquer une date à venir.";
+      return date && lateMessage ? lateMessage : "Veuillez indiquer une date à venir.";
     }
     if (!time) {
       setInvalid(form, "time", true);
@@ -1070,16 +1105,19 @@
      validée par Jedy le 29/11 à 11 h 06). Données du séjour (stay.pool /
      stay.jacuzzi de action=list : jours, tarif €, offert). 28 °C est une
      règle d'affichage, pas une donnée. Au moins un équipement pris :
-     « Chauffage réservé », une ligne par équipement (jours × tarif = total ·
-     28 °C) ; l'équipement non pris invite à en parler. Aucun : « Aucune
-     prestation de chauffage » + la phrase + « À demander 48 h à l'avance ». */
-  var HEAT_ASK = "pour porter l’eau à 28\u00A0°C, ou la rafraîchir, il vous suffit de nous en parler.";
+     « Chauffage prévu », une ligne par équipement (jours × tarif = total ·
+     28 °C) ; l'équipement non pris invite à en parler. Aucun : « Chauffage
+     sur demande » + la phrase du HTML (textes validés le 30/11, maquette
+     textes-villa-piscine-v1). */
+  var HEAT_ASK = "si vous souhaitez l’eau à 28\u00A0°C, ou plus fraîche, il vous suffit de nous en parler.";
   function reservedHeat(label, item) {
     if (!item || !(Number(item.days) > 0) || (!(Number(item.rate) > 0) && !item.offert)) return null;
     var days = Number(item.days);
     var rate = Number(item.rate) || 0;
     var when = days + "\u00A0jour" + (days > 1 ? "s" : "");
-    var price = item.offert ? when + " · offert" : when + " × " + rate + "\u00A0€ = " + (days * rate) + "\u00A0€";
+    // Offert : même ligne que le cas payant, sans prix et sans le mot « offert »
+    // (décision Jedy 30/11 13:05 : jamais « offert » sur la page Piscine).
+    var price = item.offert ? when : when + " × " + rate + "\u00A0€ = " + (days * rate) + "\u00A0€";
     return { label: label, text: price + " · 28\u00A0°C" };
   }
   function paintHeating(root) {
@@ -1094,7 +1132,7 @@
       var pool = stay ? reservedHeat("Piscine", stay.pool) : null;
       var jacuzzi = stay ? reservedHeat("Jacuzzi", stay.jacuzzi) : null;
       var any = !!(pool || jacuzzi);
-      if (title) title.textContent = any ? "Chauffage réservé" : "Aucune prestation de chauffage";
+      if (title) title.textContent = any ? "Chauffage prévu" : "Chauffage sur demande";
       if (card) {
         card.classList.toggle("hv-res", any);
         card.classList.toggle("hv-none", !any);
@@ -1481,13 +1519,6 @@
       quote.bill = text;
       return quote;
     }
-    function tomorrowISO() {
-      var d = new Date();
-      d.setDate(d.getDate() + 1);
-      var m = String(d.getMonth() + 1).padStart(2, "0");
-      var day = String(d.getDate()).padStart(2, "0");
-      return d.getFullYear() + "-" + m + "-" + day;
-    }
     form.querySelector("[name='date']").min = tomorrowISO();
     form.querySelector("[name='date']").setAttribute("data-date-floor", tomorrowISO());
     form.querySelectorAll(".care-cat").forEach(function (item) {
@@ -1691,6 +1722,7 @@
     if (menage) {
       var menageError = menage.querySelector("[data-errors]");
       bindComment(menage);
+      prefillTime(menage.querySelector("[name='time']"), "10:00");
       menage.addEventListener("submit", function (event) {
         event.preventDefault();
         clearInvalid(menage);
@@ -1744,6 +1776,9 @@
       var poolError = pool.querySelector("[data-errors]");
       var phrases = { piscine: "de la piscine", jacuzzi: "du jacuzzi", jardin: "du jardin" };
       bindComment(pool);
+      prefillTime(pool.querySelector("[name='time']"), "10:00");
+      var poolChip = pool.querySelector("[data-clean='piscine']");
+      if (poolChip && !pool.querySelector("[data-clean][aria-pressed='true']")) poolChip.setAttribute("aria-pressed", "true");
       pool.addEventListener("click", function (event) {
         var chip = event.target.closest("[data-clean]");
         if (!chip) return;
@@ -1754,6 +1789,8 @@
         clearInvalid(pool);
         var chosen = Array.prototype.slice.call(pool.querySelectorAll("[data-clean][aria-pressed='true']"));
         if (!chosen.length) {
+          var picks = pool.querySelector("[data-clean]").closest(".picks");
+          if (picks) picks.setAttribute("aria-invalid", "true");
           showError(poolError, "Veuillez choisir au moins un espace.");
           return;
         }
@@ -1801,6 +1838,9 @@
     var activity = root.querySelector("[data-activity-form]");
     if (activity) {
       var activityError = activity.querySelector("[data-errors]");
+      // Même règle de la veille que Restauration (Jedy 30/11).
+      activity.querySelector("[name='date']").min = tomorrowISO();
+      activity.querySelector("[name='date']").setAttribute("data-date-floor", tomorrowISO());
       var mixNoun = { quad: ["quad", "quads"], dromadaire: ["dromadaire", "dromadaires"] };
       bindComment(activity);
       function readCount(name, min, max) {
@@ -1892,7 +1932,7 @@
           showError(activityError, chosen.value === "quad" ? "Veuillez indiquer au moins un quad." : "Veuillez indiquer au moins un dromadaire.");
           return;
         }
-        var when = requireWhen(activity);
+        var when = requireWhen(activity, "Les activités se réservent au plus tard la veille : choisissez une date à partir de demain.");
         showError(activityError, when);
         if (when) return;
         if (!stayReady(activityError)) return;
@@ -2421,7 +2461,7 @@
   /* { items, stay, error } from the shared stay context (one action=list
      per page). error: invalid_link | expired | network kinds. */
   function listDemandes() {
-    if (!window.GuestStay || !stayId()) return Promise.resolve({ items: [], stay: null });
+    if (!window.GuestStay || (!stayId() && !(window.GuestStay.pending && window.GuestStay.pending()))) return Promise.resolve({ items: [], stay: null });
     return window.GuestStay.load().then(function (snap) {
       if (snap.state === "ok") return { items: snap.items || [], stay: snap.stay };
       return { items: snap.items || [], stay: snap.stay, error: snap.error ? snap.error.kind : snap.state };
@@ -2562,7 +2602,7 @@
     try { demo = new URLSearchParams(window.location.search).get("demo") || ""; } catch (e2) {}
     if (demo) { run(stayAccess(null)); return; }
     var gs = window.GuestStay;
-    if (!gs || !gs.id()) return;
+    if (!gs || (!gs.id() && !(gs.pending && gs.pending()))) return;
     gs.onChange(paintWelcomeState);
     paintWelcomeState(gs.snapshot());
     gs.load().then(function (snap) {

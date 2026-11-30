@@ -45,12 +45,12 @@ async function heatCard(page) {
     };
   });
 }
-const ASK = "pour porter l’eau à 28" + NB + "°C, ou la rafraîchir, il vous suffit de nous en parler.";
+const ASK = "si vous souhaitez l’eau à 28" + NB + "°C, ou plus fraîche, il vous suffit de nous en parler.";
 for (const [w, h] of [[390, 844], [375, 667], [402, 874]]) {
   test("Item 2 — Piscine, carte chauffage v1 à " + w + "×" + h + " : réservé (prix + total + 28 °C), piscine seule, offert, aucun", async () => {
     let P = await openPool(w, h, { days: 4, rate: 60, offert: false }, { days: 4, rate: 35, offert: false });
     let c = await heatCard(P.page);
-    assert.equal(c.title, "Chauffage réservé");
+    assert.equal(c.title, "Chauffage prévu");
     assert.deepEqual(c.items, ["Piscine · 4" + NB + "jours × 60" + NB + "€ = 240" + NB + "€ · 28" + NB + "°C", "Jacuzzi · 4" + NB + "jours × 35" + NB + "€ = 140" + NB + "€ · 28" + NB + "°C"]);
     assert.deepEqual(c.itemLines, [1, 1], "lignes A sur une ligne");
     assert.equal(c.empty, null);
@@ -61,7 +61,7 @@ for (const [w, h] of [[390, 844], [375, 667], [402, 874]]) {
 
     P = await openPool(w, h, { days: 4, rate: 60, offert: false }, { days: 0, rate: 35, offert: false });
     c = await heatCard(P.page);
-    assert.equal(c.title, "Chauffage réservé");
+    assert.equal(c.title, "Chauffage prévu");
     assert.deepEqual(c.items, ["Piscine · 4" + NB + "jours × 60" + NB + "€ = 240" + NB + "€ · 28" + NB + "°C", "Jacuzzi · " + ASK]);
     assert.ok(c.itemLines[1] <= 2, "jacuzzi non pris : 2 lignes au plus");
     assert.equal(c.scroll, 0); assert.equal(c.x, 0);
@@ -69,15 +69,15 @@ for (const [w, h] of [[390, 844], [375, 667], [402, 874]]) {
 
     P = await openPool(w, h, { days: 0, rate: 60, offert: false }, { days: 3, rate: 35, offert: true });
     c = await heatCard(P.page);
-    assert.deepEqual(c.items, ["Piscine · " + ASK, "Jacuzzi · 3" + NB + "jours · offert · 28" + NB + "°C"]);
+    assert.deepEqual(c.items, ["Piscine · " + ASK, "Jacuzzi · 3" + NB + "jours · 28" + NB + "°C"]);
     await P.ctx.close();
 
     P = await openPool(w, h, { days: 0, rate: 60, offert: false }, null);
     c = await heatCard(P.page);
-    assert.equal(c.title, "Aucune prestation de chauffage");
+    assert.equal(c.title, "Chauffage sur demande");
     assert.equal(c.titleLines, 1);
     assert.deepEqual(c.items, []);
-    assert.equal(c.empty, "Pour porter l’eau à 28" + NB + "°C, ou la rafraîchir, il vous suffit de nous en parler.\nÀ demander 48" + NB + "h à l’avance");
+    assert.equal(c.empty, "Si vous souhaitez l’eau à 28" + NB + "°C, ou plus fraîche, il vous suffit de nous en parler. Merci de nous prévenir 48" + NB + "h à l’avance.");
     assert.match(c.cls, /\bhv-none\b/);
     assert.equal(c.scroll, 0, "aucun défilement"); assert.equal(c.x, 0);
     assert.deepEqual(P.errors, []); await H.shot(P.page, "p2-piscine-sans-chauffage-" + w + ".png"); await P.ctx.close();
@@ -114,7 +114,7 @@ const FORMS = {
   experiences: { file: "activites.html", service: "Expériences", picto: "experiences", total: true, labels: ["Type", "Date", "Heure", "Personnes", "Total"],
     fill: async (p) => { await p.locator("input[name='activity'][value='quad']").check({ force: true }); await p.click("[data-count='quad1'][data-dir='1']"); await H.setField(p, "[name='date']", D2()); await H.setField(p, "[name='time']", "14:30"); await p.click("[data-activity-form] button[type='submit']"); } },
   piscine: { file: "piscine.html", service: "Piscine & jacuzzi", picto: "piscine", total: false, labels: ["Type", "Détail", "Date", "Heure"],
-    fill: async (p) => { await p.click("[data-clean='piscine']"); await p.click("[data-clean='jacuzzi']"); await H.setField(p, "[name='date']", D1()); await H.setField(p, "[name='time']", "10:00"); await p.click("[data-pool-form] button[type='submit']"); } },
+    fill: async (p) => { await p.click("[data-clean='jacuzzi']"); /* « Piscine » déjà présélectionnée (30/11) */ await H.setField(p, "[name='date']", D1()); await H.setField(p, "[name='time']", "10:00"); await p.click("[data-pool-form] button[type='submit']"); } },
   menage: { file: "menage.html", service: "Services", picto: "services", total: false, labels: ["Type", "Périmètre", "Date", "Heure"],
     fill: async (p) => { await p.locator("input[name='scope']").first().check({ force: true }); await H.setField(p, "[name='date']", D1()); await H.setField(p, "[name='time']", "11:00"); await p.click("[data-menage-form] button[type='submit']"); } },
 };

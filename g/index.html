@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#F5EFE6">
+<title>Espace invité | Villa Zen’O</title>
+<script>
+/* Short guest link /g/<code> (Vercel rewrite; GitHub Pages uses 404.html,
+   same rule): hand the code to the portal in the fragment, which is never
+   sent to a server nor in a Referer. The portal resolves it, then cleans
+   the address. Nothing logged. */
+(function () {
+  var m = (location.pathname || "").match(/^\/g\/([0-9a-z]{1,64})\/?$/i);
+  location.replace(m ? "/guest/#g=" + m[1] : "/guest/");
+})();
+</script>
+</head>
+<body style="margin:0;background:#F5EFE6"></body>
+</html>

@@ -11,21 +11,23 @@
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <link rel="preload" href="systeme/fonts/Cardo-Regular.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="systeme/fonts/DMSans-var.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="systeme/zeno.css?v=20261129e">
-<link rel="stylesheet" href="systeme/zeno-barre.css?v=20261129e">
-<link rel="stylesheet" href="systeme/zeno-pages.css?v=20261129e">
-<link rel="stylesheet" href="systeme/demandes.css?v=20261129e">
-<link rel="stylesheet" href="systeme/shell.css?v=20261129e">
+<link rel="stylesheet" href="systeme/zeno.css?v=20261130c">
+<link rel="stylesheet" href="systeme/zeno-barre.css?v=20261130c">
+<link rel="stylesheet" href="systeme/zeno-pages.css?v=20261130c">
+<link rel="stylesheet" href="systeme/demandes.css?v=20261130c">
+<link rel="stylesheet" href="systeme/shell.css?v=20261130c">
 </head>
 <body class="sys-page page-request page-demandes">
 <!-- Mes demandes (maquette validée par Jedy le 28/11 : villa-zeno-os maquettes/invites/mes-demandes-1128, md-liste.html et md-vide.html).
-     Ajouts demandés : nombre de personnes sur chaque carte (Jedy, 29/11 10 h 51) ; tous les prix en € avec « 1 € = 10 MAD » (29/11 11 h 28 et 14 h 32).
+     Ajouts demandés : nombre de personnes sur chaque carte (Jedy, 29/11 10 h 51) ; tous les prix en € avec « 1 € = 10 MAD » (29/11 11 h 28 et 14 h 32) ;
+     ligne « contactez Mehdi » sous le lead (maquette mes-demandes-mehdi-v2 validée le 30/11, 13 h 09 ; lien peint par paintVillaWhatsApp).
      Cartes construites par js/stay-board.js (paintList). Pictos plume : md-*.svg, exp-quad.svg, exp-cheval.svg, services-maison.svg. -->
 <div class="app">
 <main class="screen" id="contenu" data-demand-page>
 <div class="page">
 <div class="page-head"><a class="back" href="./" aria-label="Accueil"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></a><h1 class="page-title">Mes demandes</h1></div>
 <p class="page-lead" data-demand-sum></p>
+<p class="md-mehdi" data-demand-mehdi hidden>Pour modifier ou annuler une demande, contactez <a data-guest-whatsapp href="#accueil">Mehdi</a>.</p>
 <div class="md-empty" data-demand-empty hidden><span class="md-bell" aria-hidden="true"></span><p class="md-empty-title">Aucune demande pour l’instant</p><p class="md-empty-text">Vos réservations apparaîtront ici, avec leur confirmation.</p></div>
 <ul class="dlist gap" data-demand-list hidden></ul>
 <p class="md-rate" data-demand-rate hidden>1&nbsp;€ = 10&nbsp;MAD</p>
@@ -33,14 +35,14 @@
 </div>
 </main>
 </div>
-<script src="js/guest-shell.js?v=20261129e" data-home="./" data-variant="systeme"></script>
+<script src="js/guest-shell.js?v=20261130c" data-home="./" data-variant="systeme"></script>
 <script src="../js/config.js"></script>
-<script src="js/portal.js?v=20261129e"></script>
-<script src="../js/vz-fields.js?v=20261129e"></script>
-<script src="../js/vz-api.js?v=20261129e"></script>
-<script src="js/guest-stay.js?v=20261129e"></script>
-<script src="js/requests.js?v=20261129e"></script>
-<script src="js/stay-board.js?v=20261129e"></script>
+<script src="js/portal.js?v=20261130c"></script>
+<script src="../js/vz-fields.js?v=20261130c"></script>
+<script src="../js/vz-api.js?v=20261130c"></script>
+<script src="js/guest-stay.js?v=20261130c"></script>
+<script src="js/requests.js?v=20261130c"></script>
+<script src="js/stay-board.js?v=20261130c"></script>
 <script>
 (function () {
   var link = document.querySelector("[data-recap-link]");

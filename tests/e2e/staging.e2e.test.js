@@ -321,9 +321,13 @@ async function chain(G, A, tag, opts) {
     } else {
       const msgs = b.whatsapp.filter((m) => JSON.stringify(m.payload).indexOf("") >= 0).slice(-3);
       assert.ok(msgs.length >= 1, tag + ": staff WhatsApp sent");
+      if (opts.service === "activites") assert.ok(msgs.some((m) => m.payload.template.components[0].parameters[0].text === "الأنشطة"), tag + ": activity message sent");
       for (const m of msgs) {
         assert.equal(m.payload.to, "33600000099", "staging: test number only");
-        assert.doesNotMatch(m.payload.template.components[0].parameters.map((p) => p.text).join(" "), PRICE, tag + ": no price for staff");
+        const params = m.payload.template.components[0].parameters.map((p) => p.text);
+        // Activities keep their price for Khalid (decision 28/11), in MAD only.
+        if (params[0] === "الأنشطة") assert.match(params.join(" "), /\d+ MAD/, tag + ": activity price kept for Khalid");
+        else assert.doesNotMatch(params.join(" "), PRICE, tag + ": no price for staff");
       }
     }
   }
@@ -448,6 +452,20 @@ test("D1 La Villa v2h: ten sections, one open at a time, open text above the bar
       const nav = document.querySelector(".app > .nav").getBoundingClientRect(), st = document.querySelector(".stick").getBoundingClientRect();
       return { open: document.querySelectorAll(".guide-list details[open]").length, under: Math.max(0, Math.round(last.getBoundingClientRect().bottom - nav.top)), covered: Math.max(0, Math.round(st.bottom - el.querySelector("summary").getBoundingClientRect().top - 0.5)) };
     }, id);
+    const vh = await page.evaluate(() => window.innerHeight);
+    if (r.under > 0 && id === "quotidien" && vh < 700) {
+      // Textes v3 validés le 30/11 (maquette textes-villa-v3, NOTES : « Au quotidien » 1095 px sur SE,
+      // pleine page fournie) : sur SE la section ouverte dépasse ; la fin doit s'atteindre en défilant.
+      // Même règle que tests/verify/design-1128.e2e.test.js.
+      assert.ok(r.under <= 80, id + " : dépassement limité à la maquette (" + r.under + " px)");
+      await shot(page, "D1-villa-" + id);
+      const end = await page.evaluate((id) => { const s = document.querySelector(".screen"); s.scrollTop = s.scrollHeight;
+        const last = document.querySelector(`details[data-sec="${id}"] .guide-body`).lastElementChild;
+        return Math.max(0, Math.round(last.getBoundingClientRect().bottom - document.querySelector(".app > .nav").getBoundingClientRect().top)); }, id);
+      assert.deepEqual({ open: r.open, end, covered: r.covered }, { open: 1, end: 0, covered: 0 }, id + " : fin du texte au-dessus de la barre après défilement");
+      await shot(page, "D1-villa-" + id + "-fin");
+      continue;
+    }
     assert.deepEqual(r, { open: 1, under: 0, covered: 0 }, id);
     await shot(page, "D1-villa-" + id);
   }
@@ -685,7 +703,8 @@ test("G11 pool, jacuzzi, garden maintenance (no charge)", async () => {
   await chain(G, A, "G11", {
     page: "piscine.html", service: "piscine", staff: true,
     send: async (page) => {
-      await page.click("[data-clean='piscine']");
+      // « Piscine » est présélectionnée (30/11) : on ne la touche pas.
+      assert.equal(await page.getAttribute("[data-clean='piscine']", "aria-pressed"), "true");
       await setField(page, "[name='date']", D(11));
       await setField(page, "[name='time']", "09:30");
       await page.click("[data-pool-form] button[type='submit']");
@@ -1253,8 +1272,10 @@ test("E5 Fiche séjour v2: Envoyer le lien (wa.me construit, rien envoyé), Copi
   const u = new URL(href);
   assert.equal(u.origin + u.pathname, "https://wa.me/33600000011");
   const text = u.searchParams.get("text");
-  assert.match(text, /^Bonjour .+, votre espace invité Villa Zen’O : https:\/\/\S+\/guest\/\?stay=[^&\s]+&k=[0-9a-f]{16}$/);
-  assert.ok(text.includes("stay=" + encodeURIComponent(s.id)) || text.includes("stay=" + s.id));
+  // Message du 30/11 : lien seul sur sa ligne ; lien court /g/<code> quand
+  // le script connaît les codes, sinon le lien long (script plus ancien).
+  assert.match(text, /^Bonjour( \S+)?, bienvenue à la Villa Zen'O ! Votre espace invité est prêt :\nhttps:\/\/\S+\/(g\/[0-9abcdefghjkmnpqrstvwxyz]{12}|guest\/\?stay=[^&\s]+&k=[0-9a-f]{16})$/);
+  if (/\/guest\/\?/.test(text)) assert.ok(text.includes("stay=" + encodeURIComponent(s.id)) || text.includes("stay=" + s.id));
   assert.equal(await page.locator("[data-wa]").getAttribute("target"), "_blank");
   assert.equal(A.wa.length, waBefore, "rien ouvert ni envoyé tant qu'on n'appuie pas");
   await page.click("[data-copy]");
@@ -1360,10 +1381,14 @@ test("S2 flood limit: 30 requests per hour per stay", async () => {
   for (const key of Object.keys(b.box.cache)) if (key.indexOf("rl_dem_") === 0) delete b.box.cache[key];
 });
 
-test("S3 no price in any staff message", async () => {
+test("S3 no price in any staff message (activities excepted: price kept for Khalid, 28/11)", async () => {
   if (REAL) return; // staff messages are only proved as sent on staging
   assert.ok(b.whatsapp.length >= 5);
-  for (const m of b.whatsapp) assert.doesNotMatch(m.payload.template.components[0].parameters.map((p) => p.text).join(" "), PRICE);
+  for (const m of b.whatsapp) {
+    const params = m.payload.template.components[0].parameters.map((p) => p.text);
+    if (params[0] === "الأنشطة") continue;
+    assert.doesNotMatch(params.join(" "), PRICE);
+  }
 });
 
 test("S4 slow network: no double send, clear message", async () => {

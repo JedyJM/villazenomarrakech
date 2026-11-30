@@ -434,6 +434,8 @@
     var dates = root.querySelector("[data-stay-dates]");
     var sum = root.querySelector("[data-demand-sum]");
     var rate = root.querySelector("[data-demand-rate]");
+    var mehdi = root.querySelector("[data-demand-mehdi]");
+    if (mehdi) mehdi.hidden = !data.items.length;
     if (dates) dates.textContent = stayDates(data.stay);
     var waiting = data.items.filter(function (item) { return item.status === "Envoyée"; }).length;
     if (sum) {

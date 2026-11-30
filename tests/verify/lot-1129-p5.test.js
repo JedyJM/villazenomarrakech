@@ -47,7 +47,9 @@ test("Séjours v7 : en-tête, quatre onglets, plus de Liste ni de légende, coul
   assert.match(js, /Aucune réservation ce mois-ci/);
   assert.match(js, /action: "import-gmail"/);
   assert.match(js, /cachedGet\("stays-stats", "action=stays-stats"/);
-  for (const c of ["#BC8670", "#74836F", "#C9AE86", "#A89B8C", "#C79A86", "#B9AFA2"]) assert.ok(css.includes(c), c);
+  // Palette du calendrier : Airbnb et Booking changés le 30/11 (maquette sejours-sources-v2, Jedy 13 h 10), autres sources inchangées.
+  const calV7 = (css.match(/\.cal-v7 \{[^}]*\}/) || [""])[0];
+  for (const c of ["--c-airbnb: #FF5A5F", "--c-booking: #003580", "--c-direct: #C9AE86", "--c-agences: #A89B8C", "--c-famille: #C79A86", "--c-autre: #B9AFA2"]) assert.ok(calV7.includes(c), c);
   assert.match(css, /\.cal-v7 \.stay \.bar \{[^}]*height: 8px/);
 });
 

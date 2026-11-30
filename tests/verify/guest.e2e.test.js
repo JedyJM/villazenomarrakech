@@ -88,7 +88,7 @@ test("ménage, piscine, activités: posted, awaited, real name", async () => {
 
   await page.goto(srv.origin + "/guest/piscine.html");
   await stayReady(page);
-  await page.click("[data-clean='piscine']");
+  assert.equal(await page.getAttribute("[data-clean='piscine']", "aria-pressed"), "true", "Piscine présélectionnée (30/11)");
   await setField(page, "[name='date']", TOMORROW);
   await setField(page, "[name='time']", "09:30");
   await page.click("[data-pool-form] button[type='submit']");

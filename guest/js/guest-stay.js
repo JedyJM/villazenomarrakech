@@ -10,7 +10,13 @@
      paints at once (marked stale), the server answer replaces it. The
      cache is dropped on invalid_link / expired, never on a network error.
    - snapshot(): { id, k, state, stay, items, error, stale }
-     state: none | loading | ok | invalid | expired | error */
+     state: none | loading | ok | invalid | expired | error
+   - Short link /g/<code> (404.html or g/index.html → /guest/#g=<code>):
+     the code is read from the fragment, resolved once (action=resolve →
+     id + k, then stored like a ?stay=&k= link) and removed from the
+     address (history.replaceState). Until then id() is "" and pending()
+     is true. A refused code is a refused link (state invalid, same
+     screen). The code is never logged nor stored. */
 (function () {
   "use strict";
 
@@ -34,10 +40,23 @@
     try { return new URLSearchParams(window.location.search).get(name) || ""; } catch (e) { return ""; }
   }
 
+  // Short link code from the fragment (#g=<code>), see above.
+  var CODE_RE = /^[0-9abcdefghjkmnpqrstvwxyz]{12}$/;
+  var code = null;
+  try {
+    var hashMatch = String(window.location.hash || "").match(/^#g=([^&]*)$/);
+    if (hashMatch) code = decodeURIComponent(hashMatch[1]).replace(/^\s+|\s+$/g, "").toLowerCase();
+  } catch (e) { code = ""; }
+  function cleanUrl() {
+    try { window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search); } catch (e) {}
+  }
+
   // Resolve once: URL first (stored with its key), else storage.
-  var id = queryParam("stay");
+  var id = code === null ? queryParam("stay") : "";
   var k = "";
-  if (id) {
+  if (code !== null) {
+    // The short link wins over any stored stay (resolved below).
+  } else if (id) {
     k = queryParam("k");
     store(STAY_STORE, id);
     store(KEY_STORE, k);
@@ -47,17 +66,17 @@
   }
   store(OLD_CARD, "");
 
-  function readPack() {
+  function readPack(pid, pk) {
     try {
       var pack = JSON.parse(read(PACK_STORE) || "null");
-      return pack && pack.id === id && String(pack.k || "") === k ? pack : null;
+      return pack && pack.id === pid && String(pack.k || "") === pk ? pack : null;
     } catch (e) { return null; }
   }
-  var cached = id ? readPack() : null;
+  var cached = id ? readPack(id, k) : null;
   var snap = {
     id: id,
     k: k,
-    state: id ? "loading" : "none",
+    state: id || code !== null ? "loading" : "none",
     stay: cached ? cached.stay : null,
     items: cached ? cached.items || [] : null,
     error: null,
@@ -83,9 +102,63 @@
     store(PACK_STORE, "");
   }
 
+  // Short link: action=resolve once. A refused code (or one with a bad
+  // format, never sent) ends like a refused link; a network error keeps
+  // the code for load({ force: true }).
+  var resolving = null;
+  function refuse() {
+    forget();
+    cleanUrl();
+    code = null;
+    snap.stay = null;
+    snap.items = null;
+    snap.state = "invalid";
+    snap.error = { ok: false, kind: "invalid_link", error: "invalid_link" };
+    snap.stale = false;
+  }
+  function resolveCode(opts) {
+    if (resolving) return resolving;
+    if (!CODE_RE.test(code)) {
+      refuse();
+      emit();
+      return Promise.resolve(false);
+    }
+    if (snap.state !== "loading") {
+      snap.state = "loading";
+      snap.error = null;
+      emit();
+    }
+    resolving = api.get({ action: "resolve", c: code }, { timeout: opts.timeout || 20000, retries: opts.retries == null ? 2 : opts.retries }).then(function (result) {
+      resolving = null;
+      var data = result.ok ? result.data || {} : null;
+      if (data && data.ok && data.stay && data.k) {
+        code = null;
+        cleanUrl();
+        snap.id = String(data.stay);
+        snap.k = String(data.k);
+        store(STAY_STORE, snap.id);
+        store(KEY_STORE, snap.k);
+        var pack = readPack(snap.id, snap.k);
+        if (pack) { snap.stay = pack.stay; snap.items = pack.items || []; snap.stale = true; }
+        return true;
+      }
+      if (result.ok || result.kind === "invalid_link" || result.kind === "expired") refuse();
+      else {
+        snap.state = "error";
+        snap.error = result;
+      }
+      emit();
+      return false;
+    });
+    return resolving;
+  }
+
   // Loads the stay and its demandes (action=list). Resolves the snapshot.
   function load(opts) {
     opts = opts || {};
+    if (code !== null && !snap.id) {
+      return resolveCode(opts).then(function (ok) { return ok ? load(opts) : snapshot(); });
+    }
     if (!snap.id) return Promise.resolve(snapshot());
     if (inflight && !opts.force) return inflight;
     if (snap.state !== "ok" || opts.force) {
@@ -131,6 +204,7 @@
   window.GuestStay = {
     id: function () { return snap.id; },
     k: function () { return snap.k; },
+    pending: function () { return code !== null && !snap.id; },
     snapshot: snapshot,
     load: load,
     forget: forget,

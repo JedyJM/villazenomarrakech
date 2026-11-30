@@ -273,10 +273,36 @@
   function linkKey(stay) {
     return (stay && (stay.k || linkKeys[stay.id])) || "";
   }
-  function portalUrl(stay) {
+  /* Short link /g/<code> (30/11): the code is made by the script on demand
+     (stay-link op "code", Sheet column lien_code) and given with the key.
+     A stay without it asks once; until the answer no link is shown. An
+     older script (op unknown), a refusal or no answer: the long link
+     above, without any error. */
+  var linkCodes = {};
+  var codeState = {};
+  function linkCode(stay) {
+    return (stay && (linkCodes[stay.id] || stay.lien_code)) || "";
+  }
+  function longUrl(stay) {
     var k = linkKey(stay);
     if (!stay || !stay.id || !k) return "";
     return "https://villazenomarrakech.com/guest/?stay=" + encodeURIComponent(stay.id) + "&k=" + encodeURIComponent(k);
+  }
+  function portalUrl(stay) {
+    if (!longUrl(stay)) return "";
+    var code = linkCode(stay);
+    if (code) return "https://villazenomarrakech.com/g/" + encodeURIComponent(code);
+    return codeState[stay.id] === "long" ? longUrl(stay) : "";
+  }
+  function askCode(stay, done) {
+    if (!stay || !stay.id || !longUrl(stay) || linkCode(stay) || codeState[stay.id]) return;
+    codeState[stay.id] = "asking";
+    postScript({ action: "stay-link", test: testFlag(), token: shell.session(), id: stay.id, op: "code" }).then(function (result) {
+      var code = result && result.ok && result.data && result.data.ok ? String(result.data.code || "") : "";
+      if (/^[0-9a-z]{10,32}$/.test(code)) linkCodes[stay.id] = code;
+      else codeState[stay.id] = "long";
+      done();
+    }, function () { codeState[stay.id] = "long"; done(); });
   }
   function askKey(stay, done) {
     if (!stay || !stay.id || linkKey(stay) || askingKey[stay.id] || !shell.api) return;
@@ -299,10 +325,16 @@
     return String(nom || "").trim().split(/\s+/)[0] || "";
   }
 
+  // Message to send or copy (Jedy, 30/11): greeting, then the link alone
+  // on its own line.
+  function linkMessage(stay) {
+    var first = firstName(stay.nom);
+    return "Bonjour" + (first ? " " + first : "") + ", bienvenue à la Villa Zen'O ! Votre espace invité est prêt :\n" + portalUrl(stay);
+  }
+
   function waHref(stay) {
     var digits = String(stay.telephone || "").replace(/\D/g, "");
-    var text = "Bonjour " + firstName(stay.nom) + ", votre espace invité Villa Zen’O : " + portalUrl(stay);
-    return "https://wa.me/" + digits + "?text=" + encodeURIComponent(text);
+    return "https://wa.me/" + digits + "?text=" + encodeURIComponent(linkMessage(stay));
   }
 
   function offerNames(stay) {
@@ -650,12 +682,17 @@
   // (body.is-typing) and the field's row (with « Offert ») is scrolled inside
   // the visible window (visualViewport), above the keyboard and Safari's
   // filling bar. The bottom nav is hidden while typing (shell.js). Only
-  // reacts just after the focus or a viewport resize: a manual scroll while
-  // the keyboard is open is left alone. On blur everything goes back.
+  // reacts just after the focus or the keyboard opening (visible window
+  // shrinking by 80 px or more), never to Safari's bar folding while the page
+  // scrolls: that brought the page back up to the field (still focused after
+  // « Enregistrer », the iPhone button takes no focus) on every scroll, and
+  // the screen shook. As soon as the page is scrolled by hand the field is
+  // left alone. On blur everything goes back.
   function keepAboveKeyboard(form) {
     var vv = window.visualViewport;
     var GAP = 12;
-    var active = null, timer = 0, frame = 0, until = 0;
+    var active = null, timer = 0, frame = 0, until = 0, mine = 0;
+    var lastHeight = vv ? vv.height : window.innerHeight;
     function typing(el) {
       if (!el || !el.tagName) return false;
       if (el.tagName === "TEXTAREA") return true;
@@ -672,7 +709,7 @@
       var dy = 0;
       if (r.bottom > bottom - GAP) dy = r.bottom - (bottom - GAP);
       if (r.top - dy < top + GAP) dy = r.top - (top + GAP);
-      if (Math.abs(dy) >= 1) window.scrollBy(0, dy);
+      if (Math.abs(dy) >= 1) { mine = Date.now() + 120; window.scrollBy(0, dy); }
     }
     function soon() {
       if (!active || Date.now() > until) return;
@@ -697,12 +734,23 @@
         document.body.classList.remove("is-typing");
       }, 150);
     });
+    function resized() {
+      var height = vv ? vv.height : window.innerHeight;
+      var opened = height < lastHeight - 80;
+      lastHeight = height;
+      mine = Date.now() + 120; // the browser may scroll while it resizes
+      if (opened) watch(700);
+    }
     if (vv) {
-      vv.addEventListener("resize", function () { watch(700); });
+      vv.addEventListener("resize", resized);
       vv.addEventListener("scroll", soon);
     } else {
-      window.addEventListener("resize", function () { watch(700); });
+      window.addEventListener("resize", resized);
     }
+    // Scrolled by hand: stop following the field until the next focus.
+    window.addEventListener("scroll", function () {
+      if (Date.now() > mine) until = 0;
+    }, { passive: true });
   }
 
   function bootForm(existing) {
@@ -1126,6 +1174,10 @@
     form.addEventListener("submit", function (event) {
       event.preventDefault();
       if (pending) return;
+      // Enregistrer = done typing: the keyboard closes (on iPhone the button
+      // does not take the focus, the field would keep it).
+      var typed = document.activeElement;
+      if (typed && typed !== save && form.contains(typed) && typed.blur) typed.blur();
       readCommon();
       readPriceSafe();
       var nights = calc.nights(model.arrival, model.departure);
@@ -1315,7 +1367,8 @@
       return;
     }
     var url = portalUrl(stay);
-    if (!url) askKey(stay, bootFiche);
+    if (!longUrl(stay)) askKey(stay, bootFiche);
+    else if (!url) askCode(stay, bootFiche);
     var k = kidsOf(stay);
     var amounts = ficheAmounts(stay);
     var phone = String(stay.telephone || "").replace(/\D/g, "");
@@ -1345,6 +1398,7 @@
     var copy = root.querySelector("[data-copy]");
     var live = root.querySelector("[data-copy-live]");
     var timer = 0;
+    var message = url ? linkMessage(stay) : "";
     copy.addEventListener("click", function () {
       if (!url) return;
       var done = function () {
@@ -1354,8 +1408,8 @@
         timer = window.setTimeout(function () { copy.classList.remove("is-copied"); live.textContent = ""; }, 1500);
       };
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(url).then(done).catch(function () { fallbackCopy(url); done(); });
-      } else { fallbackCopy(url); done(); }
+        navigator.clipboard.writeText(message).then(done).catch(function () { fallbackCopy(message); done(); });
+      } else { fallbackCopy(message); done(); }
     });
   }
 
@@ -1398,7 +1452,8 @@
       root.innerHTML = '<p class="empty">Cet e-mail concerne une réservation directe.</p>';
       return;
     }
-    if (!portalUrl(stay)) askKey(stay, bootEmail);
+    if (!longUrl(stay)) askKey(stay, bootEmail);
+    else if (!portalUrl(stay)) askCode(stay, bootEmail);
     var body = emailBody(stay);
     var gmail = "https://mail.google.com/mail/?view=cm&fs=1&su="
       + encodeURIComponent("Votre séjour à la Villa Zen’O")

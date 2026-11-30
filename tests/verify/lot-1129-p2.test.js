@@ -30,12 +30,12 @@ test("Item 6 — confirmation v1b : feuille liée sur les 6 pages FR, textes de 
   assert.doesNotMatch(css, /script\.google\.com|\/exec|token/i);
 });
 
-test("Item 2 — chauffage v1 : 28 °C, total, phrase du cas sans chauffage, « À demander 48 h » gardé", () => {
+test("Item 2 — chauffage v1 : 28 °C, total, phrase du cas sans chauffage, « Merci de nous prévenir 48 h » (textes 30/11)", () => {
   const js = read("guest/js/requests.js");
   assert.match(js, /" × " \+ rate \+ "\\u00A0€ = " \+ \(days \* rate\) \+ "\\u00A0€"/);
   assert.match(js, /" · 28\\u00A0°C"/);
-  assert.ok(js.includes("Aucune prestation de chauffage"));
+  assert.ok(js.includes("Chauffage sur demande"));
   const html = read("guest/piscine.html");
-  assert.ok(html.includes("Pour porter l’eau à 28&nbsp;°C, ou la rafraîchir, il vous suffit de nous en parler.<br>À demander 48&nbsp;h à l’avance"));
+  assert.ok(html.includes("Si vous souhaitez l’eau à 28&nbsp;°C, ou plus fraîche, il vous suffit de nous en parler. Merci de nous prévenir 48&nbsp;h à l’avance."));
   assert.doesNotMatch(html, /Eau chauffée sur demande|60 €\/jour/);
 });

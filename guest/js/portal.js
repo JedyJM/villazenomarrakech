@@ -28,11 +28,12 @@ function paintVillaWhatsApp(testMode) {
   var isEn = (document.documentElement.lang || "fr").slice(0, 2) === "en";
   var message = isEn
     ? "Hello, I am a guest at Villa Zen'O and I would like to get in touch."
-    : "Bonjour, je suis un invité de la Villa Zen'O et j'aimerais vous contacter.";
+    : "Bonjour Mehdi,"; // Jedy 30/11 : texte prérempli exact, rien d'autre.
   var href = number && message ? "https://wa.me/" + number + "?text=" + encodeURIComponent(message) : "";
+  // Contacts utiles (et page expirée) : même WhatsApp de Mehdi, même texte.
   document.querySelectorAll("[data-villa-whatsapp]").forEach(function (el) {
-    if (!number) return;
-    el.href = "https://wa.me/" + number;
+    if (!href) return;
+    el.href = href;
   });
   // Contacts utiles: Mehdi's number written out (+212 661 147 610), from MEHDI_WHATSAPP.
   var shown = real.length === 12 && real.indexOf("212") === 0
@@ -221,10 +222,24 @@ window.paintVillaWhatsApp = paintVillaWhatsApp;
     if (key) setCurrent(key);
   })();
 
-  /* iPhone keyboard: while a text field is focused the bottom nav stays hidden
-     (html.is-keyboard), even when visualViewport scrolls or resizes. It comes
-     back only after blur. The focused field is scrolled above the keyboard. */
-  var nav = document.querySelector(".bottom-nav");
+  /* iPhone keyboard, one mechanism for every input / textarea / select of the
+     guest pages (fields revealed later included: focusin is caught on the
+     document). While a field is focused (html.is-keyboard):
+     - the bottom bar is hidden IN PLACE (.bottom-nav, and .app > .nav on
+       « systeme » pages, visibility hidden in shell.css): nothing moves under
+       the finger and the field stays where it was tapped;
+     - the page stays in the normal flow and the DOCUMENT scrolls: room the
+       height of the keyboard is added under the page (--kb-space,
+       html.is-kb-open) and the field is scrolled between the top of the
+       visible window and the top of the keyboard (visualViewport).
+     Never position:fixed on the shell while the keyboard is open: on iOS 26
+     Safari a fixed .app pinned on visualViewport (run 46440477044) was drawn
+     from the top of the page while its layout said otherwise, so the field
+     stayed hidden under the keyboard. Safari's own « scroll the focused field
+     into view » works on a document that scrolls (as on the admin pages).
+     It all goes back after blur. */
+  var nav = document.querySelector(".bottom-nav") || document.querySelector(".app > .nav");
+  var shell = document.querySelector(".app");
   var root = document.documentElement;
   var keyboardTimer = 0;
   var revealTimer = 0;
@@ -236,74 +251,143 @@ window.paintVillaWhatsApp = paintVillaWhatsApp;
     var type = (el.type || "text").toLowerCase();
     return ["hidden", "checkbox", "radio", "button", "submit", "reset", "file", "range", "image", "color"].indexOf(type) === -1;
   }
-  // Room under the page for the keyboard, so a low field can scroll above it.
+  // Room under the page, the height the keyboard (and Safari's bars above it)
+  // takes from the window, so the last field of a page can scroll above it.
+  // The layout height is documentElement.clientHeight (innerHeight follows
+  // the visible window on iOS).
   function keyboardSpace() {
     var view = window.visualViewport;
-    var space = view ? Math.max(0, Math.round(window.innerHeight - view.height)) : 0;
+    var space = view ? Math.max(0, Math.round(root.clientHeight - view.height)) : 0;
     root.style.setProperty("--kb-space", space + "px");
     root.classList.toggle("is-kb-open", space >= 80);
   }
   function setKeyboard(on) {
+    var was = root.classList.contains("is-keyboard");
     root.classList.toggle("is-keyboard", on);
     if (on) keyboardSpace();
     else {
       root.style.removeProperty("--kb-space");
       root.classList.remove("is-kb-open");
+      // Back in place: the page shows from its top again, as before typing.
+      // Safari may put its own offset back while the keyboard slides out (run
+      // 46483423896, iPhone 16 Piscine: scrollY 276 after the keyboard had
+      // closed, bar halfway up), so it is checked again while it closes.
+      if (was && shell) {
+        restoreUntil = Date.now() + 1500;
+        restoreTop();
+        window.setTimeout(restoreTop, 350);
+        window.setTimeout(restoreTop, 800);
+      }
     }
     if (!nav) return;
     nav.classList.toggle("is-keyboard", on);
     nav.setAttribute("aria-hidden", on ? "true" : "false");
     if (on) nav.style.transform = "";
   }
-  // Keeps the focused field between the sticky header and the top of the keyboard.
+  var restoreUntil = 0;
+  function restoreTop() {
+    if (Date.now() > restoreUntil || isTypingField(document.activeElement)) return;
+    var screen = shell && shell.querySelector(".screen");
+    if (screen && screen.scrollTop) screen.scrollTop = 0;
+    if (window.scrollY) window.scrollTo(0, 0);
+  }
+  function scroller(el) {
+    for (var p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      if (/(auto|scroll)/.test(getComputedStyle(p).overflowY) && p.scrollHeight > p.clientHeight + 1) return p;
+    }
+    return null;
+  }
+  // Keeps the focused field between the top of the visible window (or the
+  // sticky header) and the top of the keyboard: an inner scroller first if
+  // the field sits in one, then the document for what is left.
   function revealField(el) {
     if (!el || !el.getBoundingClientRect || document.activeElement !== el) return;
     var view = window.visualViewport;
-    var top = view ? view.offsetTop : 0;
+    // Top of the visible window in getBoundingClientRect coordinates. Usually
+    // offsetTop; on iOS 26 Safari scrollY already follows the visible window
+    // (scrollY = offsetTop, rects measured from it), so it is 0 there.
+    // pageTop - scrollY gives the right value in both cases.
+    var top = view ? (typeof view.pageTop === "number" ? view.pageTop - window.scrollY : view.offsetTop) : 0;
     var height = view ? view.height : window.innerHeight;
     var head = document.querySelector(".site-header");
     var headBottom = head ? Math.max(0, head.getBoundingClientRect().bottom) : 0;
     var box = el.closest(".field, .when-card, .meal-allergies, label") || el;
     var rect = box.getBoundingClientRect();
+    if (rect.height > height / 2) rect = el.getBoundingClientRect();
     var margin = 16;
     var minTop = Math.max(top, headBottom) + margin;
     var maxBottom = top + height - margin;
     var delta = 0;
     if (rect.bottom > maxBottom) delta = rect.bottom - maxBottom;
     if (rect.top - delta < minTop) delta = rect.top - minTop;
+    if (Math.abs(delta) <= 1) return;
+    var inner = scroller(el);
+    if (inner) {
+      var was = inner.scrollTop;
+      inner.scrollTop = was + delta;
+      delta -= inner.scrollTop - was;
+    }
     if (Math.abs(delta) > 1) window.scrollBy(0, delta);
   }
+  // Safari scrolls the focused field into view by itself while the keyboard
+  // slides in (run 46465677020: scrollY moves on its own). Scrolling at the
+  // same time added both moves and sent the field above the screen. So the
+  // field is checked once nothing moves any more (no window scroll, no
+  // visualViewport resize or scroll for 200 ms), in both directions, during
+  // the 2 s after the focus or after the keyboard grew.
+  var settleField = null;
+  var settleUntil = 0;
+  function settleCheck() {
+    if (!settleField) return;
+    window.clearTimeout(revealTimer);
+    revealTimer = window.setTimeout(function () {
+      var field = settleField;
+      if (Date.now() > settleUntil) settleField = null;
+      revealField(field);
+    }, 200);
+  }
+  function revealSoon(field) {
+    settleField = field;
+    settleUntil = Date.now() + 2000;
+    settleCheck();
+  }
+  window.addEventListener("scroll", function () {
+    if (settleField && Date.now() <= settleUntil) settleCheck();
+    else settleField = null;
+  }, { passive: true });
   document.addEventListener("focusin", function (event) {
     if (!isTypingField(event.target)) return;
     window.clearTimeout(keyboardTimer);
     setKeyboard(true);
-    var field = event.target;
-    window.clearTimeout(revealTimer);
-    // The keyboard animates in; check again once it has settled.
-    revealTimer = window.setTimeout(function () {
-      revealField(field);
-      revealTimer = window.setTimeout(function () { revealField(field); }, 250);
-    }, 300);
+    revealSoon(event.target);
   });
   document.addEventListener("focusout", function (event) {
     if (!isTypingField(event.target)) return;
     window.clearTimeout(keyboardTimer);
     keyboardTimer = window.setTimeout(function () {
-      if (!isTypingField(document.activeElement)) setKeyboard(false);
+      if (!isTypingField(document.activeElement)) { settleField = null; setKeyboard(false); }
     }, 150);
   });
+  // Keyboard opening or growing (the visible window shrinks): room updated and
+  // field revealed again. A scroll of the visible window (the guest moving the
+  // page while typing) only keeps the keyboard state: the page never pulls
+  // the field back against the finger.
   if (window.visualViewport) {
     var lastHeight = window.visualViewport.height;
-    window.visualViewport.addEventListener("resize", function () {
+    var follow = function (event) {
+      var view = window.visualViewport;
+      var shrank = view.height < lastHeight - 40;
+      lastHeight = view.height;
       var active = document.activeElement;
-      var shrank = window.visualViewport.height < lastHeight - 40;
-      lastHeight = window.visualViewport.height;
-      if (!isTypingField(active)) return;
+      if (!isTypingField(active)) {
+        if (event.type === "resize") restoreTop(); // keyboard closing
+        return;
+      }
       setKeyboard(true);
-      if (shrank) revealField(active);
-    });
-    window.visualViewport.addEventListener("scroll", function () {
-      if (isTypingField(document.activeElement)) setKeyboard(true);
-    });
+      if (event.type === "resize" && shrank) revealSoon(active);
+      else if (settleField && Date.now() <= settleUntil) settleCheck();
+    };
+    window.visualViewport.addEventListener("resize", follow);
+    window.visualViewport.addEventListener("scroll", follow);
   }
 })();

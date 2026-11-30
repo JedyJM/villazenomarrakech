@@ -4,9 +4,11 @@
    (lignes récurrentes préremplies avec les montants du mois précédent,
    enregistrées d'un seul bouton). « MAD » partout (jamais « DH ») ; € et
    MAD jamais additionnés (un total par devise). Villa Zen'O seulement.
-   Enregistrement groupé : les actions existantes save-depense (création
-   ou mise à jour par identifiant stable) et delete-depense, envoyées
-   l'une après l'autre ; une ligne à 0 ne crée pas d'écriture. */
+   Enregistrement groupé (30/11) : « Du mois » envoie tout le mois en UN
+   appel depenses-batch (tout ou rien, identifiants stables donc un renvoi
+   ne double rien) ; une ligne à 0 ne crée pas d'écriture. Script ancien
+   (action inconnue) : repli sur save-depense / delete-depense l'un après
+   l'autre. */
 (function () {
   "use strict";
 
@@ -331,16 +333,68 @@
     state.saving = true;
     var button = document.querySelector("[data-save-month]");
     if (button) button.disabled = true;
-    run(plan.ops, function () {
+    runBatch(batchOf(plan.ops, state.month), plan.ops, function () {
       state.saving = false;
       if (button) button.disabled = false;
     });
   }
-
-  /* Awaited writes (shared client), one after the other: back to Stats only
-     after every ok:true; otherwise the error stays on the page with
-     « Réessayer », which resumes at the write that failed. */
-  function run(ops, onFail) {
+  // Un seul envoi pour le mois : lignes à écrire + identifiants à supprimer.
+  // lot : clé du lot, gardée pour « Réessayer » (le script répond avec).
+  function batchOf(ops, month) {
+    return {
+      action: "depenses-batch",
+      lot: "lot-" + month + "-" + Date.now().toString(36),
+      depenses: ops.filter(function (op) { return op.depense; }).map(function (op) { return op.depense; }),
+      supprimer: ops.filter(function (op) { return !op.depense; }).map(function (op) { return op.id; })
+    };
+  }
+  /* Script d'avant le 30/11 : depenses-batch lui est inconnue. Il passe
+     alors par le chemin invité (invalid_link) ou répond sans la marque
+     batch:true que le nouveau script met dans chaque réponse. */
+  function oldScript(result) {
+    if (result.ok) return !(result.data && result.data.batch);
+    if (result.kind === "invalid_link") return true;
+    return result.kind === "server" && !(result.data && result.data.batch) && result.error === "refused";
+  }
+  function lineName(id) {
+    var p = parseLineId(id);
+    for (var i = 0; p && i < LINES.length; i++) if (LINES[i].key === p.key) return LINES[i].nom;
+    return "";
+  }
+  /* Un appel, attendu : « Enregistrement… », puis retour à Stats si ok:true ;
+     sinon le message reste sur la page avec « Réessayer » (même lot). */
+  function runBatch(body, ops, onFail) {
+    var note = statusNode();
+    if (note) { note.hidden = false; note.removeAttribute("data-api-error"); note.textContent = "Enregistrement…"; reveal(note); }
+    shell.api.post(body).then(function (result) {
+      if (oldScript(result)) { run(ops, onFail); return; }
+      if (result.ok) { done(); return; }
+      if (onFail) onFail();
+      if (!note) return;
+      var bad = result.data && result.data.error === "invalid" ? lineName(result.data.id) : "";
+      if (bad) {
+        note.textContent = "Vérifiez le montant : " + bad + ". Rien n’a été enregistré.";
+        reveal(note);
+        return;
+      }
+      shell.showError(note, result, function () {
+        state.saving = true;
+        var b = document.querySelector("[data-save-month]");
+        if (b) b.disabled = true;
+        runBatch(body, ops, onFail);
+      }, "save");
+      reveal(note);
+    }, function () {
+      if (onFail) onFail();
+      if (note) { shell.showError(note, { ok: false, kind: "network" }, function () { runBatch(body, ops, onFail); }, "save"); reveal(note); }
+    });
+  }
+  // Le message est sous le bouton : le ramener à l'écran (au-dessus de la
+  // barre d'onglets fixe).
+  function reveal(node) {
+    try { node.scrollIntoView({ block: "center" }); } catch (e) {}
+  }
+  function statusNode() {
     var root = document.querySelector("[data-depense]");
     var note = root && root.querySelector("[data-depense-error]");
     if (root && !note) {
@@ -350,13 +404,21 @@
       note.setAttribute("role", "status");
       root.appendChild(note);
     }
+    return note;
+  }
+  function done() {
+    if (shell.invalidate) shell.invalidate("depenses");
+    window.location.href = "stats.html?vue=depenses";
+  }
+
+  /* Awaited writes (shared client), one after the other: back to Stats only
+     after every ok:true; otherwise the error stays on the page with
+     « Réessayer », which resumes at the write that failed. */
+  function run(ops, onFail) {
+    var note = statusNode();
     var i = 0;
     function next() {
-      if (i >= ops.length) {
-        if (shell.invalidate) shell.invalidate("depenses");
-        window.location.href = "stats.html?vue=depenses";
-        return;
-      }
+      if (i >= ops.length) { done(); return; }
       if (note) { note.hidden = false; note.textContent = ops.length > 1 ? "Enregistrement… " + (i + 1) + "/" + ops.length : "Enregistrement…"; }
       shell.api.post(ops[i]).then(function (result) {
         if (result.ok) { i += 1; next(); return; }
@@ -489,7 +551,7 @@
     });
     paint();
   }
-  window.AdminDepense = { LINES: LINES, PONCT: PONCT, parseAmount: parseAmount, fmtAmount: fmtAmount, prevMonth: prevMonth, prefill: prefill, totals: totals, monthOps: monthOps, monthTitle: monthTitle, parseLineId: parseLineId };
+  window.AdminDepense = { LINES: LINES, PONCT: PONCT, parseAmount: parseAmount, fmtAmount: fmtAmount, prevMonth: prevMonth, prefill: prefill, totals: totals, monthOps: monthOps, batchOf: batchOf, oldScript: oldScript, monthTitle: monthTitle, parseLineId: parseLineId };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
 })();

@@ -81,7 +81,7 @@
 .dish .nm,.mrow .nm{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
 .dish .nm span,.mrow .nm span{font:400 14px/1.2 var(--sans)}
 .dish .nm small,.mrow .nm small{font:400 11px/1.1 var(--sans);color:var(--taupe);white-space:nowrap}
-.dish .px,.mrow .px{font:400 13px/1 var(--sans);color:var(--pise);white-space:nowrap}
+.dish .px,.mrow .px{font:400 13px/1 var(--sans);color:var(--encre);white-space:nowrap}
 .seg3{grid-template-columns:repeat(3,1fr)}
 .incl2{list-style:none;display:grid;grid-template-columns:repeat(4,1fr);row-gap:4px;margin-top:6px;flex:none}
 .incl2 li{display:flex;flex-direction:column;align-items:center;gap:1px;font:400 10.5px/1.15 var(--sans);white-space:nowrap}
@@ -122,7 +122,10 @@
 .mrow .nm small span{font:inherit;color:inherit}
 textarea.note{display:block;resize:none;padding:13px 12px 0;line-height:1.2;font-family:var(--sans)}
 @media (max-height:620px){textarea.note{padding-top:10px}}
-.form-error{margin-top:auto;padding-top:6px;font:400 12px/1.3 var(--sans);color:var(--pise);flex:none}
+.form-error{margin-top:auto;padding-top:6px;font:600 15px/1.35 var(--sans);color:#86391F;flex:none}
+/* Erreur bien visible (30/11) : champ en erreur cerné, la page défile jusqu’à lui (requests.js). */
+.field:has([aria-invalid=true]){border-color:var(--pise);box-shadow:0 0 0 2px var(--pise)}
+.picks[aria-invalid=true] .pick{border-color:var(--pise);box-shadow:0 0 0 1px var(--pise)}
 .form-error:not([hidden])+.action{margin-top:0}
 .total strong{white-space:nowrap}
 .meal-send{touch-action:manipulation}

@@ -1,10 +1,15 @@
 /* =============================================================================
-   Villa Zen'O — pop-up promo ZENO2027 (cachée)
+   Villa Zen'O — pop-up promo ZENO2027 (cachée), design « promo-C » (photo en arche)
    - Visible SEULEMENT si l'URL contient ?zeno=1, sur la home FR (/) et EN (/en/).
-   - Sans ce paramètre : ce script ne touche à rien (aucun markup, aucun style).
+   - Sans ce paramètre : ce script ne touche à rien (aucun markup, aucun style,
+     aucune police ni photo téléchargée).
    - Après ouverture, ?zeno=1 est retiré de la barre d'adresse (history.replaceState) :
      un rechargement ou un partage affiche la page normale.
-   - Le CSS est injecté par ce script, uniquement quand la pop-up s'ouvre.
+   - CSS = celui de promo-C.html (mêmes mesures, couleurs, SVG, bloc
+     @media (max-height:620px) inchangé), préfixé #zeno-promo pour ne pas fuir sur
+     le site ni subir ses styles globaux (h2, p, a, img).
+   - Polices auto-hébergées (/fonts/zeno, Cardo + Inter, OFL), déclarées seulement
+     ici ; la pop-up s'ouvre quand elles sont prêtes (ou après un court délai).
    ============================================================================= */
 (function () {
   "use strict";
@@ -20,65 +25,100 @@
   var cfg = window.VILLA_ZENO || {};
   var number = String(cfg.whatsappNumber || "212661147610").replace(/\D/g, "");
   var CODE = "ZENO2027";
+  var PHOTO = "/images/zeno-promo-petit-dejeuner.webp";
+  var FONTS = "/fonts/zeno/";
 
   var T = isEn ? {
-    title: "You found Zen'O… almost.",
-    lead: "Breakfast is on us, for your whole group.",
-    how: "Direct, Airbnb or Booking.com: just send your code to us on WhatsApp.",
+    title: "You found Zen’O… almost.",
+    sub: "Breakfast on us throughout your stay.",
+    body1: "Direct, Airbnb or Booking.com:",
+    body2: "just send your code to us on WhatsApp.",
     codeLabel: "Your code:",
-    copy: "Copy code",
-    copied: "Copied",
     cta: "Book on WhatsApp",
-    small: "Bookings made by 31/12/2026, stays from 01/01 to 28/02/2027.",
+    cond1: "Bookings made by 31/12/2026,",
+    cond2: "stays from 01/01 to 28/02/2027.",
+    alt: "Breakfast served by the pool",
     close: "Close",
+    copy: "Copy code",
+    copied: "Code copied",
     message: "Hello Villa Zen'O, I have the code ZENO2027. My dates: … Number of people: …"
   } : {
-    title: "Zen'O se cache encore…",
-    lead: "Le petit-déjeuner est offert à tout le groupe.",
-    how: "En direct, sur Airbnb ou sur Booking.com : envoyez-nous votre code sur WhatsApp.",
+    title: "Zen’O se cache encore…",
+    sub: "Le petit-déjeuner offert durant votre séjour.",
+    body1: "En direct, sur Airbnb ou sur Booking.com :",
+    body2: "envoyez-nous votre code sur WhatsApp.",
     codeLabel: "Votre code :",
-    copy: "Copier le code",
-    copied: "Copié",
     cta: "Réserver sur WhatsApp",
-    small: "Réservations jusqu'au 31/12/2026, séjours du 01/01 au 28/02/2027.",
+    cond1: "Réservations jusqu’au 31/12/2026,",
+    cond2: "séjours du 01/01 au 28/02/2027.",
+    alt: "Petit-déjeuner servi au bord de la piscine",
     close: "Fermer",
+    copy: "Copier le code",
+    copied: "Code copié",
     message: "Bonjour Villa Zen'O, j'ai le code ZENO2027. Mes dates : … Nombre de personnes : …"
   };
 
+  var P = "#zeno-promo ";
   var css = "" +
-    ".zeno-promo{width:min(96vw,460px);max-width:460px;max-height:calc(100dvh - 32px);margin:auto;padding:0;" +
-    "border:1px solid rgba(196,164,106,.45);border-radius:12px;background:var(--paper,#fffaf3);color:var(--ink,#1c1916);" +
-    "box-shadow:0 28px 80px rgba(28,25,22,.4);overflow:hidden}" +
-    ".zeno-promo::backdrop{background:rgba(25,21,18,.68);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}" +
-    ".zeno-promo-inner{position:relative;max-height:calc(100dvh - 34px);overflow-y:auto;overscroll-behavior:contain;" +
-    "padding:3.25rem clamp(1rem,4.3vw,2.2rem) 1.35rem;text-align:center;font-family:var(--sans,system-ui,sans-serif)}" +
-    ".zeno-promo-inner::before{content:\"\";display:block;position:absolute;top:22px;left:50%;width:36px;height:1px;margin:0;transform:translateX(-50%);background:var(--gold,#c4a46a)}" +
-    ".zeno-promo-close{position:absolute;top:6px;right:6px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;" +
-    "padding:0;border:0;border-radius:50%;background:transparent;color:var(--ink,#1c1916);" +
-    "font-size:1.45rem;font-weight:300;line-height:1;cursor:pointer}" +
-    ".zeno-promo-close:hover{color:var(--terracotta,#8c3f2a)}" +
-    ".zeno-promo-close:focus-visible,.zeno-promo-copy:focus-visible,.zeno-promo-cta:focus-visible{outline:2px solid var(--gold,#c4a46a);outline-offset:3px}" +
-    ".zeno-promo h2{margin:0 0 .7rem;font-family:var(--serif,serif);font-weight:500;font-size:clamp(1.55rem,6.4vw,2rem);" +
-    "line-height:1.18;color:var(--ink,#1c1916);white-space:nowrap}" +
-    ".zeno-promo h2:focus{outline:none}" +
-    ".zeno-promo p.zeno-promo-lead{text-align:center;hyphens:none}.zeno-promo-nowrap{white-space:nowrap}" +
-    ".zeno-promo-lead{margin:0 0 1rem;font-family:var(--serif,serif);font-style:italic;font-size:1.08rem;line-height:1.45;color:var(--terracotta,#8c3f2a);white-space:nowrap}" +
-    ".zeno-promo p.zeno-promo-text{margin:0 0 .5rem;font-size:.9rem;line-height:1.55;color:var(--muted,#5e554c);text-align:center;hyphens:none;text-wrap:pretty}" +
-    ".zeno-promo-code{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.45rem;margin:1.15rem 0 1.1rem;" +
-    "padding:.85rem .6rem .75rem;border:0;border-top:1px solid var(--gold,#c4a46a);border-bottom:1px solid var(--gold,#c4a46a);background:transparent}" +
-    ".zeno-promo-code-text{font-size:.8125rem;letter-spacing:.04em;color:var(--muted,#5e554c);white-space:nowrap;font-weight:400}" +
-    ".zeno-promo-code-text strong{display:block;margin:.2rem 0 0;font-family:var(--serif,serif);font-weight:500;font-size:1.42rem;" +
-    "letter-spacing:.16em;color:var(--ink,#1c1916)}" +
-    ".zeno-promo-copy{min-height:44px;min-width:10.5rem;padding:0 1.15rem;border:1px solid rgba(196,164,106,.9);border-radius:3px;background:transparent;" +
-    "color:var(--ink,#1c1916);font-family:inherit;font-size:.8125rem;font-weight:400;letter-spacing:.03em;text-transform:none;cursor:pointer}" +
-    ".zeno-promo-copy:hover{border-color:var(--ink,#1c1916)}" +
-    ".zeno-promo-cta{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;box-sizing:border-box;margin:0 0 .8rem;padding:.7rem 1.2rem;" +
-    "border-radius:3px;background:var(--terracotta,#8c3f2a);color:#fff !important;font-family:inherit;font-size:.9375rem;font-weight:400;" +
-    "letter-spacing:.03em;text-transform:none;text-decoration:none}" +
-    ".zeno-promo-cta:hover{background:var(--terracotta-dark,#6b3022)}" +
-    ".zeno-promo p.zeno-promo-small{margin:0;font-size:.75rem;line-height:1.5;color:var(--muted,#5e554c);text-align:center;text-wrap:pretty}" +
-    "@media (max-height:700px){.zeno-promo-inner{padding-bottom:1.05rem}" +
-    ".zeno-promo h2{margin-bottom:.55rem}.zeno-promo-lead{margin-bottom:.8rem}.zeno-promo-code{margin:.85rem 0 .85rem;padding:.7rem .5rem .6rem}}";
+    "@font-face{font-family:'Zeno Cardo';font-style:normal;font-weight:400;src:url(" + FONTS + "Cardo-Regular.woff2) format('woff2')}" +
+    "@font-face{font-family:'Zeno Cardo';font-style:italic;font-weight:400;src:url(" + FONTS + "Cardo-Italic.woff2) format('woff2')}" +
+    "@font-face{font-family:'Zeno Inter';font-weight:300;src:url(" + FONTS + "Inter-Light.woff2) format('woff2')}" +
+    "@font-face{font-family:'Zeno Inter';font-weight:400;src:url(" + FONTS + "Inter-Regular.woff2) format('woff2')}" +
+    "@font-face{font-family:'Zeno Inter';font-weight:500;src:url(" + FONTS + "Inter-Medium.woff2) format('woff2')}" +
+    // <dialog> = .ov of the mockup (full screen, centring, padding 16px); native UA box neutralised.
+    "#zeno-promo{--paper:#fffaf3;--ink:#1c1916;--muted:#5e554c;--terra:#8c3f2a;--gold:#b8955a;--gold-l:rgba(184,149,90,.45);--olive:#3a4538;" +
+    "--serif:'Zeno Cardo','Playfair Display',Georgia,serif;--sans:'Zeno Inter',system-ui,sans-serif;" +
+    "position:fixed;inset:0;width:auto;height:auto;max-width:none;max-height:none;margin:0;padding:16px;border:0;background:transparent;" +
+    "overflow:auto;overscroll-behavior:contain;font:400 16px/normal var(--sans);color:var(--ink);letter-spacing:normal;word-spacing:normal;" +
+    "text-transform:none;text-align:left;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;text-size-adjust:100%}" +
+    "#zeno-promo[open]{display:grid;place-items:center}" +
+    "#zeno-promo::backdrop{background:rgba(28,22,18,.55);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}" +
+    P + "*{box-sizing:border-box;margin:0;padding:0}" +
+    P + "p," + P + "h2{text-align:inherit;hyphens:none;-webkit-hyphens:none}" +
+    P + "a{color:inherit;text-decoration:none}" +
+    P + "button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}" +
+    // promo-C.html, same rules, same order.
+    P + ".x{position:absolute;top:10px;right:10px;width:36px;height:36px;display:grid;place-items:center;color:var(--muted);z-index:3}" +
+    P + ".x svg{width:18px;height:18px}" +
+    P + ".ttl{font:400 28px/1.1 var(--serif);letter-spacing:-.005em;white-space:nowrap}" +
+    P + ".sub{font:italic 400 17px/1.3 var(--serif);color:var(--terra);margin-top:8px}" +
+    P + ".body{font:300 13.5px/1.55 var(--sans);color:var(--muted);margin-top:12px}" +
+    P + ".lbl{font:400 12px/1 var(--sans);color:var(--muted);letter-spacing:.02em}" +
+    P + ".code{font:400 27px/1 var(--serif);letter-spacing:.34em;margin-right:-.34em;color:var(--ink)}" +
+    P + ".cta{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;height:50px;border-radius:999px;background:var(--terra);color:#fffaf3;font:500 14.5px/1 var(--sans);letter-spacing:.03em}" +
+    P + ".cta .wa{width:19px;height:19px}" +
+    P + ".cond{font:300 11.5px/1.55 var(--sans);color:var(--muted);margin-top:12px}" +
+    P + ".card{position:relative;width:100%;max-width:362px;background:var(--paper);border-radius:18px;padding:20px 22px 18px;text-align:center;box-shadow:0 30px 60px rgba(0,0,0,.35)}" +
+    P + ".arch{width:62%;aspect-ratio:4/4.3;margin:0 auto 16px;border-radius:999px 999px 6px 6px;overflow:hidden;outline:1px solid var(--gold-l);outline-offset:5px}" +
+    P + ".arch img{width:100%;height:100%;max-width:none;object-fit:cover;object-position:52% 60%;display:block}" +
+    P + ".x{background:rgba(255,250,243,.9);border-radius:50%;top:12px;right:12px}" +
+    P + ".line{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:16px;padding:12px 0;border-top:1px solid var(--gold-l);border-bottom:1px solid var(--gold-l)}" +
+    P + ".line .lbl{white-space:nowrap}" +
+    P + ".line .code{font-size:24px;letter-spacing:.28em;margin-right:0}" +
+    P + ".icb{width:34px;height:34px;border-radius:50%;border:1px solid var(--gold-l);display:grid;place-items:center;flex:none}" +
+    P + ".icb .cp{width:15px;height:15px;color:var(--gold)}" +
+    P + ".cta{margin-top:16px}" +
+    "@media (max-height:620px){" + P + ".card{padding:14px 18px 12px}" + P + ".arch{width:40%;margin-bottom:10px}" + P + ".ttl{font-size:25px}" +
+    P + ".sub{font-size:15.5px;margin-top:5px}" + P + ".body{font-size:12.5px;margin-top:8px}" + P + ".line{margin-top:10px;padding:8px 0}" +
+    P + ".line .code{font-size:21px}" + P + ".cta{height:46px;margin-top:10px}" + P + ".cond{margin-top:8px;font-size:11px}}" +
+    // Fit only where the mockup would overflow (EN title; FR code line at 375 px, not compact):
+    // the mockup sizes stay the maximum, the type shrinks just enough to keep 22 / 18 px side padding.
+    // --zk = title width / font-size (FR 10.62, EN 12), set per language below.
+    P + ".card{min-width:0}" +
+    P + ".ttl{font-size:min(28px,calc((min(362px,100vw - 32px) - 44px) / var(--zk)))}" +
+    P + ".line .code{font-size:min(24px,calc((min(362px,100vw - 32px) - 174px) / 7.34))}" +
+    "@media (max-height:620px){" + P + ".ttl{font-size:min(25px,calc((min(362px,100vw - 32px) - 36px) / var(--zk)))}" +
+    P + ".line .code{font-size:min(21px,calc((min(362px,100vw - 32px) - 166px) / 7.34))}}" +
+    // Invisible additions (no change to the drawing): larger tap area, keyboard focus ring, screen-reader feedback.
+    P + ".icb{position:relative}" +
+    P + ".x::after," + P + ".icb::after{content:\"\";position:absolute;inset:-5px;border-radius:50%}" +
+    P + ":focus{outline:none}" +
+    P + ".x:focus-visible," + P + ".icb:focus-visible," + P + ".cta:focus-visible{outline:2px solid var(--gold);outline-offset:2px}" +
+    P + ".sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}";
+
+  var SVG_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+  var SVG_CP = '<svg class="cp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="1.6"/><path d="M15.5 8.5V6.1a1.6 1.6 0 0 0-1.6-1.6H6.1a1.6 1.6 0 0 0-1.6 1.6v7.8a1.6 1.6 0 0 0 1.6 1.6h2.4"/></svg>';
+  var SVG_WA = '<svg class="wa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.4 19.6l1.2-3.7a8.1 8.1 0 1 1 2.9 2.7z"/><path d="M9.4 8.5c.3-.5.8-.5 1.1 0l.7 1.3c.15.3.05.6-.2.8l-.4.4c.5 1.1 1.3 1.9 2.4 2.4l.4-.4c.2-.25.5-.35.8-.2l1.3.7c.5.3.5.8 0 1.1-.6.5-1.4.8-2.2.6-2.1-.6-3.9-2.4-4.5-4.5-.2-.8.1-1.6.6-2.2z"/></svg>';
 
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -86,17 +126,13 @@
     if (text != null) n.textContent = text;
     return n;
   }
-
-  // Same characters, last phrase kept on one line (avoids a widow like « 28/02/2027. »).
-  function para(cls, text, tail) {
-    var p = el("p", cls);
-    if (tail && text.length > tail.length && text.slice(-tail.length) === tail) {
-      p.appendChild(document.createTextNode(text.slice(0, text.length - tail.length)));
-      p.appendChild(el("span", "zeno-promo-nowrap", tail));
-    } else {
-      p.textContent = text;
-    }
-    return p;
+  // Two text lines separated by a <br> (same as the mockup markup).
+  function twoLines(tag, cls, a, b) {
+    var n = el(tag, cls);
+    n.appendChild(document.createTextNode(a));
+    n.appendChild(document.createElement("br"));
+    n.appendChild(document.createTextNode(b));
+    return n;
   }
 
   function stripParam() {
@@ -132,72 +168,75 @@
     });
   }
 
-  var dialog = el("dialog", "zeno-promo");
+  var dialog = el("dialog");
   if (typeof dialog.showModal !== "function") return; // très vieux navigateur : pas de pop-up
   dialog.id = "zeno-promo";
+  dialog.className = "zeno-promo";
   dialog.setAttribute("aria-labelledby", "zeno-promo-title");
+  dialog.style.setProperty("--zk", isEn ? "12" : "10.62");
 
-  var inner = el("div", "zeno-promo-inner");
-  var close = el("button", "zeno-promo-close", "×");
+  var card = el("div", "card");
+
+  var close = el("button", "x");
   close.type = "button";
   close.setAttribute("aria-label", T.close);
+  close.innerHTML = SVG_X;
 
-  var title = el("h2", null, T.title);
+  var arch = el("div", "arch");
+  var img = el("img");
+  img.alt = T.alt;
+  img.decoding = "async";
+  img.src = PHOTO; // starts loading now, while the fonts load
+  arch.appendChild(img);
+
+  var title = el("h2", "ttl", T.title);
   title.id = "zeno-promo-title";
   // Focus lands on the title (read first by screen readers), not on the close button.
   title.tabIndex = -1;
   title.setAttribute("autofocus", "");
 
-  // Lead line: the last two words never split (same text, one nowrap span).
-  var lead = el("p", "zeno-promo-lead");
-  var cut = T.lead.lastIndexOf(" ", T.lead.lastIndexOf(" ") - 1);
-  lead.appendChild(document.createTextNode(T.lead.slice(0, cut + 1)));
-  lead.appendChild(el("span", "zeno-promo-nowrap", T.lead.slice(cut + 1)));
-
-  var codeBox = el("div", "zeno-promo-code");
-  var codeText = el("span", "zeno-promo-code-text", T.codeLabel + " ");
-  codeText.appendChild(el("strong", null, CODE));
-  var copy = el("button", "zeno-promo-copy", T.copy);
+  var line = el("div", "line");
+  line.appendChild(el("span", "lbl", T.codeLabel));
+  line.appendChild(el("strong", "code", CODE));
+  var copy = el("button", "icb");
   copy.type = "button";
-  copy.setAttribute("aria-live", "polite");
-  codeBox.appendChild(codeText);
-  codeBox.appendChild(copy);
+  copy.setAttribute("aria-label", T.copy);
+  copy.innerHTML = SVG_CP;
+  line.appendChild(copy);
 
-  var cta = el("a", "zeno-promo-cta", T.cta);
+  var cta = el("a", "cta");
   cta.href = "https://wa.me/" + number + "?text=" + encodeURIComponent(T.message);
   cta.target = "_blank";
   cta.rel = "noopener";
+  cta.innerHTML = SVG_WA;
+  cta.appendChild(document.createTextNode(T.cta));
 
-  inner.appendChild(close);
-  inner.appendChild(title);
-  inner.appendChild(lead);
-  // Forced break after « Booking.com : » / « Booking.com: »; same characters, one <br>.
-  var how = el("p", "zeno-promo-text zeno-promo-how");
-  var mark = isEn ? "Booking.com:" : "Booking.com :";
-  var at = T.how.indexOf(mark);
-  var cut = at + mark.length;
-  if (T.how.charAt(cut) === " ") cut += 1; // keep the space in the first text node
-  how.appendChild(document.createTextNode(T.how.slice(0, cut)));
-  how.appendChild(document.createElement("br"));
-  how.appendChild(document.createTextNode(T.how.slice(cut)));
-  inner.appendChild(how);
-  inner.appendChild(codeBox);
-  inner.appendChild(cta);
-  inner.appendChild(para("zeno-promo-small", T.small, isEn ? "stays from 01/01 to 28/02/2027." : "séjours du 01/01 au 28/02/2027."));
-  dialog.appendChild(inner);
+  var live = el("span", "sr");
+  live.setAttribute("aria-live", "polite");
 
-  var copyTimer = null;
+  card.appendChild(close);
+  card.appendChild(arch);
+  card.appendChild(title);
+  card.appendChild(el("p", "sub", T.sub));
+  card.appendChild(twoLines("p", "body", T.body1, T.body2));
+  card.appendChild(line);
+  card.appendChild(cta);
+  card.appendChild(twoLines("p", "cond", T.cond1, T.cond2));
+  card.appendChild(live);
+  dialog.appendChild(card);
+
+  var liveTimer = null;
   copy.addEventListener("click", function () {
     copyText(CODE).then(function () {
-      copy.textContent = T.copied;
-      clearTimeout(copyTimer);
-      copyTimer = setTimeout(function () { copy.textContent = T.copy; }, 2000);
+      live.textContent = T.copied;
+      clearTimeout(liveTimer);
+      liveTimer = setTimeout(function () { live.textContent = ""; }, 2500);
     }, function () {});
   });
   close.addEventListener("click", function () { dialog.close(); });
   dialog.addEventListener("click", function (e) { if (e.target === dialog) dialog.close(); });
   dialog.addEventListener("close", function () {
-    clearTimeout(copyTimer);
+    clearTimeout(liveTimer);
     dialog.remove();
     style.remove();
   });
@@ -205,7 +244,26 @@
   var style = el("style", null, css);
   style.id = "zeno-promo-style";
   document.head.appendChild(style);
-  document.body.appendChild(dialog);
-  dialog.showModal();
-  stripParam();
+
+  // First paint already in Cardo / Inter: wait for the five faces (short timeout).
+  var opened = false;
+  function openNow() {
+    if (opened) return;
+    opened = true;
+    document.body.appendChild(dialog);
+    dialog.showModal();
+    stripParam();
+  }
+  var waits = [];
+  try {
+    if (document.fonts && document.fonts.load) {
+      var sample = T.title + T.sub + T.body1 + T.cta + T.cond1 + CODE;
+      ["400 28px 'Zeno Cardo'", "italic 400 17px 'Zeno Cardo'", "300 13.5px 'Zeno Inter'", "400 12px 'Zeno Inter'", "500 14.5px 'Zeno Inter'"].forEach(function (f) {
+        waits.push(document.fonts.load(f, sample).catch(function () {}));
+      });
+    }
+  } catch (e) {}
+  if (!waits.length) return openNow();
+  Promise.all(waits).then(openNow, openNow);
+  setTimeout(openNow, 1500);
 })();

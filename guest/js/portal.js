@@ -269,16 +269,27 @@ window.paintVillaWhatsApp = paintVillaWhatsApp;
       root.style.removeProperty("--kb-space");
       root.classList.remove("is-kb-open");
       // Back in place: the page shows from its top again, as before typing.
+      // Safari may put its own offset back while the keyboard slides out (run
+      // 46483423896, iPhone 16 Piscine: scrollY 276 after the keyboard had
+      // closed, bar halfway up), so it is checked again while it closes.
       if (was && shell) {
-        var screen = shell.querySelector(".screen");
-        if (screen && screen.scrollTop) screen.scrollTop = 0;
-        if (window.scrollY) window.scrollTo(0, 0);
+        restoreUntil = Date.now() + 1500;
+        restoreTop();
+        window.setTimeout(restoreTop, 350);
+        window.setTimeout(restoreTop, 800);
       }
     }
     if (!nav) return;
     nav.classList.toggle("is-keyboard", on);
     nav.setAttribute("aria-hidden", on ? "true" : "false");
     if (on) nav.style.transform = "";
+  }
+  var restoreUntil = 0;
+  function restoreTop() {
+    if (Date.now() > restoreUntil || isTypingField(document.activeElement)) return;
+    var screen = shell && shell.querySelector(".screen");
+    if (screen && screen.scrollTop) screen.scrollTop = 0;
+    if (window.scrollY) window.scrollTo(0, 0);
   }
   function scroller(el) {
     for (var p = el.parentElement; p && p !== document.body; p = p.parentElement) {
@@ -368,7 +379,10 @@ window.paintVillaWhatsApp = paintVillaWhatsApp;
       var shrank = view.height < lastHeight - 40;
       lastHeight = view.height;
       var active = document.activeElement;
-      if (!isTypingField(active)) return;
+      if (!isTypingField(active)) {
+        if (event.type === "resize") restoreTop(); // keyboard closing
+        return;
+      }
       setKeyboard(true);
       if (event.type === "resize" && shrank) revealSoon(active);
       else if (settleField && Date.now() <= settleUntil) settleCheck();

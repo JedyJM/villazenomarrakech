@@ -452,6 +452,20 @@ test("D1 La Villa v2h: ten sections, one open at a time, open text above the bar
       const nav = document.querySelector(".app > .nav").getBoundingClientRect(), st = document.querySelector(".stick").getBoundingClientRect();
       return { open: document.querySelectorAll(".guide-list details[open]").length, under: Math.max(0, Math.round(last.getBoundingClientRect().bottom - nav.top)), covered: Math.max(0, Math.round(st.bottom - el.querySelector("summary").getBoundingClientRect().top - 0.5)) };
     }, id);
+    const vh = await page.evaluate(() => window.innerHeight);
+    if (r.under > 0 && id === "quotidien" && vh < 700) {
+      // Textes v3 validés le 30/11 (maquette textes-villa-v3, NOTES : « Au quotidien » 1095 px sur SE,
+      // pleine page fournie) : sur SE la section ouverte dépasse ; la fin doit s'atteindre en défilant.
+      // Même règle que tests/verify/design-1128.e2e.test.js.
+      assert.ok(r.under <= 80, id + " : dépassement limité à la maquette (" + r.under + " px)");
+      await shot(page, "D1-villa-" + id);
+      const end = await page.evaluate((id) => { const s = document.querySelector(".screen"); s.scrollTop = s.scrollHeight;
+        const last = document.querySelector(`details[data-sec="${id}"] .guide-body`).lastElementChild;
+        return Math.max(0, Math.round(last.getBoundingClientRect().bottom - document.querySelector(".app > .nav").getBoundingClientRect().top)); }, id);
+      assert.deepEqual({ open: r.open, end, covered: r.covered }, { open: 1, end: 0, covered: 0 }, id + " : fin du texte au-dessus de la barre après défilement");
+      await shot(page, "D1-villa-" + id + "-fin");
+      continue;
+    }
     assert.deepEqual(r, { open: 1, under: 0, covered: 0 }, id);
     await shot(page, "D1-villa-" + id);
   }

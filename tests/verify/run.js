@@ -4,7 +4,7 @@
 //      field model identity, Confirmer repeat open, staff WhatsApp templates;
 //   2. Vercel relay test (wa-webhook);
 //   3. browser journeys (iPhone 15 WebKit, local server, /exec mocked):
-//      guest, admin + link, cross-cutting.
+//      guest, admin + link, cross-cutting, hidden ZENO2027 pop-up (iPhone 16 / SE).
 // Env: VZ_GAS_CODE (default /workspace/sec/Code.v21.gs), VZ_SHOTS.
 "use strict";
 const { spawnSync } = require("node:child_process");
@@ -34,6 +34,7 @@ const groups = [
   ["lot 2026-11-29 (pièce 7)", ["tests/verify/lot-1129-p7.test.js", "tests/verify/lot-1129-p7.e2e.test.js"]],
   ["lot 2026-11-29 (pièce 8)", ["tests/verify/lot-1129-p8.test.js", "tests/verify/lot-1129-p8.e2e.test.js"]],
   ["lot 2026-11-29 (pièce 9)", ["tests/verify/lot-1129-p9.test.js", "tests/verify/lot-1129-p9.e2e.test.js"]],
+  ["promo ?zeno=1 (homes)", ["tests/verify/zeno-promo.e2e.test.js"]],
 ];
 let pass = 0, fail = 0;
 const rows = [];

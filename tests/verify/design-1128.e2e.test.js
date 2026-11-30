@@ -45,12 +45,20 @@ for (const [name, w, h] of [["iPhone 16", 390, 844], ["iPhone SE", 375, 667]]) {
           under: Math.max(0, Math.round(last.getBoundingClientRect().bottom - nav.top)), covered: Math.max(0, Math.round(st.bottom - sum.top - 0.5)) };
       }, id);
       assert.deepEqual(m.open, [id], id + " : une seule section ouverte");
-      assert.equal(m.under, 0, id + " : texte sous la barre");
+      if (m.under > 0 && id === "quotidien" && h < 700) {
+        // Textes v3 validés le 30/11 (maquette textes-villa-v3, NOTES : « Au quotidien » 1095 px sur SE,
+        // pleine page fournie) : sur SE la section ouverte dépasse ; la fin doit s'atteindre en défilant.
+        const end = await page.evaluate((id) => { const s = document.querySelector(".screen"); s.scrollTop = s.scrollHeight;
+          const last = document.querySelector(`details[data-sec="${id}"] .guide-body`).lastElementChild;
+          return Math.max(0, Math.round(last.getBoundingClientRect().bottom - document.querySelector(".nav").getBoundingClientRect().top)); }, id);
+        assert.equal(end, 0, id + " : fin du texte au-dessus de la barre après défilement");
+        assert.ok(m.under <= 80, id + " : dépassement limité à la maquette (" + m.under + " px)");
+      } else assert.equal(m.under, 0, id + " : texte sous la barre");
       assert.equal(m.covered, 0, id + " : titre couvert par l'en-tête");
     }
     const lines = await page.evaluate(() => [...document.querySelectorAll('details[data-sec="depart"] .depart-line, details[data-sec="depart"] .checks span')].map((p) => {
       const r = document.createRange(); r.selectNodeContents(p); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; }));
-    assert.deepEqual(lines, [2, 1, 4, 1, 1, 1, 1], "coupures de Votre départ");
+    assert.deepEqual(lines, [2, 1, 3, 1, 1, 2, 1], "coupures de Votre départ (textes v3 validés le 30/11, identiques à la maquette textes-villa-v3)");
     await page.click(".nav [data-open-contacts]");
     await page.locator("#contacts-dialog[open]").waitFor({ timeout: 5000 });
     assert.ok(await page.locator("#contacts-dialog", { hasText: "Hicham" }).isVisible());

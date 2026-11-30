@@ -81,7 +81,7 @@
 .dish .nm,.mrow .nm{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
 .dish .nm span,.mrow .nm span{font:400 14px/1.2 var(--sans)}
 .dish .nm small,.mrow .nm small{font:400 11px/1.1 var(--sans);color:var(--taupe);white-space:nowrap}
-.dish .px,.mrow .px{font:400 13px/1 var(--sans);color:var(--pise);white-space:nowrap}
+.dish .px,.mrow .px{font:400 13px/1 var(--sans);color:var(--encre);white-space:nowrap}
 .seg3{grid-template-columns:repeat(3,1fr)}
 .incl2{list-style:none;display:grid;grid-template-columns:repeat(4,1fr);row-gap:4px;margin-top:6px;flex:none}
 .incl2 li{display:flex;flex-direction:column;align-items:center;gap:1px;font:400 10.5px/1.15 var(--sans);white-space:nowrap}

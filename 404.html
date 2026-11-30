@@ -12,6 +12,12 @@
   if (!m) return;
   location.replace("/c/?r=" + encodeURIComponent(m[1]) + "&k=" + encodeURIComponent(m[2]));
 })();
+/* Short guest links /g/<code>: the portal resolves the code from the
+   fragment (never sent to a server, never in a Referer), then cleans it. */
+(function () {
+  var m = (location.pathname || "").match(/^\/g\/([0-9a-z]{1,64})\/?$/i);
+  if (m) location.replace("/guest/#g=" + m[1]);
+})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">

@@ -273,10 +273,36 @@
   function linkKey(stay) {
     return (stay && (stay.k || linkKeys[stay.id])) || "";
   }
-  function portalUrl(stay) {
+  /* Short link /g/<code> (30/11): the code is made by the script on demand
+     (stay-link op "code", Sheet column lien_code) and given with the key.
+     A stay without it asks once; until the answer no link is shown. An
+     older script (op unknown), a refusal or no answer: the long link
+     above, without any error. */
+  var linkCodes = {};
+  var codeState = {};
+  function linkCode(stay) {
+    return (stay && (linkCodes[stay.id] || stay.lien_code)) || "";
+  }
+  function longUrl(stay) {
     var k = linkKey(stay);
     if (!stay || !stay.id || !k) return "";
     return "https://villazenomarrakech.com/guest/?stay=" + encodeURIComponent(stay.id) + "&k=" + encodeURIComponent(k);
+  }
+  function portalUrl(stay) {
+    if (!longUrl(stay)) return "";
+    var code = linkCode(stay);
+    if (code) return "https://villazenomarrakech.com/g/" + encodeURIComponent(code);
+    return codeState[stay.id] === "long" ? longUrl(stay) : "";
+  }
+  function askCode(stay, done) {
+    if (!stay || !stay.id || !longUrl(stay) || linkCode(stay) || codeState[stay.id]) return;
+    codeState[stay.id] = "asking";
+    postScript({ action: "stay-link", test: testFlag(), token: shell.session(), id: stay.id, op: "code" }).then(function (result) {
+      var code = result && result.ok && result.data && result.data.ok ? String(result.data.code || "") : "";
+      if (/^[0-9a-z]{10,32}$/.test(code)) linkCodes[stay.id] = code;
+      else codeState[stay.id] = "long";
+      done();
+    }, function () { codeState[stay.id] = "long"; done(); });
   }
   function askKey(stay, done) {
     if (!stay || !stay.id || linkKey(stay) || askingKey[stay.id] || !shell.api) return;
@@ -299,10 +325,16 @@
     return String(nom || "").trim().split(/\s+/)[0] || "";
   }
 
+  // Message to send or copy (Jedy, 30/11): greeting, then the link alone
+  // on its own line.
+  function linkMessage(stay) {
+    var first = firstName(stay.nom);
+    return "Bonjour" + (first ? " " + first : "") + ", bienvenue à la Villa Zen'O ! Votre espace invité est prêt :\n" + portalUrl(stay);
+  }
+
   function waHref(stay) {
     var digits = String(stay.telephone || "").replace(/\D/g, "");
-    var text = "Bonjour " + firstName(stay.nom) + ", votre espace invité Villa Zen’O : " + portalUrl(stay);
-    return "https://wa.me/" + digits + "?text=" + encodeURIComponent(text);
+    return "https://wa.me/" + digits + "?text=" + encodeURIComponent(linkMessage(stay));
   }
 
   function offerNames(stay) {
@@ -1315,7 +1347,8 @@
       return;
     }
     var url = portalUrl(stay);
-    if (!url) askKey(stay, bootFiche);
+    if (!longUrl(stay)) askKey(stay, bootFiche);
+    else if (!url) askCode(stay, bootFiche);
     var k = kidsOf(stay);
     var amounts = ficheAmounts(stay);
     var phone = String(stay.telephone || "").replace(/\D/g, "");
@@ -1345,6 +1378,7 @@
     var copy = root.querySelector("[data-copy]");
     var live = root.querySelector("[data-copy-live]");
     var timer = 0;
+    var message = url ? linkMessage(stay) : "";
     copy.addEventListener("click", function () {
       if (!url) return;
       var done = function () {
@@ -1354,8 +1388,8 @@
         timer = window.setTimeout(function () { copy.classList.remove("is-copied"); live.textContent = ""; }, 1500);
       };
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(url).then(done).catch(function () { fallbackCopy(url); done(); });
-      } else { fallbackCopy(url); done(); }
+        navigator.clipboard.writeText(message).then(done).catch(function () { fallbackCopy(message); done(); });
+      } else { fallbackCopy(message); done(); }
     });
   }
 
@@ -1398,7 +1432,8 @@
       root.innerHTML = '<p class="empty">Cet e-mail concerne une réservation directe.</p>';
       return;
     }
-    if (!portalUrl(stay)) askKey(stay, bootEmail);
+    if (!longUrl(stay)) askKey(stay, bootEmail);
+    else if (!portalUrl(stay)) askCode(stay, bootEmail);
     var body = emailBody(stay);
     var gmail = "https://mail.google.com/mail/?view=cm&fs=1&su="
       + encodeURIComponent("Votre séjour à la Villa Zen’O")

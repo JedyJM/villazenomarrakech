@@ -51,7 +51,7 @@ test("stays.js : logique gardée (save-stay, stay-link prolong / deactivate, wa.
   assert.match(js, /"prolong"\);/);
   assert.match(js, /"deactivate"\);/);
   assert.match(js, /\{ statut: "annulée", lien_actif: false \}, "cancel"/);
-  assert.match(js, /"Bonjour " \+ firstName\(stay\.nom\) \+ ", votre espace invité Villa Zen’O : " \+ portalUrl\(stay\)/);
+  assert.match(js, /"https:\/\/wa\.me\/" \+ digits \+ "\?text=" \+ encodeURIComponent\(linkMessage\(stay\)\)/);
   assert.match(js, /target="_blank" rel="noopener">Envoyer le lien</);
   assert.match(js, /aria-label="Copier le lien"/);
   assert.match(js, /href="modifier\.html\?id=/);

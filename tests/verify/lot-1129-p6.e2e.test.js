@@ -118,7 +118,10 @@ for (const [w, h] of [[390, 844], [375, 667]]) {
       assert.equal(v.mainHref, "encaissement.html?sejour=" + b.STAY_ID);
       const text = new URL(v.wa).searchParams.get("text");
       assert.match(v.wa, /^https:\/\/wa\.me\/33600000000\?text=/);
-      assert.equal(text, "Bonjour Léa, votre espace invité Villa Zen’O : https://villazenomarrakech.com/guest/?stay=" + b.STAY_ID + "&k=" + b.key);
+      // Lien court /g/<code> et message du 30/11 (lien seul sur sa ligne).
+      const code = b.stayRow(b.STAY_ID).lien_code;
+      assert.match(code, /^[0-9abcdefghjkmnpqrstvwxyz]{12}$/);
+      assert.equal(text, "Bonjour Léa, bienvenue à la Villa Zen'O ! Votre espace invité est prêt :\nhttps://villazenomarrakech.com/g/" + code);
       assert.deepEqual([v.target, v.rel], ["_blank", "noopener"]);
       assert.equal(v.edit, "modifier.html?id=" + b.STAY_ID);
       assert.equal(v.copy, "Copier le lien");
@@ -129,10 +132,12 @@ for (const [w, h] of [[390, 844], [375, 667]]) {
       assert.ok(v.scroll <= 0, "fiche sans défilement (" + v.scroll + " px)");
       assert.ok(v.hscroll <= 0);
       assert.deepEqual(v.lines, []);
-      // Copier : l'URL du portail seulement ; coche palmeraie + « Copié » annoncé, puis retour au picto.
+      // Copier : le même message que l'envoi ; coche palmeraie + « Copié » annoncé, puis retour au picto.
+      await A.page.evaluate(() => { navigator.clipboard.writeText = (t) => { window.__copied = t; return Promise.resolve(); }; });
       await A.page.click("[data-copy]");
       await A.page.locator("[data-copy].is-copied").waitFor({ timeout: 3000 });
       assert.equal(await A.page.locator("[data-copy-live]").textContent(), "Copié");
+      assert.equal(await A.page.evaluate(() => window.__copied), text);
       await A.page.waitForFunction(() => !document.querySelector("[data-copy]").classList.contains("is-copied"), null, { timeout: 4000 });
       await shot(A.page, "p6-fiche-" + w + ".png");
       assert.deepEqual(A.wa, [], "rien n'est ouvert ni envoyé tant qu'on n'appuie pas");

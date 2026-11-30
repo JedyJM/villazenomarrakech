@@ -212,7 +212,7 @@
      message + « Réessayer » (reloads the stay). No link: allowed. */
   function stayReady(node) {
     var gs = window.GuestStay;
-    if (!gs || !gs.id()) return true;
+    if (!gs || (!gs.id() && !(gs.pending && gs.pending()))) return true;
     var snap = gs.snapshot();
     if (snap.stay && window.VZFields.guestName(snap.stay)) return true;
     if (!node) return false;
@@ -2421,7 +2421,7 @@
   /* { items, stay, error } from the shared stay context (one action=list
      per page). error: invalid_link | expired | network kinds. */
   function listDemandes() {
-    if (!window.GuestStay || !stayId()) return Promise.resolve({ items: [], stay: null });
+    if (!window.GuestStay || (!stayId() && !(window.GuestStay.pending && window.GuestStay.pending()))) return Promise.resolve({ items: [], stay: null });
     return window.GuestStay.load().then(function (snap) {
       if (snap.state === "ok") return { items: snap.items || [], stay: snap.stay };
       return { items: snap.items || [], stay: snap.stay, error: snap.error ? snap.error.kind : snap.state };
@@ -2562,7 +2562,7 @@
     try { demo = new URLSearchParams(window.location.search).get("demo") || ""; } catch (e2) {}
     if (demo) { run(stayAccess(null)); return; }
     var gs = window.GuestStay;
-    if (!gs || !gs.id()) return;
+    if (!gs || (!gs.id() && !(gs.pending && gs.pending()))) return;
     gs.onChange(paintWelcomeState);
     paintWelcomeState(gs.snapshot());
     gs.load().then(function (snap) {

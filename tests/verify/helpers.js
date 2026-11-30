@@ -12,13 +12,17 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "application/javascr
 const SHOTS = process.env.VZ_SHOTS || (fs.existsSync("/workspace/shots") ? "/workspace/shots/bugfix" : path.join(__dirname, "out"));
 fs.mkdirSync(SHOTS, { recursive: true });
 
-// mode "vercel": /c/:code -> /c/index.html. mode "pages": unknown path -> 404.html (status 404).
+// mode "vercel": the rewrites of vercel.json (/c/:code -> /c/index.html,
+// /g/:code -> /g/index.html). mode "pages": unknown path -> 404.html (status 404).
+const REWRITES = (JSON.parse(fs.readFileSync(path.join(ROOT, "vercel.json"), "utf8")).rewrites || []).map((r) => ({
+  re: new RegExp("^" + r.source.replace(/:[a-z]+/gi, "[^/]+") + "$"), to: r.destination,
+}));
 function startServer(mode) {
   return new Promise((resolve) => {
     const server = http.createServer((req, res) => {
       const url = new URL(req.url, "http://x");
       let p = decodeURIComponent(url.pathname);
-      if (mode !== "pages" && /^\/c\/[^/]+$/.test(p)) p = "/c/index.html";
+      if (mode !== "pages") for (const r of REWRITES) if (r.re.test(p)) { p = r.to; break; }
       let file = path.join(ROOT, p);
       if (!file.startsWith(ROOT)) { res.writeHead(403); return res.end(); }
       if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, "index.html");

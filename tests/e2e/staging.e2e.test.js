@@ -1257,8 +1257,10 @@ test("E5 Fiche séjour v2: Envoyer le lien (wa.me construit, rien envoyé), Copi
   const u = new URL(href);
   assert.equal(u.origin + u.pathname, "https://wa.me/33600000011");
   const text = u.searchParams.get("text");
-  assert.match(text, /^Bonjour .+, votre espace invité Villa Zen’O : https:\/\/\S+\/guest\/\?stay=[^&\s]+&k=[0-9a-f]{16}$/);
-  assert.ok(text.includes("stay=" + encodeURIComponent(s.id)) || text.includes("stay=" + s.id));
+  // Message du 30/11 : lien seul sur sa ligne ; lien court /g/<code> quand
+  // le script connaît les codes, sinon le lien long (script plus ancien).
+  assert.match(text, /^Bonjour( \S+)?, bienvenue à la Villa Zen'O ! Votre espace invité est prêt :\nhttps:\/\/\S+\/(g\/[0-9abcdefghjkmnpqrstvwxyz]{12}|guest\/\?stay=[^&\s]+&k=[0-9a-f]{16})$/);
+  if (/\/guest\/\?/.test(text)) assert.ok(text.includes("stay=" + encodeURIComponent(s.id)) || text.includes("stay=" + s.id));
   assert.equal(await page.locator("[data-wa]").getAttribute("target"), "_blank");
   assert.equal(A.wa.length, waBefore, "rien ouvert ni envoyé tant qu'on n'appuie pas");
   await page.click("[data-copy]");

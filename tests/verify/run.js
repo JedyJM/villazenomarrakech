@@ -35,6 +35,11 @@ const groups = [
   ["lot 2026-11-29 (pièce 8)", ["tests/verify/lot-1129-p8.test.js", "tests/verify/lot-1129-p8.e2e.test.js"]],
   ["lot 2026-11-29 (pièce 9)", ["tests/verify/lot-1129-p9.test.js", "tests/verify/lot-1129-p9.e2e.test.js"]],
   ["correctifs 2026-11-30 (pièce 2)", ["tests/verify/lot-1130-p2.test.js", "tests/verify/lot-1130-p2.e2e.test.js"]],
+  ["correctifs 2026-11-30 (pièce 1)", ["tests/verify/wa-ar.test.js"]],
+  ["correctifs 2026-11-30 (pièce 3)", ["tests/verify/lot-1130-p3.test.js", "tests/verify/lot-1130-p3.e2e.test.js"]],
+  ["correctifs 2026-11-30 (pièce 4)", ["tests/verify/lot-1130-p4.test.js", "tests/verify/lot-1130-p4.e2e.test.js"]],
+  ["correctifs 2026-11-30 (pièce 5)", ["tests/verify/lot-1130-p5.e2e.test.js"]],
+  ["correctifs 2026-11-30 (pièce 8)", ["tests/verify/lot-1130-p8.e2e.test.js"]],
 ];
 let pass = 0, fail = 0;
 const rows = [];

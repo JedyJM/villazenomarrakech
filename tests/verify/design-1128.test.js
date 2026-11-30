@@ -39,21 +39,21 @@ test("La Villa v2h : en-tête, dix sections dans l'ordre, pictos copiés tels qu
   assert.doesNotMatch(html, /<details[^>]* open/, "liste fermée au chargement");
 });
 
-test("La Villa v2h : textes clés mot pour mot, montants validés, pas de Wi-Fi ni de toilettes", () => {
+test("La Villa (textes v3 validés le 30/11, maquette textes-villa-v3) : textes clés mot pour mot, montants validés, pas de Wi-Fi ni de toilettes", () => {
   const html = read("guest/villa.html");
   const t = strip(html);
   for (const s of [
-    "Arrivée à partir de 15" + NB + "h.", "Chaque jour, de 9" + NB + "h 30 à 17" + NB + "h.", "Sécurité 24" + NB + "h/24",
-    "Service : 9" + NB + "h–12" + NB + "h, 12" + NB + "h–16" + NB + "h et 19" + NB + "h–21" + NB + "h.",
-    "Courses : 100" + NB + "MAD par livraison. Nous ne livrons pas d’alcool.",
+    "Arrivéedès 15" + NB + "h", "Départavant 11" + NB + "h", "Chaque jour, de" + NB + "9" + NB + "h" + NB + "30" + NB + "à" + NB + "17" + NB + "h, pour le ménage de la villa et la préparation de vos repas.", "Sécurité 24" + NB + "h/24",
+    "Petit-déjeuner 7" + NB + "h" + NB + "–" + NB + "11" + NB + "h" + NB + "30", "Déjeuner 12" + NB + "h" + NB + "–" + NB + "15" + NB + "h" + NB + "30", "Dîner 19" + NB + "h" + NB + "–" + NB + "21" + NB + "h",
+    "Pour les courses, une livraison est à 100" + NB + "MAD. Nous ne livrons pas d’alcool.",
     "une participation de 50" + NB + "€ vous serait demandée.", "une participation de 120" + NB + "€ vous sera alors demandée.",
-    "Seules les personnes enregistrées à la réservation sont autorisées à accéder à la villa. Les visiteurs extérieurs non prévus ne sont pas autorisés, sauf accord du propriétaire.",
-    "adressez-vous à l’équipe, ou à Mehdi ou Jalil.",
+    "Seules les personnes inscrites à la réservation peuvent accéder à la villa. Toute visite imprévue est soumise à l’accord du propriétaire.",
+    "adressez-vous à l’équipe, à Mehdi ou à Jalil.",
     "Nous espérons que vous aurez passé un\nmerveilleux" + NB + "séjour.", "Le départ est prévu à 11" + NB + "h.",
-    "Un départ tardif est possible\nuniquement après" + NB + "confirmation,\nselon le calendrier\net les prochaines" + NB + "arrivées.",
-    "Avant de quitter la maison", "Convenez de l’heure avec l’équipe.", "Rendez clés et badges.", "Vérifiez affaires, chargeurs, coffre.", "Réglez les prestations en plus.",
+    "Un départ tardif est possible uniquement après" + NB + "confirmation, selon le calendrier et les prochaines" + NB + "arrivées.",
+    "Avant de quitter la maison", "Convenez de l’heure avec l’équipe.", "Rendez clés et badges.", "Vérifiez vos affaires, vos chargeurs et le coffre.", "Réglez les services pris en plus.",
   ]) assert.ok(t.includes(s), "texte : " + s);
-  assert.match(html, /<b>Entre minuit et 8 h : pas de musique forte ni de fête\.<\/b>/);
+  assert.match(html, /<p><b>Entre minuit et 8\u00A0h, pas de musique forte ni de fête\.<\/b><\/p>/);
   assert.match(html, /<p class="closing">Merci de nous aider à préserver la tranquillité de la villa et de son environnement\.<\/p>/);
   assert.deepEqual([...html.matchAll(/<div class="part"><h3 data-one>([^<]+)<\/h3>/g)].map((m) => m[1]), ["Rideaux", "Assises", "Climatisation", "Décoration", "Salles d’eau"]);
   assert.equal((html.match(/<span data-check data-one>/g) || []).length, 4);
@@ -328,9 +328,9 @@ test("Piscine & jacuzzi (maquettes piscine / piscine-sans-chauffage) : titre, ca
   for (const f of ["zeno.css", "zeno-services.css", "zeno-barre.css", "zeno-pages.css", "piscine.css", "shell.css"]) assert.ok(html.includes('href="systeme/' + f + "?v="), f);
   const pic = (f, cls) => read("guest/systeme/pictos/plume/" + f + ".svg").trim().replace("<svg ", '<svg class="' + cls + '" aria-hidden="true" ');
   assert.match(html, /<h1 class="page-title">Piscine &amp; jacuzzi<\/h1>/);
-  assert.ok(html.includes("Demander l’entretien, sans frais"));
+  assert.ok(html.includes("Demander l’entretien de la piscine"));
   // Carte chauffage v1 (piscine-chauffage-v1, 29/11 11:06) : état sans chauffage par défaut, peint par requests.js.
-  assert.ok(html.includes('<div class="card heat gap heating hv hv-none" data-service-extra data-heating>' + pic("accueil-piscine", "plume-h") + '<div class="hv-body"><strong data-heating-title>Aucune prestation de chauffage</strong><ul data-heating-list hidden></ul></div><p class="hv-p" data-heating-empty>Pour porter l’eau à 28&nbsp;°C, ou la rafraîchir, il vous suffit de nous en parler.<br>À demander 48&nbsp;h à l’avance</p></div>'));
+  assert.ok(html.includes('<div class="card heat gap heating hv hv-none" data-service-extra data-heating>' + pic("accueil-piscine", "plume-h") + '<div class="hv-body"><strong data-heating-title>Chauffage sur demande</strong><ul data-heating-list hidden></ul></div><p class="hv-p" data-heating-empty>Si vous souhaitez l’eau à 28&nbsp;°C, ou plus fraîche, il vous suffit de nous en parler. Merci de nous prévenir 48&nbsp;h à l’avance.</p></div>'));
   const picks = [...html.matchAll(/<button type="button" class="pick" data-clean="([a-z]+)" data-label="([^"]+)" aria-pressed="false"><span class="ok">[\s\S]*?<\/span>(<svg class="plume-p"[\s\S]*?<\/svg>)([^<]+)<\/button>/g)];
   assert.deepEqual(picks.map((m) => [m[1], m[2], m[4]]), [["piscine", "Piscine", "Piscine"], ["jacuzzi", "Jacuzzi", "Jacuzzi"], ["jardin", "Jardin", "Jardin"]]);
   picks.forEach((m, i) => assert.equal(m[3], pic(["accueil-piscine", "piscine-jacuzzi", "piscine-jardin"][i], "plume-p")));

@@ -87,3 +87,40 @@
   .guide-body:has(.depart-line) .checks{gap:7px}
   .guide-body .depart-line,.guide-body .depart-sub{line-height:1.4}
 }
+
+/* ── La Villa v3 (validée par Jedy le 30/11/2026, maquette textes-villa-v3, commit 7552e87) ──
+   Règles reprises telles quelles de la maquette : la-villa-checks-wrap.css puis la-villa-v3.css. */
+/* Exception unique v1 : les nouvelles lignes de checklist doivent pouvoir revenir à la ligne sur SE, sans déborder. */
+.checks li span{white-space:normal}
+/* La Villa v3 — feuille des pages v3 = la-villa-v2.css à l’identique + ajouts v3 (en fin de fichier).
+   Base v2 — feuille propre aux pages v2 (la-villa.css inchangée).
+   1. Cartes Arrivée / Départ : valeurs exactes de l’ancienne maquette Bienvenue
+      (JedyJM/villazeno-ios-check, site/zeno.css l. 147–150), « .g-body » devenu « .guide-body ».
+      Seule adaptation : margin-bottom 8px → 0, car .guide-body est déjà un flex column avec gap
+      (la source espaçait ses paragraphes par p+p) ; l’espace sous les cartes = l’espace entre paragraphes. */
+.guide-body .facts{display:flex;gap:8px;margin-bottom:0}
+.guide-body .facts div{flex:1;border:1px solid var(--sable);border-radius:var(--r);padding:7px 10px;background:var(--lin)}
+.guide-body .facts small{display:block;font:500 9.5px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--taupe);margin-bottom:4px}
+.guide-body .facts strong{font:400 18px/1 var(--serif);color:var(--encre)}
+@media (max-height:620px){
+  .guide-body .facts div{padding:5px 9px}
+  .guide-body .facts strong{font-size:15px}
+  .guide-body .facts small{margin-bottom:2px}
+}
+/* 6. Horaires de repas (libellés et plages de Restauration) : une ligne par repas,
+   typographie du guide ; libellé en intitulé 500 ; la plage horaire ne se coupe jamais. */
+.guide-body .meal b{font-weight:500}
+.guide-body .meal .plage{white-space:nowrap}
+/* 2–3. Assises et Décoration passent à deux paragraphes dans un .part, qui n’est pas en flex :
+   écart entre paragraphes = gap de .guide-body (8px ; 6px sous max-height 700px), même rythme partout. */
+.guide-body .part p+p{margin-top:8px}
+@media (max-height:700px){.guide-body .part p+p{margin-top:6px}}
+/* Composés à trait d’union qui se coupaient en fin de ligne (mesuré) : insécables. Seul cas : « signalez-le-nous » (Décoration). */
+.guide-body .nw{white-space:nowrap}
+/* ── Ajouts v3 (30/11/2026) ──
+   1. Cartes Arrivée / Départ : le bloc s’arrête sur la fin de la plus longue ligne du texte en drapeau
+      (« Si vos horaires de vol sont différents, » = 237,92 px, mesurée par Range.getClientRects, identique
+      en 393×852 et 375×667). max-width identique aux deux tailles ; .guide-body (flex column, stretch) garde
+      le bloc calé à gauche (bord gauche = bord du texte). Cartes égales (flex:1), gap 8px inchangé : 2 × 115px.
+   Points 2 et 3 : réutilisent le gap de .guide-body, .guide-body .part p+p et .guide-body .nw (v2). */
+.guide-body .facts{max-width:238px}

@@ -28,11 +28,12 @@ function paintVillaWhatsApp(testMode) {
   var isEn = (document.documentElement.lang || "fr").slice(0, 2) === "en";
   var message = isEn
     ? "Hello, I am a guest at Villa Zen'O and I would like to get in touch."
-    : "Bonjour, je suis un invité de la Villa Zen'O et j'aimerais vous contacter.";
+    : "Bonjour Mehdi,"; // Jedy 30/11 : texte prérempli exact, rien d'autre.
   var href = number && message ? "https://wa.me/" + number + "?text=" + encodeURIComponent(message) : "";
+  // Contacts utiles (et page expirée) : même WhatsApp de Mehdi, même texte.
   document.querySelectorAll("[data-villa-whatsapp]").forEach(function (el) {
-    if (!number) return;
-    el.href = "https://wa.me/" + number;
+    if (!href) return;
+    el.href = href;
   });
   // Contacts utiles: Mehdi's number written out (+212 661 147 610), from MEHDI_WHATSAPP.
   var shown = real.length === 12 && real.indexOf("212") === 0

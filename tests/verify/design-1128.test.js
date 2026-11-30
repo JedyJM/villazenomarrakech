@@ -150,7 +150,7 @@ test("Loisirs v3d : huit cartes dans l'ordre, textes mot pour mot, pictos copié
   noSecret("guest/loisirs.html", html.replace(/<svg[\s\S]*?<\/svg>/g, ""));
 });
 
-test("Nos adresses v3b : sept sections, « Rester connecté », un seul bouton chauffeur, huit liens inchangés", () => {
+test("Nos adresses v3b : sept sections, « Rester connecté », un seul bouton chauffeur, huit liens inchangés + quatre ajoutés (30/11)", () => {
   const html = read("guest/marrakech.html");
   const t = strip(html);
   assert.match(html, /<title>Découvrir Marrakech \| Villa Zen’O<\/title>/);
@@ -172,8 +172,12 @@ test("Nos adresses v3b : sept sections, « Rester connecté », un seul bouton c
   const links = [...html.matchAll(/<a class="chip" href="([^"]+)" target="_blank" rel="noopener noreferrer"><span data-one>([^<]+)<\/span>/g)].map((m) => [m[2], m[1]]);
   assert.deepEqual(links, [["Billets uniquement en ligne", "https://www.jardinmajorelle.com/"], ["Le Jardin", "https://lejardinmarrakech.com/"], ["Nomad", "https://nomadmarrakech.com/"],
     ["BÔ ZIN", "https://bo-zin.com/"], ["Dar Soukkar", "https://www.darsoukkar.com/"], ["Safran by Koya", "https://safranmarrakech.com/"],
-    ["Comptoir Darna", "https://www.comptoirmarrakech.com/"], ["M" + NB + "Avenue", "https://m-avenue.ma/"]]);
-  assert.equal((html.match(/<a [^>]*target="_blank"/g) || []).length, 8);
+    ["Comptoir Darna", "https://www.comptoirmarrakech.com/"],
+    // Dîner et spectacle, ajouts du 30/11 (même format, sans image).
+    ["Epicurien", "https://www.essaadi.com/restaurants-marrakech/restaurants-nuit/epicurien/"], ["Villa Aaron", "https://www.instagram.com/villa_aaron_marrakech/"],
+    ["SABO", "https://www.instagram.com/sabomarrakech/"], ["Farmers", "https://www.instagram.com/farmersmarrakech/"],
+    ["M" + NB + "Avenue", "https://m-avenue.ma/"]]);
+  assert.equal((html.match(/<a [^>]*target="_blank"/g) || []).length, 12);
   for (const s of [
     "À la sortie de l’aéroport, prenez une puce 4G" + NB + ": elle vous est offerte, et vous pourrez appeler et utiliser internet pendant tout votre séjour.",
     "Pour le meilleur taux, rendez-vous à l’Hôtel Ali, et pensez à toujours demander un reçu.",

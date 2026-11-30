@@ -25,7 +25,7 @@ function setup(opts) {
   const post = (body, token) => JSON.parse(c.doPost({ postData: { contents: JSON.stringify(Object.assign({ token: token === undefined ? b.GOOGLE_TOKEN : token }, body)) } }).text);
   const get = (params) => JSON.parse(c.doGet({ parameter: params }).text);
   const code = (id, op) => post({ action: "stay-link", id, op: op || "code" });
-  const resolve = (value) => get({ action: "resolve", c: value });
+  const resolve = (value) => get({ action: "resolve", code: value });
   // Réponse actuelle d'un lien ?stay=&k= avec une mauvaise clé.
   const wrongKey = () => get({ action: "list", stay: b.STAY_ID, k: "0000000000000000" });
   const setCell = (id, header, value) => {
@@ -101,6 +101,8 @@ test("resolve OK : id + clé k existante, rien d'autre ; majuscules acceptées ;
   assert.deepEqual(r, { ok: true, stay: s.b.STAY_ID, k: s.b.key });
   assert.deepEqual(Object.keys(r).sort(), ["k", "ok", "stay"]);
   assert.deepEqual(s.resolve(" " + v.toUpperCase() + " "), r);
+  // Repli : un ancien client qui envoie encore c= (refusé par Google en ligne, lu par le script).
+  assert.deepEqual(s.get({ action: "resolve", c: v }), r);
   // La clé renvoyée ouvre le séjour comme un lien ?stay=&k= (inchangé).
   const list = s.get({ action: "list", stay: r.stay, k: r.k });
   assert.equal(list.ok, true);

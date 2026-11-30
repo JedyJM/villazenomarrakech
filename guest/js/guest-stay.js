@@ -128,7 +128,7 @@
       snap.error = null;
       emit();
     }
-    resolving = api.get({ action: "resolve", c: code }, { timeout: opts.timeout || 20000, retries: opts.retries == null ? 2 : opts.retries }).then(function (result) {
+    resolving = api.get({ action: "resolve", code: code }, { timeout: opts.timeout || 20000, retries: opts.retries == null ? 2 : opts.retries }).then(function (result) {
       resolving = null;
       var data = result.ok ? result.data || {} : null;
       if (data && data.ok && data.stay && data.k) {

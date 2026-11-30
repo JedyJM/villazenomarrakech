@@ -79,7 +79,8 @@ for (const mode of ["pages", "vercel"]) {
       // Le code ne part que vers action=resolve, une seule fois ; rien d'autre ne le voit.
       const resolves = b.log.filter((e) => e.action === "resolve");
       assert.equal(resolves.length, 1);
-      assert.equal(resolves[0].params.c, code);
+      assert.equal(resolves[0].params.code, code, "le code part dans code= (c et sid sont réservés par Google)");
+      assert.deepEqual(b.log.filter((e) => e.reserved), [], "aucune requête refusée par Google (c / sid)");
       assert.deepEqual(b.log.filter((e) => e.action === "list").map((e) => e.params.stay), [b.STAY_ID]);
       assert.equal(await P.page.evaluate((c) => JSON.stringify(localStorage) + JSON.stringify(sessionStorage) + location.href + JSON.stringify(history.state), code).then((t) => t.includes(code)), false);
       assert.ok(!logs.join("\n").includes(code), "aucune journalisation du code");
@@ -128,7 +129,7 @@ for (const mode of ["pages", "vercel"]) {
         assert.deepEqual(G.errors, []);
       } finally { await G.ctx.close(); }
     }
-    assert.equal(b.log.filter((e) => e.action === "resolve" && e.params.c === "abc").length, 0, "format refusé sans appel");
+    assert.equal(b.log.filter((e) => e.action === "resolve" && e.params.code === "abc").length, 0, "format refusé sans appel");
     // Séjour désactivé : le code (valide) ne l'ouvre plus.
     b.box.ctx.doPost({ postData: { contents: JSON.stringify({ action: "stay-link", token: b.GOOGLE_TOKEN, id: b.STAY_ID, op: "deactivate" }) } });
     const D = await phone(srv.origin, b);

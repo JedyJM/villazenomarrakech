@@ -38,7 +38,10 @@
 .guests .edit::after{content:"";position:absolute;inset:0}
 .okc{background:none;touch-action:manipulation}
 .addnote{background:none;border:0;touch-action:manipulation}
-.form-error{padding:0 0 6px;font:400 12px/1.3 var(--sans);color:var(--pise);flex:none}
+.form-error{padding:0 0 6px;font:600 15px/1.35 var(--sans);color:#86391F;flex:none}
+/* Erreur bien visible (30/11) : champ en erreur cerné, la page défile jusqu’à lui (requests.js). */
+.field:has([aria-invalid=true]){border-color:var(--pise);box-shadow:0 0 0 2px var(--pise)}
+.picks[aria-invalid=true] .pick{border-color:var(--pise);box-shadow:0 0 0 1px var(--pise)}
 .hint[data-vehicle-prompt]{margin-top:4px}
 /* Séjour terminé (requests.js) : la carte remplace le formulaire. */
 body.is-stay-closed [data-request-page] form{display:none!important}

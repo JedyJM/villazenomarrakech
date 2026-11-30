@@ -689,7 +689,8 @@ test("G11 pool, jacuzzi, garden maintenance (no charge)", async () => {
   await chain(G, A, "G11", {
     page: "piscine.html", service: "piscine", staff: true,
     send: async (page) => {
-      await page.click("[data-clean='piscine']");
+      // « Piscine » est présélectionnée (30/11) : on ne la touche pas.
+      assert.equal(await page.getAttribute("[data-clean='piscine']", "aria-pressed"), "true");
       await setField(page, "[name='date']", D(11));
       await setField(page, "[name='time']", "09:30");
       await page.click("[data-pool-form] button[type='submit']");

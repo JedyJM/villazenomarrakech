@@ -114,7 +114,7 @@ const FORMS = {
   experiences: { file: "activites.html", service: "Expériences", picto: "experiences", total: true, labels: ["Type", "Date", "Heure", "Personnes", "Total"],
     fill: async (p) => { await p.locator("input[name='activity'][value='quad']").check({ force: true }); await p.click("[data-count='quad1'][data-dir='1']"); await H.setField(p, "[name='date']", D2()); await H.setField(p, "[name='time']", "14:30"); await p.click("[data-activity-form] button[type='submit']"); } },
   piscine: { file: "piscine.html", service: "Piscine & jacuzzi", picto: "piscine", total: false, labels: ["Type", "Détail", "Date", "Heure"],
-    fill: async (p) => { await p.click("[data-clean='piscine']"); await p.click("[data-clean='jacuzzi']"); await H.setField(p, "[name='date']", D1()); await H.setField(p, "[name='time']", "10:00"); await p.click("[data-pool-form] button[type='submit']"); } },
+    fill: async (p) => { await p.click("[data-clean='jacuzzi']"); /* « Piscine » déjà présélectionnée (30/11) */ await H.setField(p, "[name='date']", D1()); await H.setField(p, "[name='time']", "10:00"); await p.click("[data-pool-form] button[type='submit']"); } },
   menage: { file: "menage.html", service: "Services", picto: "services", total: false, labels: ["Type", "Périmètre", "Date", "Heure"],
     fill: async (p) => { await p.locator("input[name='scope']").first().check({ force: true }); await H.setField(p, "[name='date']", D1()); await H.setField(p, "[name='time']", "11:00"); await p.click("[data-menage-form] button[type='submit']"); } },
 };

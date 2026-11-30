@@ -511,7 +511,8 @@ for (const [name, w, h] of [["iPhone 16", 390, 844], ["iPhone SE", 375, 667], ["
     assert.equal(await page.locator("[data-heating-title]").innerText(), "Aucune prestation de chauffage");
     assert.equal(await page.locator("[data-heating-empty]").innerText(), "Pour porter l’eau à 28\u00A0°C, ou la rafraîchir, il vous suffit de nous en parler.\nÀ demander 48\u00A0h à l’avance");
     assert.equal(await page.locator("[data-heating-list]").isHidden(), true);
-    await page.click("[data-clean='piscine']"); await page.click("[data-clean='jardin']");
+    assert.deepEqual(await page.locator("[data-clean][aria-pressed='true']").evaluateAll((e) => e.map((x) => x.getAttribute("data-clean"))), ["piscine"], "Piscine présélectionnée (30/11)");
+    await page.click("[data-clean='jardin']");
     assert.deepEqual(await page.locator("[data-clean][aria-pressed='true']").evaluateAll((e) => e.map((x) => x.getAttribute("data-clean"))), ["piscine", "jardin"]);
     assert.equal(await page.locator("[data-clean='jacuzzi'] .ok").isVisible(), false);
     await page.click("[data-comment-toggle]");

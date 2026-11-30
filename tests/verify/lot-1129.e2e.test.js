@@ -20,12 +20,16 @@ async function openStay(file, opts) {
 const dates = (page) => page.$$eval("input[type='date']", (l) => l.map((i) => ({ name: i.name, min: i.min, max: i.max, value: i.value })));
 
 test("Dates : séjour en cours (arrivée hier) → ouvertes sur aujourd'hui, rien après le départ ; repas dès demain", async () => {
-  for (const f of ["massage.html", "piscine.html", "menage.html", "activites.html", "transfert.html"]) {
+  for (const f of ["massage.html", "piscine.html", "menage.html", "transfert.html"]) {
     const P = await openStay(f);
     for (const d of await dates(P.page)) assert.deepEqual(d, { name: d.name, min: H.day(0), max: H.day(7), value: H.day(0) }, f + " " + d.name);
     assert.deepEqual(P.errors, []);
     await P.ctx.close();
   }
+  // Activités : même règle de la veille que les repas (30/11).
+  const PA = await openStay("activites.html");
+  assert.deepEqual(await dates(PA.page), [{ name: "date", min: H.day(1), max: H.day(7), value: H.day(1) }]);
+  await PA.ctx.close();
   const P = await openStay("restauration.html");
   assert.deepEqual(await dates(P.page), [{ name: "date", min: H.day(1), max: H.day(7), value: H.day(1) }]);
   assert.notEqual(await P.page.locator("[data-date-shown]").innerText(), "jj/mm/aaaa", "date affichée dans le champ dessiné");

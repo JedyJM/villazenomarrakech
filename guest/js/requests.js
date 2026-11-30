@@ -255,6 +255,27 @@
     return d.getFullYear() + "-" + m + "-" + day;
   }
 
+  // Veille (Jedy 29/11, 30/11) : repas et activités se demandent pour le lendemain au plus tôt.
+  function tomorrowISO() {
+    var d = new Date();
+    d.setDate(d.getDate() + 1);
+    var m = String(d.getMonth() + 1).padStart(2, "0");
+    var day = String(d.getDate()).padStart(2, "0");
+    return d.getFullYear() + "-" + m + "-" + day;
+  }
+
+  // Heure préremplie (Jedy 30/11) : 10:00 si le champ est vide. Si le champ a
+  // des bornes (min/max) qui excluent 10:00, la première heure permise ≥ 10:00.
+  function prefillTime(input, wanted) {
+    if (!input || input.value) return;
+    var value = wanted;
+    if (input.min && value < input.min) value = input.min.slice(0, 5);
+    if (input.max && value > input.max.slice(0, 5)) return;
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
   function newId() {
     return randomBase36(8);
   }
@@ -424,6 +445,18 @@
     }
     node.hidden = false;
     node.textContent = message;
+    revealError(node);
+  }
+
+  // Erreur bien visible (Jedy 30/11) : le message est annoncé, le premier
+  // champ en erreur (aria-invalid) est mis en évidence par le CSS et la page
+  // défile jusqu’à lui ; sans champ marqué, jusqu’au message lui-même.
+  function revealError(node) {
+    node.setAttribute("role", "alert");
+    var form = node.closest ? node.closest("form") : null;
+    var bad = form ? form.querySelector("[aria-invalid='true']") : null;
+    var target = bad ? (bad.closest(".field, .picks") || bad) : node;
+    if (target.scrollIntoView) target.scrollIntoView({ block: "center" });
   }
 
   // Baby seats: a direct counter from 0 (0 = none, 3 max). The English page
@@ -1029,12 +1062,14 @@
     return el ? el.value.trim() : "";
   }
 
-  function requireWhen(form) {
-    var date = form.querySelector("[name='date']").value;
+  function requireWhen(form, lateMessage) {
+    var dateInput = form.querySelector("[name='date']");
+    var date = dateInput.value;
     var time = form.querySelector("[name='time']").value;
-    if (!date || date < todayISO()) {
+    var floor = dateInput.getAttribute("data-date-floor") || todayISO();
+    if (!date || date < floor) {
       setInvalid(form, "date", true);
-      return "Veuillez indiquer une date à venir.";
+      return date && lateMessage ? lateMessage : "Veuillez indiquer une date à venir.";
     }
     if (!time) {
       setInvalid(form, "time", true);
@@ -1481,13 +1516,6 @@
       quote.bill = text;
       return quote;
     }
-    function tomorrowISO() {
-      var d = new Date();
-      d.setDate(d.getDate() + 1);
-      var m = String(d.getMonth() + 1).padStart(2, "0");
-      var day = String(d.getDate()).padStart(2, "0");
-      return d.getFullYear() + "-" + m + "-" + day;
-    }
     form.querySelector("[name='date']").min = tomorrowISO();
     form.querySelector("[name='date']").setAttribute("data-date-floor", tomorrowISO());
     form.querySelectorAll(".care-cat").forEach(function (item) {
@@ -1691,6 +1719,7 @@
     if (menage) {
       var menageError = menage.querySelector("[data-errors]");
       bindComment(menage);
+      prefillTime(menage.querySelector("[name='time']"), "10:00");
       menage.addEventListener("submit", function (event) {
         event.preventDefault();
         clearInvalid(menage);
@@ -1744,6 +1773,9 @@
       var poolError = pool.querySelector("[data-errors]");
       var phrases = { piscine: "de la piscine", jacuzzi: "du jacuzzi", jardin: "du jardin" };
       bindComment(pool);
+      prefillTime(pool.querySelector("[name='time']"), "10:00");
+      var poolChip = pool.querySelector("[data-clean='piscine']");
+      if (poolChip && !pool.querySelector("[data-clean][aria-pressed='true']")) poolChip.setAttribute("aria-pressed", "true");
       pool.addEventListener("click", function (event) {
         var chip = event.target.closest("[data-clean]");
         if (!chip) return;
@@ -1754,6 +1786,8 @@
         clearInvalid(pool);
         var chosen = Array.prototype.slice.call(pool.querySelectorAll("[data-clean][aria-pressed='true']"));
         if (!chosen.length) {
+          var picks = pool.querySelector("[data-clean]").closest(".picks");
+          if (picks) picks.setAttribute("aria-invalid", "true");
           showError(poolError, "Veuillez choisir au moins un espace.");
           return;
         }
@@ -1801,6 +1835,9 @@
     var activity = root.querySelector("[data-activity-form]");
     if (activity) {
       var activityError = activity.querySelector("[data-errors]");
+      // Même règle de la veille que Restauration (Jedy 30/11).
+      activity.querySelector("[name='date']").min = tomorrowISO();
+      activity.querySelector("[name='date']").setAttribute("data-date-floor", tomorrowISO());
       var mixNoun = { quad: ["quad", "quads"], dromadaire: ["dromadaire", "dromadaires"] };
       bindComment(activity);
       function readCount(name, min, max) {
@@ -1892,7 +1929,7 @@
           showError(activityError, chosen.value === "quad" ? "Veuillez indiquer au moins un quad." : "Veuillez indiquer au moins un dromadaire.");
           return;
         }
-        var when = requireWhen(activity);
+        var when = requireWhen(activity, "Les activités se réservent au plus tard la veille : choisissez une date à partir de demain.");
         showError(activityError, when);
         if (when) return;
         if (!stayReady(activityError)) return;

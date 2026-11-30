@@ -1398,7 +1398,6 @@
     var copy = root.querySelector("[data-copy]");
     var live = root.querySelector("[data-copy-live]");
     var timer = 0;
-    var message = url ? linkMessage(stay) : "";
     copy.addEventListener("click", function () {
       if (!url) return;
       var done = function () {
@@ -1408,8 +1407,8 @@
         timer = window.setTimeout(function () { copy.classList.remove("is-copied"); live.textContent = ""; }, 1500);
       };
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(message).then(done).catch(function () { fallbackCopy(message); done(); });
-      } else { fallbackCopy(message); done(); }
+        navigator.clipboard.writeText(url).then(done).catch(function () { fallbackCopy(url); done(); });
+      } else { fallbackCopy(url); done(); }
     });
   }
 

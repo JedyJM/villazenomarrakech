@@ -132,12 +132,12 @@ for (const [w, h] of [[390, 844], [375, 667]]) {
       assert.ok(v.scroll <= 0, "fiche sans défilement (" + v.scroll + " px)");
       assert.ok(v.hscroll <= 0);
       assert.deepEqual(v.lines, []);
-      // Copier : le même message que l'envoi ; coche palmeraie + « Copié » annoncé, puis retour au picto.
+      // Copier : le lien court seul (jamais le message, 30/11 soir) ; coche palmeraie + « Copié » annoncé, puis retour au picto.
       await A.page.evaluate(() => { navigator.clipboard.writeText = (t) => { window.__copied = t; return Promise.resolve(); }; });
       await A.page.click("[data-copy]");
       await A.page.locator("[data-copy].is-copied").waitFor({ timeout: 3000 });
       assert.equal(await A.page.locator("[data-copy-live]").textContent(), "Copié");
-      assert.equal(await A.page.evaluate(() => window.__copied), text);
+      assert.equal(await A.page.evaluate(() => window.__copied), "https://villazenomarrakech.com/g/" + code);
       await A.page.waitForFunction(() => !document.querySelector("[data-copy]").classList.contains("is-copied"), null, { timeout: 4000 });
       await shot(A.page, "p6-fiche-" + w + ".png");
       assert.deepEqual(A.wa, [], "rien n'est ouvert ni envoyé tant qu'on n'appuie pas");

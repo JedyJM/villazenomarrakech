@@ -157,7 +157,37 @@
       if (el.scrollWidth <= el.clientWidth + 0.5) return;
     }
   }
-  function refit() { fits.forEach(function (f) { if (document.body.contains(f[0])) fitOne(f[0], f[1]); }); }
+  function refit() {
+    fits.forEach(function (f) { if (document.body.contains(f[0])) fitOne(f[0], f[1]); });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-gantt]"), fitBars);
+  }
+  /* Gantt labels: the room of a bar ends where the next bar of the same
+     row starts (two stays overlapping, or a half-day bar on iPhone SE):
+     first name, shortened first name, initial, then nothing (one line,
+     no ellipsis; the full name stays in aria-label). */
+  function fitBars(grid) {
+    var bars = Array.prototype.slice.call(grid.querySelectorAll(".bar:not(.off)"));
+    var range = document.createRange();
+    bars.forEach(function (el, i) {
+      if (!el.hasAttribute("data-label")) el.setAttribute("data-label", el.textContent);
+      var label = el.getAttribute("data-label");
+      var r = el.getBoundingClientRect();
+      var right = r.right;
+      for (var j = i + 1; j < bars.length; j++) {
+        var o = bars[j].getBoundingClientRect();
+        if (Math.abs(o.top - r.top) < 1 && o.left >= r.left - 0.5 && o.left < right) right = o.left;
+      }
+      var cs = getComputedStyle(el);
+      var room = right - r.left - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      var initial = label.charAt(0);
+      var variants = nameVariants(label).concat([initial + ".", initial, ""]);
+      for (var k = 0; k < variants.length; k++) {
+        el.textContent = variants[k];
+        range.selectNodeContents(el);
+        if (!variants[k] || range.getBoundingClientRect().width <= room + 0.5) return;
+      }
+    });
+  }
 
   function nightsText(n) { return plural(n, "nuit", "nuits"); }
   function departDetail(item) {
@@ -306,6 +336,7 @@
       }
     });
     grid.innerHTML = html;
+    fitBars(grid);
     grid.setAttribute("aria-label", weekAria(w0));
     root.querySelector("[data-week-label]").textContent = weekLabel(w0);
     var visible = items.filter(function (it) { return shown.some(function (b) { return b.key === it.bien; }); });

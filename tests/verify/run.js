@@ -42,6 +42,7 @@ const groups = [
   ["correctifs 2026-11-30 (pièce 5)", ["tests/verify/lot-1130-p5.e2e.test.js"]],
   ["correctifs 2026-11-30 (pièce 8)", ["tests/verify/lot-1130-p8.e2e.test.js"]],
   ["correctifs 2026-11-30 (pièce 9)", ["tests/verify/lot-1130-p9.test.js", "tests/verify/lot-1130-p9.e2e.test.js"]],
+  ["correctifs 2026-11-30 soir (paramètre réservé)", ["tests/verify/resolve-1130.test.js", "tests/verify/resolve-1130.e2e.test.js"]],
 ];
 let pass = 0, fail = 0;
 const rows = [];

@@ -682,12 +682,17 @@
   // (body.is-typing) and the field's row (with « Offert ») is scrolled inside
   // the visible window (visualViewport), above the keyboard and Safari's
   // filling bar. The bottom nav is hidden while typing (shell.js). Only
-  // reacts just after the focus or a viewport resize: a manual scroll while
-  // the keyboard is open is left alone. On blur everything goes back.
+  // reacts just after the focus or the keyboard opening (visible window
+  // shrinking by 80 px or more), never to Safari's bar folding while the page
+  // scrolls: that brought the page back up to the field (still focused after
+  // « Enregistrer », the iPhone button takes no focus) on every scroll, and
+  // the screen shook. As soon as the page is scrolled by hand the field is
+  // left alone. On blur everything goes back.
   function keepAboveKeyboard(form) {
     var vv = window.visualViewport;
     var GAP = 12;
-    var active = null, timer = 0, frame = 0, until = 0;
+    var active = null, timer = 0, frame = 0, until = 0, mine = 0;
+    var lastHeight = vv ? vv.height : window.innerHeight;
     function typing(el) {
       if (!el || !el.tagName) return false;
       if (el.tagName === "TEXTAREA") return true;
@@ -704,7 +709,7 @@
       var dy = 0;
       if (r.bottom > bottom - GAP) dy = r.bottom - (bottom - GAP);
       if (r.top - dy < top + GAP) dy = r.top - (top + GAP);
-      if (Math.abs(dy) >= 1) window.scrollBy(0, dy);
+      if (Math.abs(dy) >= 1) { mine = Date.now() + 120; window.scrollBy(0, dy); }
     }
     function soon() {
       if (!active || Date.now() > until) return;
@@ -729,12 +734,23 @@
         document.body.classList.remove("is-typing");
       }, 150);
     });
+    function resized() {
+      var height = vv ? vv.height : window.innerHeight;
+      var opened = height < lastHeight - 80;
+      lastHeight = height;
+      mine = Date.now() + 120; // the browser may scroll while it resizes
+      if (opened) watch(700);
+    }
     if (vv) {
-      vv.addEventListener("resize", function () { watch(700); });
+      vv.addEventListener("resize", resized);
       vv.addEventListener("scroll", soon);
     } else {
-      window.addEventListener("resize", function () { watch(700); });
+      window.addEventListener("resize", resized);
     }
+    // Scrolled by hand: stop following the field until the next focus.
+    window.addEventListener("scroll", function () {
+      if (Date.now() > mine) until = 0;
+    }, { passive: true });
   }
 
   function bootForm(existing) {
@@ -1158,6 +1174,10 @@
     form.addEventListener("submit", function (event) {
       event.preventDefault();
       if (pending) return;
+      // Enregistrer = done typing: the keyboard closes (on iPhone the button
+      // does not take the focus, the field would keep it).
+      var typed = document.activeElement;
+      if (typed && typed !== save && form.contains(typed) && typed.blur) typed.blur();
       readCommon();
       readPriceSafe();
       var nights = calc.nights(model.arrival, model.departure);

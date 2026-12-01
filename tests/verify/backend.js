@@ -145,6 +145,14 @@ function createBackend(opts) {
     if (opts.latency) await new Promise((r) => setTimeout(r, opts.latency[0] + Math.random() * (opts.latency[1] - opts.latency[0])));
     entry.started = Date.now();
     if (mode && mode.delay) await new Promise((r) => setTimeout(r, mode.delay));
+    // hang: ms — the script never answers in time (Google 500 DEADLINE_EXCEEDED
+    // after 120 s): nothing written, the request ends without an answer.
+    if (mode && mode.hang) {
+      await new Promise((r) => setTimeout(r, mode.hang));
+      entry.hung = true;
+      try { await route.abort("timedout"); } catch (e) { /* the page gave up first */ }
+      return;
+    }
     if (mode && mode.abort) return route.abort("failed");
     if (mode && mode.status) return route.fulfill({ status: mode.status, contentType: "text/html", body: "<html>Erreur</html>" });
     if (mode && mode.body !== undefined) return route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: mode.body });
@@ -161,6 +169,9 @@ function createBackend(opts) {
     }
     entry.answer = out.text ? JSON.parse(out.text) : { html: true };
     entry.done = Date.now();
+    // lose: the script ran (row written, WhatsApp sent) but the answer never
+    // reaches the phone (network cut on the way back).
+    if (mode && mode.lose) { entry.lost = true; try { await route.abort("failed"); } catch (e) {} return; }
     if (out.html !== undefined) {
       // HtmlService page: served by Google without CORS (like the live script).
       return route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: out.html });

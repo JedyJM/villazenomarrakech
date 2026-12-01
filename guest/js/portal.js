@@ -263,12 +263,14 @@ window.paintVillaWhatsApp = paintVillaWhatsApp;
   }
   function setKeyboard(on) {
     var was = root.classList.contains("is-keyboard");
+    if (on && !was) saveRest();
     root.classList.toggle("is-keyboard", on);
     if (on) keyboardSpace();
     else {
       root.style.removeProperty("--kb-space");
       root.classList.remove("is-kb-open");
-      // Back in place: the page shows from its top again, as before typing.
+      // Back in place: the page shows where it was before typing (its top,
+      // as the guest pages fit the screen at rest).
       // Safari may put its own offset back while the keyboard slides out (run
       // 46483423896, iPhone 16 Piscine: scrollY 276 after the keyboard had
       // closed, bar halfway up), so it is checked again while it closes.
@@ -285,11 +287,26 @@ window.paintVillaWhatsApp = paintVillaWhatsApp;
     if (on) nav.style.transform = "";
   }
   var restoreUntil = 0;
+  // Where the page was before the keyboard: taken when the finger lands on a
+  // field (before Safari scrolls anything), else at the focus.
+  var rest = { y: 0, screen: 0 };
+  var restPending = null;
+  function restNow() {
+    var screen = shell && shell.querySelector(".screen");
+    return { y: window.scrollY || 0, screen: screen ? screen.scrollTop : 0, at: Date.now() };
+  }
+  function saveRest() {
+    rest = restPending && Date.now() - restPending.at < 1500 ? restPending : restNow();
+    restPending = null;
+  }
+  document.addEventListener("pointerdown", function (event) {
+    if (!root.classList.contains("is-keyboard") && isTypingField(event.target)) restPending = restNow();
+  }, true);
   function restoreTop() {
     if (Date.now() > restoreUntil || isTypingField(document.activeElement)) return;
     var screen = shell && shell.querySelector(".screen");
-    if (screen && screen.scrollTop) screen.scrollTop = 0;
-    if (window.scrollY) window.scrollTo(0, 0);
+    if (screen && screen.scrollTop !== rest.screen) screen.scrollTop = rest.screen;
+    if (window.scrollY !== rest.y) window.scrollTo(0, rest.y);
   }
   function scroller(el) {
     for (var p = el.parentElement; p && p !== document.body; p = p.parentElement) {
@@ -368,6 +385,75 @@ window.paintVillaWhatsApp = paintVillaWhatsApp;
       if (!isTypingField(document.activeElement)) { settleField = null; setKeyboard(false); }
     }, 150);
   });
+  /* Ways out of the keyboard (no extra bar on the page): the Return key,
+     shown as « done » (enterkeyhint="done", the blue ✓ on iOS), and a tap
+     outside the field. Both blur the field: the bottom bar comes back and
+     the page goes back where it was (restoreTop). */
+  function isTextField(el) {
+    if (!el || !el.tagName || el.disabled || el.readOnly) return false;
+    if (el.tagName === "TEXTAREA") return true;
+    if (el.tagName !== "INPUT") return false;
+    return ["text", "tel", "email", "number", "search", "url"].indexOf((el.type || "text").toLowerCase()) !== -1;
+  }
+  // The ✓ key on the notes too (textarea: Return closes, no new line). The
+  // one-line fields carry enterkeyhint="done" in the page; the notes get it
+  // here so the validated page markup stays as it is.
+  function markDone(el) {
+    if (el && el.tagName === "TEXTAREA" && isTextField(el) && !el.hasAttribute("enterkeyhint")) el.setAttribute("enterkeyhint", "done");
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("textarea"), markDone);
+  document.addEventListener("focusin", function (event) { markDone(event.target); }, true);
+  function closeField() {
+    var el = document.activeElement;
+    if (isTypingField(el) && el.blur) el.blur();
+  }
+  // The « done » key of the keyboard (Return) closes the field, notes
+  // included (no sending of the form by the Return key while typing).
+  document.addEventListener("keydown", function (event) {
+    var el = event.target;
+    if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+    if (!isTextField(el) || el.getAttribute("enterkeyhint") !== "done") return;
+    event.preventDefault();
+    closeField();
+  });
+  // A tap outside the field closes it. A tap on a control (button, chip,
+  // link…) still does its action first: the field is closed after its
+  // click, unless that click moved the focus on purpose.
+  // A finger that moves (the guest scrolling the page) closes nothing.
+  var tap = null;
+  var CONTROL = "button, a[href], label, select, input, textarea, summary, [role=button], [role=tab], [tabindex], [data-show], [data-comment-toggle]";
+  document.addEventListener("pointerdown", function (event) {
+    tap = null;
+    var el = document.activeElement;
+    if (!isTextField(el) || !root.classList.contains("is-keyboard")) return;
+    var t = event.target;
+    if (!t || !t.closest || t === el) return;
+    tap = { field: el, target: t, x: event.clientX, y: event.clientY };
+  }, true);
+  document.addEventListener("pointercancel", function () { tap = null; }, true);
+  document.addEventListener("pointerup", function (event) {
+    var t = tap;
+    tap = null;
+    if (!t || Math.abs(event.clientX - t.x) > 10 || Math.abs(event.clientY - t.y) > 10) return;
+    var later = function () {
+      if (document.activeElement === t.field) closeField();
+    };
+    var control = t.target.closest(CONTROL);
+    if (control && isTypingField(control)) return; // another field: the focus moves by itself
+    if (!control && getComputedStyle(t.target).cursor !== "pointer") { later(); return; }
+    var timer = 0;
+    var onClick = function () {
+      window.clearTimeout(timer);
+      document.removeEventListener("click", onClick, false);
+      window.setTimeout(later, 0);
+    };
+    document.addEventListener("click", onClick, false);
+    timer = window.setTimeout(function () {
+      document.removeEventListener("click", onClick, false);
+      later();
+    }, 450);
+  }, true);
+
   // Keyboard opening or growing (the visible window shrinks): room updated and
   // field revealed again. A scroll of the visible window (the guest moving the
   // page while typing) only keeps the keyboard state: the page never pulls

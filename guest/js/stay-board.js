@@ -84,6 +84,8 @@
     return "Envoyée";
   }
   function effectiveStatus(item) {
+    // Encore dans la file d'envoi du téléphone (requests.js, GuestOutbox).
+    if (item.queued) return "En attente d’envoi";
     var status = canonStatus(item.status);
     if (status !== "Confirmée") return status;
     var when = whenOf(item);
@@ -437,7 +439,7 @@
     var mehdi = root.querySelector("[data-demand-mehdi]");
     if (mehdi) mehdi.hidden = !data.items.length;
     if (dates) dates.textContent = stayDates(data.stay);
-    var waiting = data.items.filter(function (item) { return item.status === "Envoyée"; }).length;
+    var waiting = data.items.filter(function (item) { return item.status === "Envoyée" || item.queued; }).length;
     if (sum) {
       var n = data.items.length;
       sum.textContent = n ? n + " demande" + (n > 1 ? "s" : "") + " · " + waiting + " en attente" : "";
@@ -458,7 +460,7 @@
       var price = eurosOf(item);
       if (price != null) priced = true;
       var confirmed = confirmedText(item);
-      return '<li class="dcard' + (status === "Annulée" ? " is-off" : "") + '" data-service="' + esc(item.service) + '">'
+      return '<li class="dcard' + (status === "Annulée" ? " is-off" : "") + '" data-service="' + esc(item.service) + '"' + (item.queued ? ' data-queued' : '') + '>'
         + '<span class="pl pl--' + cardPicto(item) + '" aria-hidden="true"></span>'
         + '<strong>' + esc(cardTitle(item)) + '</strong>'
         + '<span class="chip ' + chip + '">' + esc(status) + '</span>'
@@ -702,6 +704,46 @@
     });
   }
 
+  /* Demandes encore sur le téléphone (file d'envoi) : une ligne sous l'état,
+     avec « Renvoyer ». Même style que la ligne d'état (.demand-state). */
+  function queuedItems(id, items) {
+    var outbox = window.GuestOutbox;
+    if (!outbox) return [];
+    var known = {};
+    (items || []).forEach(function (item) { if (item && item.id) known[String(item.id)] = true; });
+    return outbox.items(id).filter(function (item) { return !known[String(item.id)]; });
+  }
+  function paintOutboxNote(root, count, sending) {
+    var node = root.querySelector("[data-outbox-note]");
+    if (!count) { if (node) node.hidden = true; return; }
+    if (!node) {
+      node = document.createElement("div");
+      node.className = "demand-state";
+      node.setAttribute("data-outbox-note", "");
+      node.setAttribute("role", "status");
+      node.setAttribute("aria-live", "polite");
+      var state = stateNode(root);
+      state.parentNode.insertBefore(node, state.nextSibling);
+    }
+    node.hidden = false;
+    node.textContent = "";
+    var line = document.createElement("span");
+    line.textContent = sending
+      ? text("Envoi à la villa…", "Sending to the villa…")
+      : (count > 1
+        ? text(count + " demandes en attente d’envoi. Elles seront renvoyées automatiquement.", count + " requests waiting to be sent. They will be sent again automatically.")
+        : text("1 demande en attente d’envoi. Elle sera renvoyée automatiquement.", "1 request waiting to be sent. It will be sent again automatically."));
+    node.appendChild(line);
+    if (sending) return;
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "api-retry";
+    button.setAttribute("data-outbox-retry", "");
+    button.textContent = text("Renvoyer", "Send again");
+    button.addEventListener("click", function () { window.GuestOutbox.sendAll(); });
+    node.appendChild(button);
+  }
+
   function boot() {
     var listRoot = document.querySelector("[data-demand-page]");
     var recapRoot = document.querySelector("[data-recap-page]");
@@ -719,11 +761,16 @@
     if (api && api.TEST_MODE && sampleStay(id)) { paintPack(applyStoredPayment(sampleStay(id), id), true); return; }
     if (!gs || !id) { paintPack({ items: [], stay: null }, true); return; }
     function retry() { gs.load({ force: true }); }
+    var reload = 0;
     function render(snap) {
       try {
+        var queued = fillLocal(queuedItems(id, snap.items));
         var has = !!(snap.stay || snap.items);
         var pack = applyStoredPayment({ items: fillLocal((snap.items || []).slice()), stay: snap.stay }, id);
         if (has) paintPack(pack, snap.state === "ok");
+        // Les demandes en attente d'envoi : dans la liste seulement (pas au récap).
+        if (listRoot && queued.length) paintList(listRoot, { items: pack.items.concat(queued), stay: pack.stay }, false);
+        if (listRoot) paintOutboxNote(listRoot, queued.length, !!(window.GuestOutbox && window.GuestOutbox.sending()));
         var name = snap.state;
         if (name === "loading") name = has ? "updating" : "loading";
         roots.forEach(function (root) { setState(root, name, snap, retry); });
@@ -732,6 +779,16 @@
       }
     }
     gs.onChange(render);
+    if (window.GuestOutbox) {
+      window.GuestOutbox.onChange(function (event) {
+        render(gs.snapshot());
+        // Partie : la liste du script la montre maintenant (Envoyée).
+        if (event.phase === "done" && event.result && event.result.ok) {
+          window.clearTimeout(reload);
+          reload = window.setTimeout(function () { gs.load({ force: true }); }, 300);
+        }
+      });
+    }
     render(gs.snapshot());
     gs.load();
   }

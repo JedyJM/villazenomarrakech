@@ -132,9 +132,14 @@
   function topBack() {
     return '<header class="top-v2"><a class="back" href="sejours.html" aria-label="Retour aux séjours">' + BACK_SVG + "<span>Séjours</span></a><h1>Encaissement</h1></header>";
   }
+  // One line at 375 px: « 24–30 nov. 2026 » within a month; across two months
+  // (or years) the dates alone, « 25 nov. – 2 déc. », which already fill the line.
   function subtitle(stay) {
-    var year = String(stay.departure || stay.arrival || "").slice(0, 4);
-    return stay.nom + " · " + calc.rangeLabel(stay.arrival, stay.departure) + (year ? "\u00A0" + year : "");
+    var a = String(stay.arrival || "");
+    var d = String(stay.departure || "");
+    if (a && d && a.slice(0, 7) !== d.slice(0, 7)) return stay.nom + " · " + calc.dayText(a, false) + " – " + calc.dayText(d, false);
+    var year = (d || a).slice(0, 4);
+    return stay.nom + " · " + calc.rangeLabel(a, d) + (year ? "\u00A0" + year : "");
   }
   function providerText(stay) {
     var providers = stay.providers;

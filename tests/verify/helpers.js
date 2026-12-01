@@ -49,7 +49,8 @@ function browser() {
 async function phone(origin, backend, opts) {
   opts = opts || {};
   const b = await browser();
-  const ctx = await b.newContext(Object.assign({}, devices["iPhone 15"], { locale: "fr-FR", timezoneId: "Africa/Casablanca" }));
+  // opts.viewport: another iPhone size (e.g. 390×844 iPhone 16, 375×667 SE).
+  const ctx = await b.newContext(Object.assign({}, devices["iPhone 15"], opts.viewport ? { viewport: opts.viewport } : {}, { locale: "fr-FR", timezoneId: "Africa/Casablanca" }));
   const wa = [];
   const errors = [];
   await ctx.route("**/*", async (route) => {

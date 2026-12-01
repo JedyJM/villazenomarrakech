@@ -45,6 +45,7 @@ const groups = [
   ["correctifs 2026-11-30 soir (paramètre réservé)", ["tests/verify/resolve-1130.test.js", "tests/verify/resolve-1130.e2e.test.js"]],
   ["correctifs 2026-11-30 soir (copier le lien)", ["tests/verify/copy-link-1130.e2e.test.js"]],
   ["correctifs 2026-11-30 soir (cartes Loisirs)", ["tests/verify/cards-1130.e2e.test.js"]],
+  ["lot 2026-12-01 (pièce 3, envoi)", ["tests/verify/envoi-1201.test.js", "tests/verify/envoi-1201.e2e.test.js"]],
 ];
 let pass = 0, fail = 0;
 const rows = [];

@@ -11,7 +11,8 @@ test("Item 5 — plus de window.open vers wa.me dans le portail : WhatsApp s'ouv
   const js = read("guest/js/requests.js");
   assert.doesNotMatch(js, /window\.open\(/);
   assert.match(js, /function openGuestWhatsApp\(url\) \{\n\s+window\.location\.href = url;\n\s+\}/);
-  assert.match(js, /window\.VZApi\.post\(payload, \{ keepalive: true \}\)/);
+  // Depuis le 01/12 (pièce 3) l'écriture passe par la file d'envoi : toujours keepalive.
+  assert.match(js, /window\.VZApi\.post\(entry\.payload, \{ keepalive: true, timeout: SEND_TIMEOUT \}\)/);
   assert.match(read("js/vz-api.js"), /if \(opts\.keepalive\) init\.keepalive = true;/);
 });
 

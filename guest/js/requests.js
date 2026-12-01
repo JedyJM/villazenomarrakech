@@ -94,18 +94,177 @@
     };
   }
 
-  /* Sends the demande to the villa through the shared client and WAITS
+  /* File d'envoi locale (lot du 01/12, pièce 3). Une demande est mise dans
+     localStorage (OUTBOX_KEY) AVANT son premier envoi et n'en sort que sur
+     une réponse ok du script (ou quand la liste du séjour la contient déjà).
+     Délai d'un essai : SEND_TIMEOUT (erreur affichée en moins de 15 s au
+     lieu de 25 s). Échec réseau / délai / 5xx / occupé : la demande reste,
+     renvoyée seule (backoff RETRY_DELAYS tant que la page est ouverte, au
+     retour du réseau, au chargement d'une page du portail, au plus une fois
+     toutes les MIN_GAP), et « Renvoyer » est proposé. Un refus certain
+     (lien invalide, expiré, refus du script) n'est plus renvoyé seul.
+     Même id à chaque essai : le script (v24, doPost) cherche l'id dans
+     Demandes avant d'écrire et répond { ok, duplicate } sans 2e ligne ni
+     2e WhatsApp. */
+  var OUTBOX_KEY = "vz-outbox";
+  var SEND_TIMEOUT = 14000;
+  var RETRY_DELAYS = [20000, 60000, 120000, 300000, 600000];
+  var MIN_GAP = 10000;
+  var outboxGen = {};
+  var outboxBusy = {};
+  var outboxListeners = [];
+  var outboxTimer = 0;
+  function outboxRead() {
+    try {
+      var list = JSON.parse(localStorage.getItem(OUTBOX_KEY) || "[]");
+      return Array.isArray(list) ? list.filter(function (e) { return e && e.payload && e.payload.id; }) : [];
+    } catch (e) { return []; }
+  }
+  function outboxWrite(list) {
+    try { localStorage.setItem(OUTBOX_KEY, JSON.stringify(list)); } catch (e) { /* stockage plein ou privé : envoi direct seulement */ }
+  }
+  function outboxGet(id) {
+    return outboxRead().filter(function (e) { return e.payload.id === id; })[0] || null;
+  }
+  function outboxPut(entry) {
+    var list = outboxRead().filter(function (e) { return e.payload.id !== entry.payload.id; });
+    list.push(entry);
+    outboxWrite(list);
+  }
+  function outboxRemove(id) {
+    var list = outboxRead();
+    var kept = list.filter(function (e) { return e.payload.id !== id; });
+    if (kept.length !== list.length) outboxWrite(kept);
+  }
+  function outboxAdd(payload) {
+    if (!payload || !payload.id || outboxGet(payload.id)) return;
+    outboxPut({ payload: payload, created: Date.now(), tries: 0, last: 0, next: 0, hold: false, error: "" });
+  }
+  // Échec qui peut passer au prochain essai (réseau, délai, 5xx, page
+  // d'erreur Google, occupé / limite, pas d'URL /exec) ; le reste est un refus.
+  function retryable(result) {
+    var kind = result && result.kind;
+    if (kind === "network" || kind === "timeout" || kind === "busy" || kind === "unavailable") return true;
+    return kind === "server" && result.error === "not_json";
+  }
+  function outboxEmit(event) {
+    outboxListeners.slice().forEach(function (fn) {
+      try { fn(event); } catch (e) { /* un écran ne bloque pas la file */ }
+    });
+  }
+  /* Un essai pour la demande id. force : nouvel essai même si un autre est
+     en cours (retour de WhatsApp : WebKit a pu couper le premier). Seul le
+     dernier essai décide d'un échec ; un ok, d'où qu'il vienne, la sort. */
+  function outboxSend(id, force) {
+    if (outboxBusy[id] && !force) return outboxBusy[id];
+    var entry = outboxGet(id);
+    if (!entry) return Promise.resolve({ ok: true, data: { ok: true, duplicate: true } });
+    var gen = (outboxGen[id] || 0) + 1;
+    outboxGen[id] = gen;
+    entry.tries = (Number(entry.tries) || 0) + 1;
+    entry.last = Date.now();
+    outboxPut(entry);
+    outboxEmit({ id: id, phase: "sending" });
+    var send = window.VZApi
+      ? window.VZApi.post(entry.payload, { keepalive: true, timeout: SEND_TIMEOUT })
+      : Promise.resolve({ ok: false, kind: "network", error: "no_client" });
+    var run = send.then(function (result) {
+      var latest = outboxGen[id] === gen;
+      if (latest) delete outboxBusy[id];
+      if (result.ok) {
+        outboxRemove(id);
+      } else if (latest) {
+        var now = outboxGet(id);
+        if (now) {
+          now.error = result.kind || "network";
+          now.hold = !retryable(result);
+          now.next = Date.now() + RETRY_DELAYS[Math.min(now.tries, RETRY_DELAYS.length) - 1];
+          outboxPut(now);
+        }
+      }
+      outboxEmit({ id: id, phase: "done", result: result, latest: latest, queued: !result.ok && !!outboxGet(id) });
+      scheduleOutbox();
+      return result;
+    });
+    outboxBusy[id] = run;
+    return run;
+  }
+  /* Renvoi automatique. eager (chargement de page, retour du réseau) :
+     toute demande non bloquée dont le dernier essai date de plus de MIN_GAP ;
+     sinon (minuterie) celles dont l'heure de backoff est passée. */
+  function flushOutbox(eager) {
+    var now = Date.now();
+    outboxRead().forEach(function (entry) {
+      var id = entry.payload.id;
+      if (entry.hold || outboxBusy[id]) return;
+      if (now - (Number(entry.last) || 0) < MIN_GAP) return;
+      if (!eager && now < (Number(entry.next) || 0)) return;
+      outboxSend(id);
+    });
+    scheduleOutbox();
+  }
+  function scheduleOutbox() {
+    if (outboxTimer) window.clearTimeout(outboxTimer);
+    outboxTimer = 0;
+    var due = Infinity;
+    outboxRead().forEach(function (entry) {
+      if (entry.hold || outboxBusy[entry.payload.id]) return;
+      due = Math.min(due, Math.max(Number(entry.next) || 0, (Number(entry.last) || 0) + MIN_GAP));
+    });
+    if (due === Infinity) return;
+    outboxTimer = window.setTimeout(function () { outboxTimer = 0; flushOutbox(false); }, Math.max(1000, due - Date.now()));
+  }
+  // Les demandes encore dans la file pour ce séjour, au format de la liste
+  // du script (VZFields.listItem), marquées queued.
+  function outboxItems(stay) {
+    return outboxRead().filter(function (entry) {
+      return !stay || String(entry.payload.stay || "") === String(stay);
+    }).map(function (entry) {
+      var p = entry.payload;
+      var item = window.VZFields && window.VZFields.listItem
+        ? window.VZFields.listItem({ id: p.id, date_creation: p.date_creation, service: p.service, sous_type: p.sous_type, nom_client: p.nom_client, details: p.details || {}, total: p.total_dh, statut: "Envoyée" }, Date.now())
+        : { id: p.id, date_creation: p.date_creation, service: p.service, sous_type: p.sous_type, total: p.total_dh };
+      item.queued = true;
+      return item;
+    });
+  }
+  // La liste du séjour contient l'id : la demande est arrivée (réponse perdue).
+  function outboxSeen(items) {
+    var ids = {};
+    (items || []).forEach(function (item) { if (item && item.id) ids[String(item.id)] = true; });
+    outboxRead().forEach(function (entry) {
+      if (ids[entry.payload.id] && !outboxBusy[entry.payload.id]) {
+        outboxRemove(entry.payload.id);
+        outboxEmit({ id: entry.payload.id, phase: "done", result: { ok: true, data: { ok: true, duplicate: true } }, latest: true, queued: false });
+      }
+    });
+  }
+  var GuestOutbox = {
+    items: outboxItems,
+    send: function (id) { return outboxSend(id, true); },
+    sendAll: function () {
+      return Promise.all(outboxRead().map(function (entry) { return outboxSend(entry.payload.id, true); }));
+    },
+    sending: function () { return Object.keys(outboxBusy).length; },
+    onChange: function (fn) { outboxListeners.push(fn); },
+    flush: flushOutbox
+  };
+  window.GuestOutbox = GuestOutbox;
+
+  /* Sends the demande to the villa through the outbox (above) and WAITS
      for the answer (no fire-and-forget). The received panel shows
      « Envoi à la villa… », then « Demande enregistrée » or the error with
-     « Réessayer » (same id: the script never writes it twice). The guest
-     WhatsApp (if any) is opened BEFORE this call, during the tap (iOS).
+     « Renvoyer » (same id: the script never writes it twice). A demande
+     that could not leave stays in the outbox and is sent again by itself;
+     the panel follows every try of its id. The guest WhatsApp (if any) is
+     opened BEFORE this call, during the tap (iOS).
      afterWhatsApp: the page has just been sent to wa.me in the same tab.
      Safari (WebKit) then cuts every fetch of the page, even when the
      WhatsApp app takes the link; a keepalive write still reaches the
      script but its answer never comes back. So the same write is asked
      again once the guest is back (or after 2.5 s if the page never left):
      the script answers « duplicate » and the panel shows the real state.
-     Only the latest try paints the panel. */
+     Only the latest try paints a failure. */
   function sendToVilla(root, payload, afterWhatsApp) {
     var done = root && root.querySelector("[data-confirm]");
     var status = done ? done.querySelector("[data-send-status]") : null;
@@ -119,36 +278,48 @@
       if (card && card.parentNode) card.parentNode.insertBefore(status, card.nextSibling);
       else done.appendChild(status);
     }
-    var tries = 0;
     var saved = false;
-    function attempt() {
-      var mine = ++tries;
-      if (status) {
+    function attempt() { return outboxSend(payload.id, true); }
+    function paint(event) {
+      if (event.id !== payload.id || saved) return;
+      if (event.phase === "sending") {
+        if (!status) return;
         status.hidden = false;
         status.className = "send-status is-pending";
         status.removeAttribute("data-api-error");
+        status.removeAttribute("data-queued");
         status.textContent = text("Envoi à la villa…", "Sending to the villa…");
+        return;
       }
-      if (!window.VZApi) return Promise.resolve({ ok: false, kind: "network" });
-      // keepalive: the write still reaches the script if the page is left.
-      return window.VZApi.post(payload, { keepalive: true }).then(function (result) {
-        if (mine !== tries || saved) return result;
-        if (result.ok) {
-          saved = true;
-          forgetPending(payload.id);
-        }
-        if (status) {
-          if (result.ok) {
-            status.className = "send-status is-ok";
-            status.textContent = text("Demande enregistrée par la villa.", "Request saved by the villa.");
-          } else {
-            status.className = "send-status is-error";
-            window.VZApi.showError(status, result, attempt, { context: "save" });
-          }
-        }
-        return result;
-      });
+      var result = event.result || {};
+      if (result.ok) {
+        saved = true;
+        forgetPending(payload.id);
+        if (!status) return;
+        status.className = "send-status is-ok";
+        status.removeAttribute("data-api-error");
+        status.removeAttribute("data-queued");
+        status.textContent = text("Demande enregistrée par la villa.", "Request saved by the villa.");
+        return;
+      }
+      if (!event.latest || !status) return;
+      status.className = "send-status is-error";
+      if (event.queued && retryable(result)) {
+        // Gardée sur le téléphone, renvoyée seule ; « Renvoyer » tout de suite.
+        status.setAttribute("data-queued", "");
+        window.VZApi.showError(status, result, attempt, {
+          text: text("Votre demande n’est pas encore partie. Elle est gardée sur ce téléphone et sera renvoyée automatiquement.",
+            "Your request has not gone out yet. It is kept on this phone and will be sent again automatically.")
+        });
+        var again = status.querySelector("[data-retry]");
+        if (again) again.textContent = text("Renvoyer", "Send again");
+      } else {
+        status.removeAttribute("data-queued");
+        window.VZApi.showError(status, result, attempt, { context: "save" });
+      }
     }
+    outboxAdd(payload);
+    outboxListeners.push(paint);
     var first = attempt();
     // Latest write of the page: asked again when the page comes back from the back-forward cache.
     if (root) root.vzRetryWrite = function () { if (!saved) attempt(); };
@@ -2612,10 +2783,25 @@
     });
   }
 
+  /* File d'envoi : renvoi au chargement de chaque page du portail (après
+     init, qui a pu relancer la demande en cours), au retour du réseau ;
+     une demande que la liste du séjour contient déjà sort de la file. */
+  function bootOutbox() {
+    var gs = window.GuestStay;
+    if (gs && gs.onChange) {
+      gs.onChange(function (snap) { if (snap && snap.state === "ok") outboxSeen(snap.items); });
+      var snap = gs.snapshot && gs.snapshot();
+      if (snap && snap.state === "ok") outboxSeen(snap.items);
+    }
+    window.addEventListener("online", function () { flushOutbox(true); });
+    flushOutbox(true);
+  }
+
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", function () { init(); applyStayGate(); });
+    document.addEventListener("DOMContentLoaded", function () { init(); applyStayGate(); bootOutbox(); });
   } else {
     init();
     applyStayGate();
+    bootOutbox();
   }
 })();

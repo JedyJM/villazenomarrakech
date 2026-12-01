@@ -248,6 +248,33 @@ for (const [w, h] of [[390, 844], [375, 667]]) {
   });
 }
 
+// Sous-titre à dates FIXES (pas « aujourd'hui ») : un mois, deux mois, deux
+// années. Toujours une seule ligne, jamais coupé, à 390 et 375 px.
+for (const [a, d, want] of [
+  ["2026-11-03", "2026-11-10", "Camille Exemple · 3–10\u00A0nov.\u00A02026"],
+  ["2026-11-24", "2026-12-01", "Camille Exemple · 24\u00A0nov. – 1\u00A0déc."],
+  ["2026-12-28", "2027-01-04", "Camille Exemple · 28\u00A0déc. – 4\u00A0janv."],
+]) {
+  for (const [w, h] of [[390, 844], [375, 667]]) {
+    test("P7 : sous-titre « " + a + " → " + d + " » sur une ligne à " + w + "×" + h, async () => {
+      const b = createBackend({
+        session: "google", realShape: true, realDemandes: 6,
+        stays: [realRow({ booking_id: ID, nom: "Camille Exemple", telephone: "", date_arrivee: a, date_depart: d, source: "Airbnb", adultes: 6, enfants: 0, bien: "Villa Zen'O", origine: "admin", lien_actif: true,
+          chauffage_piscine_jours: 3, chauffage_piscine_tarif_eur: 60, chauffage_jacuzzi_jours: 7, chauffage_jacuzzi_tarif_eur: 35, airbnb_frais_chambre: 1000, devise: "EUR" })],
+        demandes: [[ "p7bfx", new Date().toISOString(), "restauration", "breakfast", "Invité",
+          JSON.stringify({ booking_id: ID, token: "tokp7bfx", date: a, time: "09:30", meal: "breakfast", people: 6, adults: 6, children: 0 }), 60, "Fouzia", "Terminée", "", false]],
+      });
+      const A = await admin(b, w, h);
+      try {
+        await open(A.page);
+        assert.equal(await A.page.locator(".who span").first().textContent(), want);
+        assert.deepEqual(await A.page.evaluate(oneLine, TEXTS), [], "sous-titre");
+        assert.deepEqual(A.errors, []);
+      } finally { await A.ctx.close(); }
+    });
+  }
+}
+
 test("P7 : 390×844, état par défaut sans défilement (maquette : 0)", async () => {
   const b = newBackend();
   const A = await admin(b, 390, 844);

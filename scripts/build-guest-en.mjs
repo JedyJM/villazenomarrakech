@@ -85,7 +85,9 @@ export function catalogJs(catalog) {
 
 // Attributs dont la valeur est lue ou entendue par l'invité.
 const TEXT_ATTRS = new Set(["aria-label", "alt", "placeholder", "title", "data-label-copy", "data-label-copied", "data-status-copied"]);
-const PATH_ATTRS = new Set(["href", "src", "srcset"]);
+// Attributs qui portent un chemin de fichier, réécrits en ../ depuis guest/en/.
+// data-src : images de la brochure spa, chargées par brochure.js à l'ouverture (bug 01/12 : 404 sous /guest/en/assets/).
+const PATH_ATTRS = new Set(["href", "src", "srcset", "data-src", "poster"]);
 
 const LETTER = /[A-Za-zÀ-ÿŒœ]/;
 

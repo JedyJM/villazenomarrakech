@@ -1,4 +1,6 @@
-/* Mes demandes and the stay recap. French. Amounts on the recap are euros. */
+/* Mes demandes and the stay recap. French, English on guest/en/ (01/12:
+   labels translated at display; names coming from the Sheet — dishes,
+   treatments, activities — stay French). Amounts on the recap are euros. */
 (function () {
   "use strict";
 
@@ -24,6 +26,32 @@
   function text(fr, en) {
     return isEn() ? en : fr;
   }
+  // Noms venus de la feuille (plat, soin, activité) : anglais sur les pages anglaises,
+  // tout de suite, par guest/js/catalog-en.js (local, sans réseau). Nom inconnu,
+  // catalogue absent ou page française : le français tel quel (jamais vide).
+  function nameShown(fr) {
+    if (fr == null || fr === "") return fr;
+    return isEn() && window.VZCatalogEn ? window.VZCatalogEn.name(fr) : fr;
+  }
+  // Ligne de prix enregistrée en français (bill_label : « 2 × 15 € + 1 enfant × 7,50 € »)
+  // remise en anglais. Morceau non reconnu : null (le détail est alors recalculé).
+  function billEn(fr) {
+    var AMT = "(\\d+(?:,\\d{1,2})?)[\\s\\u00A0\\u202F]*€";
+    var out = [];
+    var parts = String(fr).split(" + ");
+    for (var i = 0; i < parts.length; i++) {
+      var p = parts[i].replace(/^\s+|\s+$/g, "");
+      var m;
+      if ((m = p.match(new RegExp("^(\\d+) × " + AMT + "$")))) out.push(m[1] + " × " + euroText(m[2]));
+      else if ((m = p.match(new RegExp("^(\\d+) enfants? × " + AMT + "$")))) out.push(m[1] + (Number(m[1]) > 1 ? " children" : " child") + " × " + euroText(m[2]));
+      else if ((m = p.match(/^(\d+) enfants? offerts?$/))) out.push(m[1] + (Number(m[1]) > 1 ? " children" : " child") + " free");
+      else if ((m = p.match(new RegExp("^supplément " + AMT + "$")))) out.push("supplement " + euroText(m[1]));
+      else if ((m = p.match(new RegExp("^coupe de fruits " + AMT + "$")))) out.push("fruit platter " + euroText(m[1]));
+      else if ((m = p.match(new RegExp("^(\\d+) œufs? tajine × " + AMT + "$")))) out.push(m[1] + (Number(m[1]) > 1 ? " tagine eggs" : " tagine egg") + " × " + euroText(m[2]));
+      else return null;
+    }
+    return out.join(" + ");
+  }
   function queryFlag(name) {
     try { return new URLSearchParams(window.location.search).get(name) || ""; } catch (e) { return ""; }
   }
@@ -41,6 +69,10 @@
     return body + "\u00A0€";
   }
   function pad(n) { return (n < 10 ? "0" : "") + n; }
+  // « 10 € » / « €10 » (montant tel qu'écrit, sans arrondi).
+  function euroText(n) {
+    return isEn() ? "€" + String(n).replace(",", ".") : n + "\u00A0€";
+  }
   // Local date (+ time when given). hasTime is false when there is no
   // usable time: the row then shows the day only, never a made-up 00:00.
   function parseWhen(date, time) {
@@ -74,7 +106,12 @@
     return pad(date.getHours()) + ":" + pad(date.getMinutes());
   }
   function dayLabel(date) {
-    return date.getDate() + "\u00A0" + MONTHS[date.getMonth()];
+    return date.getDate() + "\u00A0" + (isEn() ? MONTHS_EN : MONTHS)[date.getMonth()];
+  }
+  // Statut affiché (la valeur française reste la clé : chips, filtres, tests).
+  var STATUS_EN = { "Envoyée": "Sent", "Confirmée": "Confirmed", "Terminée": "Completed", "Annulée": "Cancelled", "En attente d’envoi": "Waiting to be sent" };
+  function statusLabel(status) {
+    return isEn() ? (STATUS_EN[status] || status) : status;
   }
   function canonStatus(value) {
     var s = String(value || "").toLowerCase();
@@ -103,8 +140,8 @@
     var day = new Date(when.getFullYear(), when.getMonth(), when.getDate());
     var diff = Math.round((day - today) / 86400000);
     var label = dayLabel(when);
-    if (diff === 0) label = when.hasTime && when.getHours() >= 17 ? "Ce soir" : "Aujourd’hui";
-    else if (diff === 1) label = "Demain";
+    if (diff === 0) label = when.hasTime && when.getHours() >= 17 ? text("Ce soir", "Tonight") : text("Aujourd’hui", "Today");
+    else if (diff === 1) label = text("Demain", "Tomorrow");
     return when.hasTime ? label + " · " + clock(when) : label;
   }
   /* "Confirmée le 25 nov. à 14:32" from date_confirmation (Demandes,
@@ -149,24 +186,24 @@
     }
     if (item.service === "activites") {
       if (item.activity === "quad" || item.sous_type === "quad") return "Quad";
-      return item.activity_label || "Activité";
+      return nameShown(item.activity_label) || text("Activité", "Activity");
     }
-    if (item.service === "transfert") return item.trip_type === "city" ? "Trajet en ville" : "Transfert aéroport";
-    if (item.service === "course") return "Trajet en ville";
-    if (item.service === "location_voiture") return "Location de voiture";
+    if (item.service === "transfert") return item.trip_type === "city" ? text("Trajet en ville", "Ride in town") : text("Transfert aéroport", "Airport transfer");
+    if (item.service === "course") return text("Trajet en ville", "Ride in town");
+    if (item.service === "location_voiture") return text("Location de voiture", "Car rental");
     if (item.service === "massage") return "Massage";
-    if (item.service === "piscine") return "Piscine";
-    if (item.service === "menage") return "Ménage";
-    return "Demande";
+    if (item.service === "piscine") return text("Piscine", "Pool");
+    if (item.service === "menage") return text("Ménage", "Housekeeping");
+    return text("Demande", "Request");
   }
   function detailLine(item) {
     if (item.detail) return item.detail;
     if (item.service === "restauration") {
-      var people = item.people ? item.people + " pers." : "";
-      return [people, item.dish || ""].filter(Boolean).join(" · ");
+      var people = item.people ? item.people + text(" pers.", Number(item.people) > 1 ? " guests" : " guest") : "";
+      return [people, nameShown(item.dish) || ""].filter(Boolean).join(" · ");
     }
-    if (item.service === "menage") return item.scope === "chambres" ? "Chambres uniquement" : "Toute la maison";
-    if (item.service === "activites") return item.activity_label || "";
+    if (item.service === "menage") return item.scope === "chambres" ? text("Chambres uniquement", "Bedrooms only") : text("Toute la maison", "The whole house");
+    if (item.service === "activites") return nameShown(item.activity_label) || "";
     return "";
   }
   function eurosOf(item) {
@@ -180,29 +217,40 @@
     return item.service === "transfert" || item.service === "activites" || item.service === "massage";
   }
   function billLabel(item) {
-    if (item.bill) return item.bill;
+    if (item.bill) {
+      var bill = isEn() ? billEn(item.bill) : item.bill;
+      if (bill != null) return bill;
+    }
     var people = Number(item.people) || 0;
     var extra = Number(item.supplement) || 0;
     var total = eurosOf(item);
     var unit = people ? Math.round(((total || 0) - extra) / people) : 0;
-    var text = "";
-    if (people && unit) text = people + " × " + unit + "\u00A0€";
-    if (extra) text += (text ? " + " : "") + "supplément " + extra + "\u00A0€";
-    if (item.dish) text += (text ? " · " : "") + item.dish;
-    return text;
+    var line = "";
+    if (people && unit) line = people + " × " + euroText(unit);
+    if (extra) line += (line ? " + " : "") + text("supplément ", "supplement ") + euroText(extra);
+    if (item.dish) line += (line ? " · " : "") + nameShown(item.dish);
+    return line;
   }
 
   /* Mes demandes, cartes de la maquette mes-demandes-1128 : titre = nom de la
      page du service, détail avec le nombre de personnes (Jedy 29/11 10 h 51),
      date « Sam. 12 déc. · 14:35 », prix en € (29/11 11 h 28). */
   var WEEKDAYS = ["Dim.", "Lun.", "Mar.", "Mer.", "Jeu.", "Ven.", "Sam."];
+  var WEEKDAYS_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   function cardWhen(item) {
     var when = whenOf(item);
     if (!when) return "";
-    var label = WEEKDAYS[when.getDay()] + " " + when.getDate() + "\u00A0" + MONTHS[when.getMonth()];
+    var label = isEn()
+      ? WEEKDAYS_EN[when.getDay()] + " " + when.getDate() + "\u00A0" + MONTHS_EN[when.getMonth()]
+      : WEEKDAYS[when.getDay()] + " " + when.getDate() + "\u00A0" + MONTHS[when.getMonth()];
     return when.hasTime ? label + " · " + clock(when) : label;
   }
+  var TITLES_EN = { "Restauration": "Dining", "Transfert": "Transfers", "Location de voiture": "Car rental", "Massages & soins": "Massages & treatments", "Piscine & jacuzzi": "Pool & jacuzzi", "Ménage": "Housekeeping", "Expériences": "Experiences", "Demande": "Request" };
   function cardTitle(item) {
+    var fr = cardTitleFr(item);
+    return isEn() ? TITLES_EN[fr] || fr : fr;
+  }
+  function cardTitleFr(item) {
     switch (item.service) {
       case "restauration": return "Restauration";
       case "transfert": case "course": return "Transfert";
@@ -231,6 +279,7 @@
   }
   function persons(n) {
     n = Number(n) || 0;
+    if (isEn()) return n ? n + (n > 1 ? "\u00A0guests" : "\u00A0guest") : "";
     return n ? n + "\u00A0pers." : "";
   }
   // Party of the stay (adults + children): for services without a count
@@ -246,9 +295,9 @@
     var babies = Number(item.kids_under_4) || Number(local.enfants_moins_4) || 0;
     if (!adults && !kids && !babies) return persons(item.people || local.people);
     var bits = [];
-    if (adults) bits.push(plural(adults, "adulte", "adultes"));
-    if (kids) bits.push(plural(kids, "enfant", "enfants"));
-    if (babies) bits.push(plural(babies, "bébé", "bébés"));
+    if (adults) bits.push(isEn() ? plural(adults, "adult", "adults") : plural(adults, "adulte", "adultes"));
+    if (kids) bits.push(isEn() ? plural(kids, "child", "children") : plural(kids, "enfant", "enfants"));
+    if (babies) bits.push(isEn() ? plural(babies, "baby", "babies") : plural(babies, "bébé", "bébés"));
     return bits.join(" · ");
   }
   function cardDetail(item, stay) {
@@ -257,36 +306,45 @@
     var s = item.service;
     if (s === "restauration") {
       var meal = item.meal || local.meal;
-      bits.push(meal === "breakfast" ? "Petit-déjeuner" : meal === "dinner" ? "Dîner" : "Déjeuner");
+      bits.push(meal === "breakfast" ? text("Petit-déjeuner", "Breakfast") : meal === "dinner" ? text("Dîner", "Dinner") : text("Déjeuner", "Lunch"));
       bits.push(mealPeople(item));
     } else if (s === "transfert" || s === "course") {
       var trip = item.trip_type || local.trip_type;
       var dest = item.destination || local.destination || "";
-      if (s === "course" || trip === "city") bits.push(dest ? "Villa → " + dest : "Trajet en ville");
-      else bits.push(trip === "departure" ? "Villa → aéroport" : "Aéroport → villa");
+      if (s === "course" || trip === "city") bits.push(dest ? "Villa → " + dest : text("Trajet en ville", "Ride in town"));
+      else bits.push(trip === "departure" ? text("Villa → aéroport", "Villa → airport") : text("Aéroport → villa", "Airport → villa"));
       var pax = Number(item.people) || Number(local.passengers) || 0;
-      if (pax) bits.push(plural(pax, "passager", "passagers"));
+      if (pax) bits.push(isEn() ? plural(pax, "passenger", "passengers") : plural(pax, "passager", "passagers"));
     } else if (s === "massage") {
       var soins = Array.isArray(local.soins) ? local.soins : [];
-      if (soins.length === 1) bits.push(soins[0].label || "1 soin");
-      else if (soins.length > 1) bits.push(soins.length + " soins");
-      else if (item.sous_type) bits.push(plural(String(item.sous_type).split("+").length, "soin", "soins"));
+      // Nom du soin : celui de la feuille, en anglais sur la page anglaise (Jedy 01/12 17:41).
+      if (soins.length === 1) bits.push(nameShown(soins[0].label) || text("1 soin", "1 treatment"));
+      else if (soins.length > 1) bits.push(soins.length + text(" soins", " treatments"));
+      else if (item.sous_type) bits.push(isEn() ? plural(String(item.sous_type).split("+").length, "treatment", "treatments") : plural(String(item.sous_type).split("+").length, "soin", "soins"));
       var most = soins.reduce(function (m, x) { return Math.max(m, Number(x.people) || 0); }, 0);
       bits.push(persons(most || item.people));
     } else if (s === "activites") {
-      bits.push(item.activity_label || local.activity_label || "Activité");
+      bits.push(nameShown(item.activity_label || local.activity_label) || text("Activité", "Activity"));
       bits.push(persons(item.people || local.people || local.riders));
     } else if (s === "piscine") {
-      var phrases = { piscine: "de la piscine", jacuzzi: "du jacuzzi", jardin: "du jardin" };
-      var areas = (Array.isArray(local.areas) ? local.areas : []).map(function (a) { return phrases[a]; }).filter(Boolean);
-      var last = areas.pop();
-      bits.push(last ? "Entretien " + (areas.length ? areas.join(", ") + " et " : "") + last : "Entretien");
+      if (isEn()) {
+        var names = { piscine: "pool", jacuzzi: "jacuzzi", jardin: "garden" };
+        var zones = (Array.isArray(local.areas) ? local.areas : []).map(function (a) { return names[a]; }).filter(Boolean);
+        var end = zones.pop();
+        var what = end ? (zones.length ? zones.join(", ") + " and " : "") + end : "";
+        bits.push(what ? what.charAt(0).toUpperCase() + what.slice(1) + " maintenance" : "Maintenance");
+      } else {
+        var phrases = { piscine: "de la piscine", jacuzzi: "du jacuzzi", jardin: "du jardin" };
+        var areas = (Array.isArray(local.areas) ? local.areas : []).map(function (a) { return phrases[a]; }).filter(Boolean);
+        var last = areas.pop();
+        bits.push(last ? "Entretien " + (areas.length ? areas.join(", ") + " et " : "") + last : "Entretien");
+      }
       bits.push(persons(stayParty(stay)));
     } else if (s === "menage") {
-      bits.push((item.scope || local.scope) === "chambres" ? "Chambres uniquement" : "Toute la maison");
+      bits.push((item.scope || local.scope) === "chambres" ? text("Chambres uniquement", "Bedrooms only") : text("Toute la maison", "The whole house"));
       bits.push(persons(stayParty(stay)));
     } else if (s === "location_voiture") {
-      bits.push((item.car_type || local.car_type) === "4x4" ? "4×4" : "Citadine");
+      bits.push((item.car_type || local.car_type) === "4x4" ? "4×4" : text("Citadine", "City car"));
       bits.push(persons(stayParty(stay)));
     } else {
       bits.push(detailLine(item));
@@ -342,7 +400,9 @@
     if (nights < 1) return null;
     return {
       label: "Taxe de séjour",
-      detail: "2,50\u00A0€ × " + people + "\u00A0pers. × " + nights + "\u00A0nuit" + (nights > 1 ? "s" : ""),
+      detail: isEn()
+        ? "€2.50 × " + people + (people > 1 ? "\u00A0guests" : "\u00A0guest") + " × " + nights + (nights > 1 ? "\u00A0nights" : "\u00A0night")
+        : "2,50\u00A0€ × " + people + "\u00A0pers. × " + nights + "\u00A0nuit" + (nights > 1 ? "s" : ""),
       amount: Math.round(people * nights * 250) / 100,
       offert: false,
       kind: "tax"
@@ -442,7 +502,9 @@
     var waiting = data.items.filter(function (item) { return item.status === "Envoyée" || item.queued; }).length;
     if (sum) {
       var n = data.items.length;
-      sum.textContent = n ? n + " demande" + (n > 1 ? "s" : "") + " · " + waiting + " en attente" : "";
+      sum.textContent = !n ? "" : isEn()
+        ? n + " request" + (n > 1 ? "s" : "") + " · " + waiting + " pending"
+        : n + " demande" + (n > 1 ? "s" : "") + " · " + waiting + " en attente";
     }
     if (!data.items.length) {
       // « Aucune demande » only after a successful empty answer.
@@ -463,7 +525,7 @@
       return '<li class="dcard' + (status === "Annulée" ? " is-off" : "") + '" data-service="' + esc(item.service) + '"' + (item.queued ? ' data-queued' : '') + '>'
         + '<span class="pl pl--' + cardPicto(item) + '" aria-hidden="true"></span>'
         + '<strong>' + esc(cardTitle(item)) + '</strong>'
-        + '<span class="chip ' + chip + '">' + esc(status) + '</span>'
+        + '<span class="chip ' + chip + '">' + esc(statusLabel(status)) + '</span>'
         + '<span class="det">' + esc(cardDetail(item, data.stay)) + '</span>'
         + '<span class="when">' + esc(cardWhen(item)) + (confirmed ? '<span class="vh"> · ' + esc(confirmed) + '</span>' : '') + '</span>'
         + (price == null ? '' : '<span class="px">' + esc(euros(price)) + '</span>')
@@ -542,7 +604,7 @@
   function heatingRow(label, heat) {
     if (!heat || !heat.days || !heat.rate) return null;
     var amount = Number(heat.days) * Number(heat.rate);
-    return { label: label, detail: heat.days + " × " + heat.rate + "\u00A0€", amount: amount, offert: !!heat.offert, kind: heat.kind };
+    return { label: label, detail: heat.days + " × " + euroText(heat.rate), amount: amount, offert: !!heat.offert, kind: heat.kind };
   }
 
   function paintRecap(root, pack) {
@@ -617,7 +679,7 @@
     if (paidCard) paidCard.hidden = !settled.length;
     if (paid) {
       paid.innerHTML = settled.map(function (item) {
-        return "<li>" + iconSvg(kindOf(item)) + "<span><strong>" + esc(guestName(item)) + "</strong><em>" + esc(detailLine(item)) + "</em></span><b>" + esc(euros(eurosOf(item))) + "<small>RÉGLÉ</small></b></li>";
+        return "<li>" + iconSvg(kindOf(item)) + "<span><strong>" + esc(guestName(item)) + "</strong><em>" + esc(detailLine(item)) + "</em></span><b>" + esc(euros(eurosOf(item))) + "<small>" + esc(text("RÉGLÉ", "PAID")) + "</small></b></li>";
       }).join("");
     }
     function paintTotal(mode, settledNow) {
@@ -700,7 +762,7 @@
     if (name === "updating") { node.textContent = text("Mise à jour…", "Updating…"); return; }
     window.VZApi.showError(node, (snap && snap.error) || { kind: name === "invalid" ? "invalid_link" : name === "expired" ? "expired" : "network" }, retry, {
       // A preview without /exec keeps the « contretemps » message (VZApi.message).
-      text: name === "error" && !(snap && snap.error && snap.error.kind === "unavailable") ? text("Impossible de charger vos demandes. Vérifiez le réseau, puis réessayez.", "Your requests could not be loaded. Check your connection, then try again.") : ""
+      text: name === "error" && !(snap && snap.error && snap.error.kind === "unavailable") ? text("Impossible de charger vos demandes. Vérifiez le réseau, puis réessayez.", "Your requests could not be loaded. Please check your connection, then try again.") : ""
     });
   }
 

@@ -197,15 +197,15 @@
     var en = isEn();
     var kind = result && result.kind;
     if (kind === "session") return en ? "Session expired — sign in again." : "Session expirée — reconnectez-vous.";
-    if (kind === "invalid_link") return en ? "This link is no longer valid. Ask the villa for a new link." : "Ce lien n’est plus valable. Demandez un nouveau lien à la villa.";
+    if (kind === "invalid_link") return en ? "This link is no longer valid. Please ask the villa for a new one." : "Ce lien n’est plus valable. Demandez un nouveau lien à la villa.";
     if (kind === "expired") return en ? "Your stay link has expired." : "Le lien de votre séjour a expiré.";
     // « Formule A »: no /exec URL on a preview (/api/vz-env did not answer).
-    if (kind === "unavailable") return en ? "Something went wrong on our side. Try again in a moment, or write to Mehdi." : "Un contretemps de notre côté. Réessayez dans un instant, ou écrivez à Mehdi.";
-    if (kind === "busy") return en ? "The villa server is busy. Try again in a moment." : "Le serveur de la villa est occupé. Réessayez dans un instant.";
+    if (kind === "unavailable") return en ? "A small hitch on our side. Please try again in a moment, or message Mehdi." : "Un contretemps de notre côté. Réessayez dans un instant, ou écrivez à Mehdi.";
+    if (kind === "busy") return en ? "The villa’s system is busy. Please try again in a moment." : "Le serveur de la villa est occupé. Réessayez dans un instant.";
     if (kind === "server") return context === "save"
-      ? (en ? "The server refused the request. Try again or tell the villa." : "Le serveur a refusé l’enregistrement. Réessayez ou prévenez Jedy.")
-      : (en ? "The server could not answer. Try again." : "Le serveur n’a pas pu répondre. Réessayez.");
-    return en ? "No answer. Check your connection, then try again." : "Pas de réponse. Vérifiez le réseau, puis réessayez.";
+      ? (en ? "Your request could not be saved. Please try again, or let the villa know." : "Le serveur a refusé l’enregistrement. Réessayez ou prévenez Jedy.")
+      : (en ? "We could not get an answer. Please try again." : "Le serveur n’a pas pu répondre. Réessayez.");
+    return en ? "No answer. Please check your connection, then try again." : "Pas de réponse. Vérifiez le réseau, puis réessayez.";
   }
 
   /* Fills node (role="alert") with the message and a « Réessayer » button

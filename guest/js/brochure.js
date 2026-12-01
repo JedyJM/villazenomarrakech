@@ -33,7 +33,8 @@
   function paint(index) {
     current = Math.max(0, Math.min(count - 1, index));
     dots.forEach(function (dot, i) { dot.classList.toggle("is-on", i === current); });
-    if (live) live.textContent = "Page " + (current + 1) + " sur " + count;
+    var en = (document.documentElement.lang || "fr").slice(0, 2) === "en";
+    if (live) live.textContent = "Page " + (current + 1) + (en ? " of " : " sur ") + count;
     if (prev) prev.disabled = current === 0;
     if (next) next.disabled = current === count - 1;
   }

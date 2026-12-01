@@ -238,9 +238,8 @@ test("Accueil (maquette accueil-plume) : en-tête, 8 tuiles + 2 cartes dans l'or
   assert.ok(html.includes('id="wifi-qr-dialog"'), "fenêtre QR conservée");
   assert.doesNotMatch(html, /class="bottom-nav"|<dialog class="contacts-dialog"/, "barre et Contacts : guest-shell.js (variante système)");
   noSecret("guest/index.html", html.replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<dialog class="qr-dialog"[\s\S]*?<\/dialog>/, ""));
-  // L'anglais garde l'ancienne carte (aucun changement de guest/en/).
-  assert.match(read("guest/en/index.html"), /class="stay-card"/);
-  assert.doesNotMatch(read("guest/en/index.html"), /data-welcome-plume/);
+  // Anglais (01/12) : accueil généré depuis celui-ci (scripts/build-guest-en.mjs), même carte.
+  assert.match(read("guest/en/index.html"), /class="hero stay-card" id="accueil" data-welcome-plume/);
 });
 
 test("Restauration (maquettes restauration*.html) : pictos copiés tels quels, textes de la maquette, crochets de requests.js conservés", () => {

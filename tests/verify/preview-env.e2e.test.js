@@ -100,7 +100,7 @@ test("preview: /api/vz-env answers {} (no VZ_EXEC_URL) → no production fallbac
     await S.page.goto(PREVIEW + "/guest/en/index.html?stay=" + backend.STAY_ID + "&k=" + backend.key);
     const r = await S.page.evaluate(() => window.VZApi.get({ action: "list" }, { retries: 0 }));
     assert.equal(r.kind, "unavailable");
-    assert.equal(await S.page.evaluate((x) => window.VZApi.message(x), r), "Something went wrong on our side. Try again in a moment, or write to Mehdi.");
+    assert.equal(await S.page.evaluate((x) => window.VZApi.message(x), r), "A small hitch on our side. Please try again in a moment, or message Mehdi.");
     assert.ok(S.env.length >= 3);
     assert.deepEqual(S.exec, []);
   } finally { await S.ctx.close(); }

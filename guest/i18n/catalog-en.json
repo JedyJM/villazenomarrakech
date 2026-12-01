@@ -1,0 +1,62 @@
+{
+  "_lisez-moi": "Noms du catalogue en anglais (plats, salades, œufs, suppléments, soins, activités, options). Clé = nom français stable tel qu'enregistré dans la feuille (data-label, data-salad, staffRows). node scripts/build-guest-en.mjs génère guest/js/catalog-en.js (lecture locale, synchrone, pages anglaises seulement) et s'en sert pour les pages guest/en/. Recherche sans accents, sans casse, apostrophes ’ et ' confondues. Nom inconnu : le français s'affiche. La feuille, l'admin et les WhatsApp restent en français.",
+  "plats": {
+    "Tajine poulet aux olives": "Chicken and olive tagine",
+    "Tajine de poulet aux légumes": "Chicken and vegetable tagine",
+    "Brochettes de poulet au barbecue": "Grilled chicken skewers",
+    "Couscous au poulet et aux légumes": "Chicken and vegetable couscous",
+    "Tajine d’agneau aux pruneaux": "Lamb and prune tagine",
+    "Tajine d’agneau aux légumes": "Lamb and vegetable tagine",
+    "Barbecue mixte (kefta, agneau, poulet)": "Mixed grill (kofta, lamb, chicken)",
+    "Couscous à l’agneau et aux légumes": "Lamb and vegetable couscous",
+    "Tajine végétarien": "Vegetarian tagine",
+    "Couscous végétarien": "Vegetarian couscous"
+  },
+  "salades": {
+    "Caviar d’aubergine": "Aubergine caviar",
+    "Tomates & oignons": "Tomato & onion",
+    "Salade de lentilles": "Lentil salad"
+  },
+  "petit-dejeuner": {
+    "Dur": "Boiled",
+    "Brouillé": "Scrambled",
+    "Au plat": "Fried",
+    "Coupe de fruits frais": "Fresh fruit platter",
+    "Œufs façon tajine": "Tagine-style eggs"
+  },
+  "soins": {
+    "Massage découverte": "Discovery massage",
+    "Massage relaxant ou tonique": "Relaxing or energising massage",
+    "Massage amincissant": "Slimming massage",
+    "Massage Signature": "Signature massage",
+    "Gommage à sec": "Dry scrub",
+    "Soin visage Académie": "Académie facial",
+    "Soin visage Natus": "Natus facial",
+    "Soin visage et corps à l’Orientale": "Oriental face and body ritual",
+    "Manucure simple": "Classic manicure",
+    "Pédicure simple": "Classic pedicure",
+    "Beauté des mains à l’Orientale": "Oriental hand ritual",
+    "Beauté des pieds à l’Orientale": "Oriental foot ritual",
+    "Pose vernis ou French": "Polish or French manicure",
+    "Jambes complètes": "Full legs",
+    "Demi-jambes": "Half legs",
+    "Dos": "Back",
+    "Bras": "Arms",
+    "Visage": "Face",
+    "Duvet, sourcils ou menton": "Lip, brows or chin",
+    "Aisselles": "Underarms",
+    "Maillot": "Bikini line"
+  },
+  "activites": {
+    "Excursion en quad": "Quad excursion",
+    "Balade à dos de dromadaire": "Camel ride",
+    "Balade à cheval": "Horse ride"
+  },
+  "options": {
+    "Toute la maison": "The whole house",
+    "Chambres uniquement": "Bedrooms only",
+    "Piscine": "Pool",
+    "Jacuzzi": "Jacuzzi",
+    "Jardin": "Garden"
+  }
+}

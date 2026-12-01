@@ -14,6 +14,12 @@
      entrée du dictionnaire ne sert plus, ou (--check) si guest/en/ n'est pas
      à jour.
 
+   - Noms du catalogue (plats, salades, soins, activités, options) :
+     guest/i18n/catalog-en.json, clé = nom français stable de la feuille.
+     Sert aux pages guest/en/ (repli après le dictionnaire de la page) et
+     génère guest/js/catalog-en.js, chargé par les pages anglaises seulement
+     (Mes demandes, récap, confirmation : lecture locale, sans réseau).
+
    node scripts/build-guest-en.mjs          écrit guest/en/
    node scripts/build-guest-en.mjs --check  vérifie seulement */
 import fs from "node:fs";
@@ -30,6 +36,52 @@ export const PAGES = [
   "piscine.html", "menage.html", "marrakech.html", "villa.html", "wifi.html", "loisirs.html",
   "acces.html", "demandes.html", "recap.html", "expire.html", "confirmation.html"
 ];
+
+export const CATALOG_JS = path.join(GUEST, "js", "catalog-en.js");
+
+// Clé du catalogue : sans accents, sans casse, apostrophes confondues, espaces réduits.
+// Même règle que la fonction key() de guest/js/catalog-en.js (et que les clés du Code.gs).
+export function catKey(s) {
+  return String(s == null ? "" : s).normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[’‘`´]/g, "'").replace(/[\s\u00A0\u202F]+/g, " ").trim().toLowerCase();
+}
+
+export function loadCatalog() {
+  const raw = JSON.parse(fs.readFileSync(path.join(GUEST, "i18n", "catalog-en.json"), "utf8"));
+  const map = new Map();
+  for (const [section, names] of Object.entries(raw)) {
+    if (section.startsWith("_")) continue;
+    for (const [fr, en] of Object.entries(names)) {
+      if (typeof en !== "string" || !en.trim()) throw new Error("catalog-en.json " + section + " : anglais vide pour « " + fr + " »");
+      const key = catKey(fr);
+      if (map.has(key)) throw new Error("catalog-en.json : doublon « " + fr + " »");
+      map.set(key, { fr, en, section });
+    }
+  }
+  return map;
+}
+
+export function catalogJs(catalog) {
+  const table = {};
+  for (const [key, entry] of [...catalog.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1))) table[key] = entry.en;
+  return "/* Généré par scripts/build-guest-en.mjs depuis guest/i18n/catalog-en.json : ne pas modifier à la main.\n"
+    + "   Noms du catalogue en anglais, pour l'affichage sur les pages anglaises seulement.\n"
+    + "   VZCatalogEn.name(fr) : nom anglais, ou le français tel quel si inconnu (jamais vide, jamais d'erreur). */\n"
+    + "(function () {\n"
+    + "  \"use strict\";\n"
+    + "  var T = " + JSON.stringify(table, null, 2).replace(/\n/g, "\n  ") + ";\n"
+    + "  function key(s) {\n"
+    + "    s = String(s == null ? \"\" : s);\n"
+    + "    if (s.normalize) s = s.normalize(\"NFD\").replace(/[\\u0300-\\u036f]/g, \"\");\n"
+    + "    return s.replace(/[\\u2019\\u2018`\\u00B4]/g, \"'\").replace(/[\\s\\u00A0\\u202F]+/g, \" \").replace(/^\\s+|\\s+$/g, \"\").toLowerCase();\n"
+    + "  }\n"
+    + "  window.VZCatalogEn = {\n"
+    + "    key: key,\n"
+    + "    has: function (fr) { return Object.prototype.hasOwnProperty.call(T, key(fr)); },\n"
+    + "    name: function (fr) { var k = key(fr); return k && Object.prototype.hasOwnProperty.call(T, k) ? T[k] : (fr == null ? \"\" : String(fr)); }\n"
+    + "  };\n"
+    + "})();\n";
+}
 
 // Attributs dont la valeur est lue ou entendue par l'invité.
 const TEXT_ATTRS = new Set(["aria-label", "alt", "placeholder", "title", "data-label-copy", "data-label-copied", "data-status-copied"]);
@@ -93,7 +145,8 @@ export function loadDict() {
     common: table(raw.common, "common"),
     pages,
     keep: new Set((raw.keep || []).map(norm)),
-    keepJs: new Set((raw.keepJs || []).map(norm))
+    keepJs: new Set((raw.keepJs || []).map(norm)),
+    catalog: loadCatalog()
   };
 }
 
@@ -128,6 +181,9 @@ function translatePage(name, src, dict, errors) {
       if (hit.used > hit.en.length) { errors.push(name + " : « " + key + " » apparaît plus de " + hit.en.length + " fois"); return null; }
       return hit.en[hit.used - 1];
     }
+    // Nom du catalogue (plat, soin, activité…) : même anglais que Mes demandes.
+    const cat = dict.catalog.get(catKey(text));
+    if (cat) return cat.en;
     if (!strict) return null;
     if ((kind === "js" ? dict.keepJs : dict.keep).has(key) || dict.keep.has(key)) return null;
     errors.push(name + " : pas d'anglais pour (" + kind + ") « " + key + " »");
@@ -141,6 +197,10 @@ function translatePage(name, src, dict, errors) {
     if (!html.includes(fr)) errors.push("index.html : sélecteur FR/EN introuvable");
     html = html.replace(fr, '\u0001<a href="../" hreflang="fr" lang="fr">FR</a><a href="./" hreflang="en" lang="en" aria-current="page">EN</a>\u0002');
   }
+  // Noms du catalogue pour le JS (Mes demandes, récap, confirmation) : avant requests.js / stay-board.js,
+  // même ?v= que ce script (un seul cache-bust pour tout le site, contrôlé par le doctor).
+  const anchor = html.match(/<script src="js\/(?:requests|stay-board)\.js(\?v=[0-9a-z]+)?"><\/script>/);
+  if (anchor) html = html.replace(anchor[0], '<script src="js/catalog-en.js' + (anchor[1] || "") + '"></script>\n' + anchor[0]);
   // Remplacements de code (formats d'heure, de prix, de date des scripts intégrés) : texte exact,
   // entouré de marqueurs pour que les chaînes déjà anglaises ne soient pas relues.
   for (const where of ["*", name]) {
@@ -247,6 +307,7 @@ export function build() {
   const dict = loadDict();
   const errors = [];
   const files = {};
+  const js = catalogJs(dict.catalog);
   for (const name of PAGES) {
     const src = fs.readFileSync(path.join(GUEST, name), "utf8");
     if (!/<html lang="fr">/.test(src)) errors.push(name + " : <html lang=\"fr\"> attendu");
@@ -263,14 +324,19 @@ export function build() {
       else if (Array.isArray(entry.en) && entry.used !== entry.en.length) errors.push("en.json " + where + " : « " + entry.fr + " » : " + entry.en.length + " traductions pour " + entry.used + " occurrences");
     }
   }
-  return { files, errors };
+  return { files, errors, catalogJs: js };
 }
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const check = process.argv.includes("--check");
-  const { files, errors } = build();
+  const { files, errors, catalogJs: js } = build();
   const stale = [];
+  const jsNow = fs.existsSync(CATALOG_JS) ? fs.readFileSync(CATALOG_JS, "utf8") : null;
+  if (jsNow !== js) {
+    if (check) stale.push("../js/catalog-en.js");
+    else fs.writeFileSync(CATALOG_JS, js);
+  }
   for (const [name, html] of Object.entries(files)) {
     const file = path.join(OUT, name);
     const now = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null;

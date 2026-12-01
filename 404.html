@@ -16,7 +16,10 @@
    fragment (never sent to a server, never in a Referer), then cleans it. */
 (function () {
   var m = (location.pathname || "").match(/^\/g\/([0-9a-z]{1,64})\/?$/i);
-  if (m) location.replace("/guest/#g=" + m[1]);
+  if (!m) return;
+  var base = "/guest/";
+  try { if (window.localStorage.getItem("villazeno.lang") === "en") base = "/guest/en/"; } catch (e) {}
+  location.replace(base + "#g=" + m[1]);
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">

@@ -24,6 +24,17 @@ var GUEST_SHELL_EN = enShell(GUEST_SHELL_FR);
 /* Pages au système « Pisé & Palmeraie » (script avec data-variant="systeme") : barre .nav du système,
    dans le flux de .app, mêmes destinations ; la fenêtre Contacts est celle de GUEST_SHELL_FR. */
 var GUEST_NAV_SYSTEME = "<nav class=\"nav\" aria-label=\"Navigation de l’espace invité\">\n<a href=\"__HOME__\" data-nav=\"accueil\" aria-label=\"Accueil\"><svg class=\"ico\" aria-hidden=\"true\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 10.6 12 4l8 6.6V20a1 1 0 0 1-1 1h-4.4v-5.6H9.4V21H5a1 1 0 0 1-1-1z\"/></svg><span>Accueil</span></a>\n<a href=\"demandes.html\" data-nav=\"demandes\" aria-label=\"Mes demandes\"><svg class=\"ico\" aria-hidden=\"true\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"5\" y=\"4.6\" width=\"14\" height=\"16.4\" rx=\"1.8\"/><path d=\"M9 3.4h6v2.6H9z\"/><path d=\"m8.6 11.6 1.4 1.4 2.6-2.6M14 12h1.6M8.6 16.6h6.8\"/></svg><span>Demandes</span></a>\n<a href=\"acces.html\" data-nav=\"acces\" aria-label=\"Accès\"><svg class=\"ico\" aria-hidden=\"true\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 21s6.6-5.8 6.6-11A6.6 6.6 0 0 0 5.4 10c0 5.2 6.6 11 6.6 11z\"/><circle cx=\"12\" cy=\"10\" r=\"2.3\"/></svg><span>Accès</span></a>\n<button type=\"button\" data-open-contacts aria-expanded=\"false\" aria-controls=\"contacts-dialog\" aria-label=\"Contacts utiles\"><svg class=\"ico\" aria-hidden=\"true\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"8.4\" r=\"3.4\"/><path d=\"M5.4 20.2c.8-3.6 3.5-5.6 6.6-5.6s5.8 2 6.6 5.6\"/></svg><span>Contacts</span></button>\n<a data-guest-whatsapp data-nav=\"whatsapp\" href=\"#accueil\" aria-label=\"Écrire à Mehdi, votre hôte, sur WhatsApp\"><svg class=\"ico\" aria-hidden=\"true\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4.4 19.6l1.2-3.7a8.1 8.1 0 1 1 2.9 2.7z\"/><path d=\"M9.4 8.5c.3-.5.8-.5 1.1 0l.7 1.3c.15.3.05.6-.2.8l-.4.4c.5 1.1 1.3 1.9 2.4 2.4l.4-.4c.2-.25.5-.35.8-.2l1.3.7c.5.3.5.8 0 1.1-.6.5-1.4.8-2.2.6-2.1-.6-3.9-2.4-4.5-4.5-.2-.8.1-1.6.6-2.2z\"/></svg><span>Mehdi</span></a>\n</nav>\n";
+/* Langue retenue (Jedy 01/12 17:43) : toucher FR ou EN sur le sélecteur enregistre
+   « fr » ou « en » dans localStorage (villazeno.lang), rien d'autre (ni nom, ni séjour,
+   ni jeton). /g/<code> (g/index.html, 404.html) rouvre alors le portail anglais. */
+(function () {
+  "use strict";
+  document.addEventListener("click", function (event) {
+    var link = event.target && event.target.closest ? event.target.closest(".lang-switch a[hreflang]") : null;
+    if (!link) return;
+    try { window.localStorage.setItem("villazeno.lang", link.getAttribute("hreflang") === "en" ? "en" : "fr"); } catch (e) {}
+  }, true);
+})();
 (function () {
   "use strict";
   var script = document.currentScript;

@@ -14,12 +14,15 @@ let srv;
 test.before(async () => { srv = await startServer("vercel"); });
 test.after(async () => { if (srv) await srv.close(); (await browser()).close(); });
 
-function newBackend(extra) {
+// opts.at : jour (décalage) des repas du séjour, arrivée la veille (P10 : J-14,
+// même mois que le déjeuner d'un autre séjour du banc, quelle que soit la date).
+function newBackend(extra, opts) {
+  const at = opts && opts.at != null ? opts.at : -1;
   const meal = (id, meal, people, total, more) => [id, new Date().toISOString(), "restauration", meal, "Invité",
-    JSON.stringify(Object.assign({ booking_id: ID, token: "tok" + id, date: day(-1), time: "09:30", meal, people, adults: people, children: 0 }, more || {})), total, "Fouzia", "Terminée", "", false];
+    JSON.stringify(Object.assign({ booking_id: ID, token: "tok" + id, date: day(at), time: "09:30", meal, people, adults: people, children: 0 }, more || {})), total, "Fouzia", "Terminée", "", false];
   return createBackend({
     session: "google", realShape: true, realDemandes: 6,
-    stays: [realRow({ booking_id: ID, nom: "Camille Exemple", telephone: "", date_arrivee: day(-6), date_depart: day(1), source: "Airbnb", adultes: 6, enfants: 0, bien: "Villa Zen'O", origine: "admin", lien_actif: true,
+    stays: [realRow({ booking_id: ID, nom: "Camille Exemple", telephone: "", date_arrivee: day(Math.min(-6, at - 1)), date_depart: day(1), source: "Airbnb", adultes: 6, enfants: 0, bien: "Villa Zen'O", origine: "admin", lien_actif: true,
       chauffage_piscine_jours: 3, chauffage_piscine_tarif_eur: 60, chauffage_jacuzzi_jours: 7, chauffage_jacuzzi_tarif_eur: 35, airbnb_frais_chambre: 1000, devise: "EUR" })],
     demandes: [meal("p7bf1", "breakfast", 6, 60)].concat(extra ? extra(meal) : []),
   });
@@ -294,7 +297,7 @@ test("P10 : offert partiel « petit_dejeuner:3 » → récap client = total enca
     const offered = meal("p7dn1", "dinner", 2, 40);
     offered[10] = true; // Offert dans Demandes
     return [meal("p7bf2", "breakfast", 4, 50), offered];
-  });
+  }, { at: -14 });
   const A = await admin(b, 390, 844);
   const page = A.page;
   try {
@@ -312,9 +315,18 @@ test("P10 : offert partiel « petit_dejeuner:3 » → récap client = total enca
     const r = b.stayRow(ID);
     assert.equal(String(r.offerts), "petit_dejeuner:3");
     assert.equal(Number(r.encaisse_total_eur), 502);
-    // Stats Services (mois en cours) : repas = 77 €, jamais le dîner offert.
+    // Stats Services, mois des repas (J-14, choisi explicitement : le test ne
+    // dépend pas du jour du mois) : repas = 77 €, jamais le dîner offert.
     await page.goto(srv.origin + "/admin/stats.html?vue=services");
     await page.locator("[data-sync] [data-refresh]:not([disabled])").waitFor({ timeout: 20000 });
+    const month = day(-14).slice(0, 7);
+    if (month !== day(0).slice(0, 7)) {
+      await page.click("[data-open-period]");
+      if (month.slice(0, 4) !== day(0).slice(0, 4)) await page.click("[data-sheet] [data-year='" + Number(month.slice(0, 4)) + "']");
+      await page.click("[data-sheet] [data-smonth='" + month + "']");
+    }
+    const mName = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1, 15).toLocaleString("fr-FR", { month: "long" });
+    assert.equal((await page.locator("[data-open-period]").innerText()).trim().toLowerCase(), mName + " " + month.slice(0, 4), "Stats sur le mois des repas");
     await page.waitForFunction(() => !document.querySelector("[data-no-data]"), null, { timeout: 20000 });
     await page.waitForFunction(() => document.querySelectorAll(".kpi b").length >= 6, null, { timeout: 20000 });
     const kpi = await page.locator(".kpi b").allInnerTexts();

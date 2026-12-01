@@ -42,7 +42,10 @@ test("pages anglaises : même balisage que le français, data-* identiques (feui
   const { PAGES } = await build();
   // data-label-copy / -copied / data-status-copied : textes lus à l'invité (bouton Wi-Fi), traduits exprès.
   const dataAttrs = (html) => [...strip(html).matchAll(/\s(data-[a-z-]+)(?:="([^"]*)")?/g)]
-    .filter((m) => !/^data-(label-copy|label-copied|status-copied)$/.test(m[1])).map((m) => m[1] + "=" + (m[2] || ""));
+    .filter((m) => !/^data-(label-copy|label-copied|status-copied)$/.test(m[1]))
+    // data-src : chemin de fichier (brochure spa), réécrit en ../ comme src ; comparé sans ce préfixe.
+    // Tous les autres data-* (data-label, data-wa, data-salad…) restent strictement identiques.
+    .map((m) => m[1] + "=" + (m[1] === "data-src" ? (m[2] || "").replace(/^\.\.\//, "") : (m[2] || "")));
   const classes = (html) => [...strip(html).matchAll(/\sclass="([^"]*)"/g)].map((m) => m[1]);
   for (const name of PAGES) {
     const fr = read("guest/" + name), en = read("guest/en/" + name);
@@ -62,6 +65,35 @@ test("pages anglaises : même balisage que le français, data-* identiques (feui
   assert.ok(read("guest/en/activites.html").includes('data-label="Excursion en quad"'));
   assert.ok(read("guest/en/massage.html").includes('data-label="Massage découverte"'));
   assert.ok(read("guest/en/piscine.html").includes('data-label="Jardin"'));
+});
+
+test("pages anglaises : chaque fichier référencé (src, href, srcset, data-src, poster, url()) existe depuis guest/en/", () => {
+  // Bug 01/12 : data-src="assets/brochure-spa-N.webp" non réécrit → /guest/en/assets/… en 404, brochure vide.
+  const dir = path.join(ROOT, "guest", "en");
+  const missing = [];
+  let checked = 0;
+  for (const name of fs.readdirSync(dir).filter((f) => f.endsWith(".html"))) {
+    const html = read("guest/en/" + name).replace(/<!--[\s\S]*?-->/g, "");
+    const refs = [];
+    for (const m of html.matchAll(/\s(src|href|data-src|poster)\s*=\s*"([^"]*)"/gi)) refs.push(m[2]);
+    for (const m of html.matchAll(/\ssrcset\s*=\s*"([^"]*)"/gi)) for (const part of m[1].split(",")) refs.push(part.trim().split(/\s+/)[0]);
+    for (const m of html.matchAll(/url\(\s*(['"]?)([^'")]+)\1\s*\)/gi)) refs.push(m[2]);
+    for (const ref of refs) {
+      // Externe, ancre, mailto/tel/wa.me…, racine du site (réécritures Vercel) : hors champ.
+      if (!ref || /^(?:[a-z][a-z0-9+.-]*:|\/\/|\/|#|\?)/i.test(ref)) continue;
+      const file = decodeURIComponent(ref.replace(/[?#].*$/, ""));
+      let target = path.resolve(dir, file);
+      if (ref.endsWith("/") || file === "." || file === "..") target = path.join(target, "index.html");
+      checked++;
+      if (!fs.existsSync(target) || !fs.statSync(target).isFile()) missing.push(name + " → " + ref);
+    }
+  }
+  assert.ok(checked > 100, "trop peu de références trouvées (" + checked + ")");
+  assert.deepEqual(missing, [], "fichiers introuvables depuis guest/en/");
+  // Brochure spa : mêmes fichiers que le français (guest/assets/), pas de copie sous guest/en/.
+  const brochure = [...read("guest/en/massage.html").matchAll(/data-src="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(brochure, [1, 2, 3, 4].map((n) => "../assets/brochure-spa-" + n + ".webp"));
+  assert.ok(!fs.existsSync(path.join(dir, "assets")), "pas de guest/en/assets/");
 });
 
 test("sélecteur FR/EN sur l'accueil seulement ; langue retenue (langue seulement) ; /g/ la respecte", async () => {

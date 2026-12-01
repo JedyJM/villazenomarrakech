@@ -3061,3 +3061,7 @@ html.is-brochure, html.is-brochure body { overflow: hidden; }
 .brochure-dots { display: flex; gap: 7px; }
 .brochure-dots i { width: 6px; height: 6px; border-radius: 50%; background: #5a5048; }
 .brochure-dots i.is-on { background: #e2c9a6; }
+/* Bar « Done » over the keyboard (portal.js), same as guest/systeme/shell.css. */
+.kb-done { position: absolute; z-index: 60; height: 44px; display: flex; align-items: center; justify-content: flex-end; padding: 0 20px; box-sizing: border-box; background: var(--paper); border-top: 1px solid var(--line); }
+.kb-done[hidden] { display: none; }
+.kb-done-btn { min-height: 44px; padding: 0 0 0 12px; border: 0; background: none; font: 600 15px/1 var(--sans); color: var(--terracotta); touch-action: manipulation; }

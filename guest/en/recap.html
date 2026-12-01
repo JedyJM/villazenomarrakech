@@ -23,7 +23,7 @@
 </header>
 <main id="contenu" class="request" data-recap-page>
 <div class="wrap recap-stack">
-<a class="request-back" href="../demandes.html" data-back>‹ My requests</a>
+<a class="request-back" href="demandes.html" data-back>‹ My requests</a>
 <h1>Stay summary</h1>
 <section class="recap-card recap-settled" data-settled hidden>
 <p class="recap-settled-head"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.8 12.4 10.6 15.2 16.4 9"/></svg><span data-settled-title>Settled at the villa</span></p>
@@ -39,7 +39,7 @@
 <ul class="recap-lines" data-paid></ul>
 </section>
 <div class="pay-dock" data-pay-dock>
-<p class="recap-rate">Rate used: 1&nbsp;€ = 10&nbsp;DH</p>
+<p class="recap-rate">Rate applied: €1 = 10 MAD</p>
 <div class="pay-choice">
 <button type="button" class="pay-cash" data-pay="cash" aria-pressed="true">Cash<small>euros or dirhams</small></button>
 <a class="pay-paypal" data-pay="paypal" aria-pressed="false" href="#">PayPal</a>
@@ -59,7 +59,7 @@
 (function () {
   var back = document.querySelector("[data-back]");
   var query = window.location.search || "";
-  if (back && query) back.href = "../demandes.html" + query;
+  if (back && query) back.href = "demandes.html" + query;
 })();
 </script>
 </body>

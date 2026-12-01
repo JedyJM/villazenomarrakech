@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
+<title>Getting to the villa | Villa Zen’O</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#F5EFE6">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="preload" href="../systeme/fonts/Cardo-Regular.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="../systeme/fonts/DMSans-var.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="../systeme/zeno.css?v=20261201b">
+<link rel="stylesheet" href="../systeme/zeno-services.css?v=20261201b">
+<link rel="stylesheet" href="../systeme/zeno-barre.css?v=20261201b">
+<link rel="stylesheet" href="../systeme/zeno-pages.css?v=20261201b">
+<link rel="stylesheet" href="../systeme/acces.css?v=20261201b">
+<link rel="stylesheet" href="../systeme/shell.css?v=20261201b">
+</head>
+<body class="sys-page page-access">
+<!-- Accès à la villa (maquette validée par Jedy : site/acces.html @c096688, dépôt villazeno-ios-check ; alerte à 11,5 px sur petit écran, décision 28/11 11:29). Liens Google Maps / Waze et plan agrandi : inchangés. -->
+<div class="app">
+<main class="screen" id="contenu">
+<div class="page">
+<div class="page-head"><a class="back" href="./" aria-label="Home"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></a><h1 class="page-title">Getting to the villa</h1></div><p class="page-lead" aria-hidden="true"></p>
+<div class="it-head gap"><h2 class="h2">Your route</h2><span class="pill">About 20 min</span></div>
+<div class="rt" style="margin-top:8px"><div class="on"><div class="n"><h3><strong>Route 1</strong></h3><span class="pill">Recommended</span></div><span class="via">Via the pharmacy</span><span class="min">20 min</span><p>At the traffic lights, with the pharmacy on your left: turn left, then go straight on.</p></div><div><div class="n"><h3><strong>Route 2</strong></h3></div><span class="via">Via Bab Atlas</span><span class="min">21 min</span><p>Follow the N8 to the Bab Atlas roundabout, then turn left.</p></div></div>
+<div class="att gap" role="note"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 2.8 19.5h18.4z"/><path d="M12 10v4.2M12 17.2v.1"/></svg><span><b>Please note:</b> never take the dirt track along Palais Namaskar, even if your GPS suggests it.</span></div>
+<div class="map4 gap"><button type="button" class="route-map-btn" data-open-map aria-haspopup="dialog" aria-controls="route-lightbox" aria-label="Enlarge the map of both routes"><img src="../assets/acces-carte.webp" alt="Map of both routes; the Palais Namaskar track is crossed out in red" width="1000" height="750"></button></div>
+<div class="go4 gap"><a class="p" href="https://www.google.com/maps/dir/?api=1&amp;origin=31.6347,-8.0089&amp;destination=31.676719,-7.909583&amp;waypoints=31.650133,-7.929123&amp;travelmode=driving"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s6.6-5.8 6.6-11A6.6 6.6 0 0 0 5.4 10c0 5.2 6.6 11 6.6 11z"/><circle cx="12" cy="10" r="2.3"/></svg>Google Maps</a><a class="s" href="https://www.waze.com/ul?ll=31.676719,-7.909583&amp;navigate=yes"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4 4 10.5l6.5 2.8L13.5 20z"/></svg>Waze</a></div>
+</div>
+</main>
+</div>
+<dialog class="route-lightbox" id="route-lightbox" aria-label="Large map">
+<button type="button" class="sheet-close" data-close-map>Close</button>
+<img src="../assets/acces-carte-full.webp" alt="Enlarged map of the routes to Villa Zen’O">
+</dialog>
+<script src="../js/guest-shell.js?v=20261201b" data-home="./" data-variant="systeme"></script>
+<script src="../../js/config.js"></script>
+<script src="../js/portal.js?v=20261201b"></script>
+<script src="../../js/vz-fields.js?v=20261201b"></script>
+<script src="../../js/vz-api.js?v=20261201b"></script>
+<script src="../js/guest-stay.js?v=20261201b"></script>
+<script src="../js/requests.js?v=20261201b"></script>
+<script>
+(function () {
+  var open = document.querySelector("[data-open-map]");
+  var box = document.getElementById("route-lightbox");
+  if (!open || !box) return;
+  open.addEventListener("click", function () { box.showModal(); });
+  box.addEventListener("click", function (event) {
+    if (event.target === box || event.target.closest("[data-close-map]")) box.close();
+  });
+})();
+</script>
+</body>
+</html>

@@ -53,6 +53,8 @@ function addDays(n) { const d = new Date(); d.setDate(d.getDate() + n); return i
 
 const STAY_ID = "LEA2611BX";
 const GUEST = "Léa Bernard";
+// Parameter names Google reserves on Apps Script web apps (HTTP 400).
+const RESERVED_PARAMS = ["c", "sid"];
 
 /* Fake Google ID token for the « session Google » mode (as in production:
    ADMIN_TEST_MODE false, real admin token). Not a real token: the mock
@@ -112,6 +114,13 @@ function createBackend(opts) {
     if (method === "GET") return box.ctx.doGet({ parameter: params });
     return box.ctx.doPost({ postData: { contents: body } });
   }
+  function reservedParams(url, contentType, body) {
+    const names = new Set(url.searchParams.keys());
+    if (body && /application\/x-www-form-urlencoded/i.test(contentType)) {
+      for (const k of new URLSearchParams(body).keys()) names.add(k);
+    }
+    return RESERVED_PARAMS.filter((k) => names.has(k));
+  }
   // Playwright route handler for https://script.google.com/macros/**.
   async function route(route) {
     const req = route.request();
@@ -120,8 +129,17 @@ function createBackend(opts) {
     const body = req.method() === "POST" ? (req.postData() || "{}") : "";
     let parsed = params;
     if (body) { try { parsed = JSON.parse(body); } catch (e) { parsed = {}; } }
-    const entry = { method: req.method(), action: parsed.action || (body ? "demande" : ""), params: parsed, at: Date.now() };
+    const entry = { method: req.method(), action: parsed.action || (body ? "demande" : ""), params: parsed, query: params, body, at: Date.now() };
     log.push(entry);
+    // Like Google: the web app reserves the parameter names c and sid. Any
+    // /exec request carrying one (query string, or a form-urlencoded body,
+    // which Google reads as parameters) gets an HTTP 400 « Page introuvable »
+    // before the script runs, without CORS header.
+    const reserved = reservedParams(url, req.headers()["content-type"] || "", body);
+    if (reserved.length) {
+      entry.reserved = reserved;
+      return route.fulfill({ status: 400, contentType: "text/html; charset=utf-8", body: "<html><body>Page introuvable</body></html>" });
+    }
     const mode = takeFault(Object.assign({ method: req.method() }, parsed, { action: entry.action }));
     // Apps Script answers in 0.3–1.5 s in production: opts.latency [min, max] ms.
     if (opts.latency) await new Promise((r) => setTimeout(r, opts.latency[0] + Math.random() * (opts.latency[1] - opts.latency[0])));
@@ -176,4 +194,4 @@ function createBackend(opts) {
   return { GOOGLE_TOKEN, inflightMax, route, fault, faults, log, whatsapp, demandes, stayRow, box, STAY_ID, GUEST, key: keyOf(STAY_ID), keyOf, addDays };
 }
 
-module.exports = { GOOGLE_TOKEN, DEM_HEADERS, RES_REAL, realRow, createBackend, block, STAY_ID, GUEST, keyOf, addDays, CODE, ROOT };
+module.exports = { RESERVED_PARAMS, GOOGLE_TOKEN, DEM_HEADERS, RES_REAL, realRow, createBackend, block, STAY_ID, GUEST, keyOf, addDays, CODE, ROOT };

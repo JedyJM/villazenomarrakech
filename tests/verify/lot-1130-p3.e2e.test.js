@@ -79,7 +79,8 @@ for (const mode of ["pages", "vercel"]) {
       // Le code ne part que vers action=resolve, une seule fois ; rien d'autre ne le voit.
       const resolves = b.log.filter((e) => e.action === "resolve");
       assert.equal(resolves.length, 1);
-      assert.equal(resolves[0].params.c, code);
+      assert.equal(resolves[0].params.code, code, "le code part dans code= (c et sid sont réservés par Google)");
+      assert.deepEqual(b.log.filter((e) => e.reserved), [], "aucune requête refusée par Google (c / sid)");
       assert.deepEqual(b.log.filter((e) => e.action === "list").map((e) => e.params.stay), [b.STAY_ID]);
       assert.equal(await P.page.evaluate((c) => JSON.stringify(localStorage) + JSON.stringify(sessionStorage) + location.href + JSON.stringify(history.state), code).then((t) => t.includes(code)), false);
       assert.ok(!logs.join("\n").includes(code), "aucune journalisation du code");
@@ -128,7 +129,7 @@ for (const mode of ["pages", "vercel"]) {
         assert.deepEqual(G.errors, []);
       } finally { await G.ctx.close(); }
     }
-    assert.equal(b.log.filter((e) => e.action === "resolve" && e.params.c === "abc").length, 0, "format refusé sans appel");
+    assert.equal(b.log.filter((e) => e.action === "resolve" && e.params.code === "abc").length, 0, "format refusé sans appel");
     // Séjour désactivé : le code (valide) ne l'ouvre plus.
     b.box.ctx.doPost({ postData: { contents: JSON.stringify({ action: "stay-link", token: b.GOOGLE_TOKEN, id: b.STAY_ID, op: "deactivate" }) } });
     const D = await phone(srv.origin, b);
@@ -197,7 +198,7 @@ async function fiche(A, srv, id) {
   return { text, copied: await A.page.evaluate(() => window.__copied) };
 }
 
-test("admin : message exact avec le lien court (retour à la ligne), Copier = même message, le lien ouvre le bon séjour", async () => {
+test("admin : message exact avec le lien court (retour à la ligne), Copier = le lien seul, le lien ouvre le bon séjour", async () => {
   const srv = servers.vercel;
   const b = newBackend();
   const A = await admin(b, srv);
@@ -207,7 +208,7 @@ test("admin : message exact avec le lien court (retour à la ligne), Copier = m�
     assert.match(code, /^[0-9abcdefghjkmnpqrstvwxyz]{12}$/, "code créé à la demande par l'admin");
     assert.equal(f.text, MSG + code);
     assert.equal(f.text.split("\n")[1], "https://villazenomarrakech.com/g/" + code, "lien seul sur sa ligne");
-    assert.equal(f.copied, f.text);
+    assert.equal(f.copied, "https://villazenomarrakech.com/g/" + code, "Copier : le lien seul, pas le message");
     assert.deepEqual(A.wa, [], "rien envoyé");
     await shot(A.page, "p3-admin-fiche.png");
     // Réouverture : le même code (pas de nouveau code à chaque ouverture).
@@ -237,7 +238,7 @@ test("admin + ancien script (codes inconnus) : retombe sur le lien long, sans er
   try {
     const f = await fiche(A, srv, b.STAY_ID);
     assert.equal(f.text, "Bonjour Léa, bienvenue à la Villa Zen'O ! Votre espace invité est prêt :\nhttps://villazenomarrakech.com/guest/?stay=" + b.STAY_ID + "&k=" + b.key);
-    assert.equal(f.copied, f.text);
+    assert.equal(f.copied, "https://villazenomarrakech.com/guest/?stay=" + b.STAY_ID + "&k=" + b.key, "Copier : le lien seul");
     assert.equal(await A.page.locator("[data-link-error]").textContent(), "", "aucune erreur affichée");
     assert.deepEqual(A.errors, []);
   } finally { await A.ctx.close(); }

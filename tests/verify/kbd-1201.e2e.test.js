@@ -1,13 +1,17 @@
-// Lot du 01/12, pièce 1 : barre « Terminé » au-dessus du clavier iPhone sur
-// chaque champ texte / note du portail invité (liste partagée avec le banc
-// iOS : kbd-fields-1201.json). WebKit iPhone 16 (390×844) et SE (375×667),
-// vrai script (VZ_GAS_CODE), données fictives, rien n'est envoyé.
+// Lot du 01/12, pièce 6 (décision de Jedy 01/12 10:59) : AUCUNE barre
+// « Terminé » au-dessus du clavier iPhone. Sur chaque champ texte / note du
+// portail invité (liste partagée avec le banc iOS : kbd-fields-1201.json) :
+// enterkeyhint="done" (touche ✓ bleue), Entrée ferme le clavier sans rien
+// envoyer, tap dehors ferme, champ visible au-dessus du clavier, barre du bas
+// masquée pendant la saisie puis revenue, page remise exactement en place
+// (défilement d'avant le focus compris). WebKit iPhone 16 (390×844) et SE
+// (375×667), vrai script (VZ_GAS_CODE), données fictives, rien n'est envoyé.
 //
 // Clavier émulé comme dans lot-1130-p5 : la fenêtre ne change pas, seule la
 // zone visible (visualViewport) rétrécit et peut être décalée ; ou Safari
 // fait défiler le document lui-même. Ces émulations ont déjà donné de faux
 // succès sur la PEINTURE iOS 26 : seul le vrai simulateur fait foi pour le
-// rendu ; ce test garde la logique (barre, blur, retour en place, actions).
+// rendu ; ce test garde la logique (pas de barre, blur, retour en place, actions).
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -109,13 +113,11 @@ function sameLayout(a, b, where) {
   });
 }
 
-// Clavier ouvert : barre Terminé, champ, barre du bas.
+// Clavier ouvert : champ, barre du bas, aucune barre ajoutée.
 function seen(sel) {
   const el = document.querySelector(sel);
   const vv = window.visualViewport;
   const vTop = vv.pageTop - window.scrollY, vBottom = vTop + vv.height;
-  const bar = document.querySelector("[data-kb-done]");
-  const btn = document.querySelector("[data-kb-done-btn]");
   const navs = Array.from(document.querySelectorAll(".app > .nav, .bottom-nav"));
   const navOver = navs.some((n) => {
     const cs = getComputedStyle(n);
@@ -123,20 +125,27 @@ function seen(sel) {
     const r = n.getBoundingClientRect();
     return r.height > 0 && r.bottom > vTop && r.top < vBottom;
   });
-  const shown = !!bar && !bar.hidden && getComputedStyle(bar).display !== "none";
-  const br = shown ? bar.getBoundingClientRect() : null;
-  const bt = shown ? btn.getBoundingClientRect() : null;
-  // Le bouton est-il vraiment touchable (rien par-dessus) ?
-  const hit = shown ? document.elementFromPoint(bt.left + bt.width / 2, bt.top + bt.height / 2) : null;
   const r = el.getBoundingClientRect();
   const head = document.querySelector(".site-header");
   const headBottom = head ? Math.max(0, head.getBoundingClientRect().bottom) : 0;
   return {
-    active: document.activeElement === el, shown, navOver,
-    bar: br && { top: br.top - vTop, bottom: vBottom - br.bottom, left: br.left, width: br.width, vw: vv.width, h: br.height, pos: getComputedStyle(bar).position },
-    btn: bt && { right: br.right - bt.right, h: bt.height, text: btn.textContent.trim(), label: btn.getAttribute("aria-label"), type: btn.type, tag: btn.tagName, hit: !!hit && btn.contains(hit) },
-    field: { top: r.top - Math.max(vTop, headBottom), gapToBar: br ? br.top - r.bottom : vBottom - r.bottom },
+    active: document.activeElement === el, navOver,
+    field: { top: r.top - Math.max(vTop, headBottom), gapToKb: vBottom - r.bottom },
   };
+}
+
+// Ce qui pourrait être une barre « Terminé » / « Done » : enfants directs de
+// body (une barre ajoutée vit hors de .app), anciens attributs/classes, et
+// tout élément dont le texte ou l'aria-label est « Terminé » / « Done ».
+function extras() {
+  const kids = Array.from(document.body.children).map((e) => e.tagName + (e.id ? "#" + e.id : "") + "." + (typeof e.className === "string" ? e.className : ""));
+  const old = document.querySelectorAll("[data-kb-done], [data-kb-done-btn], .kb-done, .kb-done-btn").length;
+  const words = /^(terminé|done)\b/i;
+  const named = Array.from(document.querySelectorAll("body *")).filter((e) => {
+    const own = Array.from(e.childNodes).filter((n) => n.nodeType === 3).map((n) => n.nodeValue).join("").trim();
+    return words.test(own) && !/^terminée/i.test(own) || words.test(e.getAttribute("aria-label") || "");
+  }).map((e) => e.outerHTML.slice(0, 120));
+  return { kids, old, named };
 }
 
 function formState(form) {
@@ -151,11 +160,10 @@ function emptyPoint(sel) {
   const vv = window.visualViewport;
   const vTop = vv.pageTop - window.scrollY;
   const field = document.querySelector(sel);
-  const bar = document.querySelector("[data-kb-done]");
   for (let y = vTop + 12; y < vTop + vv.height - 56; y += 6) {
     for (const x of [6, 12, window.innerWidth - 8]) {
       const el = document.elementFromPoint(x, y);
-      if (!el || el === field || field.contains(el) || (bar && bar.contains(el))) continue;
+      if (!el || el === field || field.contains(el)) continue;
       if (el.closest("button, a, label, input, textarea, select, summary, [role=button], [role=tab], [tabindex], [data-show]")) continue;
       if (getComputedStyle(el).cursor === "pointer") continue;
       return { x, y };
@@ -174,8 +182,14 @@ async function closeKb(P) {
   await P.page.waitForTimeout(400);
 }
 
+// Le champ est-il toujours l'élément actif ?
+const isActive = (s) => document.activeElement === document.querySelector(s);
+// Fait défiler la page pour que le champ soit au milieu de l'écran (rien ne
+// bouge s'il ne peut pas défiler) : le retour en place doit revenir LÀ.
+const centre = (s) => { document.querySelector(s).scrollIntoView({ block: "center" }); };
+
 for (const [w, h, kb, dev] of SIZES) {
-  test("Barre « Terminé » " + w + "×" + h + " : chaque champ texte / note de la liste", async () => {
+  test("Clavier sans barre « Terminé » " + w + "×" + h + " : chaque champ texte / note de la liste", async () => {
     const b = H.createBackend();
     const P = await phoneAt(b, w, h);
     const report = [];
@@ -184,102 +198,121 @@ for (const [w, h, kb, dev] of SIZES) {
         const where0 = dev + " " + f.page + (f.pane ? "#" + f.pane : "") + " " + f.selector;
         await open(P, b, f);
         assert.equal(await P.page.locator(f.selector).count(), 1, where0 + " : champ trouvé");
-        // enterkeyhint="done" sur les champs d'une ligne, pas sur les notes (Entrée = retour à la ligne).
-        const hint = await P.page.getAttribute(f.selector, "enterkeyhint");
-        if (f.oneLine) assert.equal(hint, "done", where0 + " : enterkeyhint=done");
-        else assert.notEqual(hint, "done", where0 + " : note multi-ligne sans enterkeyhint=done");
+        // Touche ✓ du clavier sur les 10 champs, notes (textarea) comprises.
+        assert.equal(await P.page.getAttribute(f.selector, "enterkeyhint"), "done", where0 + " : enterkeyhint=done");
         const before = await P.page.evaluate(layout);
-        // Pas de barre clavier fermé.
-        assert.equal(await P.page.locator("[data-kb-done]:visible").count(), 0, where0 + " : barre visible sans clavier");
+        const ex0 = await P.page.evaluate(extras);
+        assert.equal(ex0.old, 0, where0 + " : élément de barre clavier dans la page");
+        assert.deepEqual(ex0.named, [], where0 + " : élément « Terminé » / « Done »");
 
         for (const mode of [0, 1, 2]) { // 0 clavier ; 1 zone visible décalée ; 2 Safari fait défiler le document
           const where = where0 + (mode === 2 ? " (Safari défile)" : mode ? " (zone décalée)" : "");
-          // Focus sans clavier réellement ouvert : pas de barre.
-          if (mode === 0) {
-            await P.page.click(f.selector);
-            await P.page.waitForTimeout(150);
-            assert.equal(await P.page.locator("[data-kb-done]:visible").count(), 0, where + " : barre sans clavier ouvert");
-            await P.page.evaluate(() => document.activeElement.blur());
-            await P.page.waitForTimeout(400);
-          }
           await focusOpen(P, f, kb, mode);
           const v = await P.page.evaluate(seen, f.selector);
           report.push(where + " " + JSON.stringify(v));
           assert.ok(v.active, where + " : garde le focus");
-          assert.ok(v.shown, where + " : barre Terminé affichée");
-          assert.notEqual(v.bar.pos, "fixed", where + " : barre en position fixed (iOS 26)");
-          assert.ok(Math.abs(v.bar.bottom) <= 1, where + " : barre pas accrochée au clavier (" + v.bar.bottom + ")");
-          assert.ok(Math.abs(v.bar.left) <= 1 && Math.abs(v.bar.width - v.bar.vw) <= 1, where + " : barre pas sur toute la largeur");
-          assert.ok(v.bar.h <= 48, where + " : barre trop haute (" + v.bar.h + ")");
-          assert.equal(v.btn.tag, "BUTTON");
-          assert.equal(v.btn.type, "button");
-          assert.equal(v.btn.text, "Terminé");
-          assert.equal(v.btn.label, "Terminé, fermer le clavier");
-          assert.ok(v.btn.h >= 44, where + " : cible < 44 px (" + v.btn.h + ")");
-          assert.ok(Math.abs(v.btn.right - MARGIN) <= 1, where + " : bouton pas sur la marge du texte (" + v.btn.right + ")");
-          assert.ok(v.btn.hit, where + " : bouton recouvert");
+          assert.deepEqual(await P.page.evaluate(extras), ex0, where + " : barre ou élément ajouté clavier ouvert");
           assert.equal(v.navOver, false, where + " : barre du bas flottante au-dessus du clavier");
           assert.ok(v.field.top >= 0, where + " : champ coupé en haut (" + v.field.top + ")");
-          assert.ok(v.field.gapToBar >= 0, where + " : champ caché sous la barre Terminé (" + v.field.gapToBar + ")");
-          // Frappe : la barre reste, le champ reste visible.
+          assert.ok(v.field.gapToKb >= 0, where + " : champ caché sous le clavier (" + v.field.gapToKb + ")");
+          // Frappe : le champ reste visible, rien n'apparaît.
           await P.page.keyboard.type("Treef");
           await P.page.waitForTimeout(150);
           const typed = await P.page.evaluate(seen, f.selector);
-          assert.ok(typed.shown && typed.active && typed.field.top >= 0 && typed.field.gapToBar >= 0, where + " : pendant la frappe " + JSON.stringify(typed));
+          assert.ok(typed.active && !typed.navOver && typed.field.top >= 0 && typed.field.gapToKb >= 0, where + " : pendant la frappe " + JSON.stringify(typed));
+          assert.deepEqual(await P.page.evaluate(extras), ex0, where + " : élément ajouté pendant la frappe");
           if (mode === 0) await P.page.screenshot({ path: path.join(SHOTS, dev + "-" + f.page.replace(".html", "") + (f.pane ? "-" + f.pane : "") + "-" + f.name + "-clavier.png") });
-          // « Terminé » : blur, barre masquée, puis le clavier se ferme.
-          await P.page.click("[data-kb-done-btn]");
-          assert.equal(await P.page.evaluate((s) => document.activeElement === document.querySelector(s), f.selector), false, where + " : Terminé n'a pas fermé le champ");
-          assert.equal(await P.page.locator("[data-kb-done]:visible").count(), 0, where + " : barre restée après Terminé");
+          // Touche ✓ (Entrée) : blur, aucun retour à la ligne, rien d'envoyé.
+          const sent = b.demandes().length;
+          const val = await P.page.inputValue(f.selector);
+          await P.page.keyboard.press("Enter");
+          await P.page.waitForTimeout(150);
+          assert.equal(await P.page.evaluate(isActive, f.selector), false, where + " : Entrée n'a pas fermé le champ");
+          assert.equal(await P.page.inputValue(f.selector), val, where + " : Entrée a changé le texte");
           await closeKb(P);
+          await P.page.waitForTimeout(300);
+          assert.equal(b.demandes().length, sent, where + " : Entrée a envoyé la demande");
+          assert.equal(await P.page.locator(f.selector.split(" ")[0] + " [data-confirm-list]:visible, [data-send-status]:visible").count(), 0, where + " : envoi affiché après Entrée");
           await P.page.fill(f.selector, "");
           await P.page.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur());
           await P.page.waitForTimeout(400);
-          sameLayout(before, await P.page.evaluate(layout), where + " après Terminé");
+          sameLayout(before, await P.page.evaluate(layout), where + " après Entrée");
         }
 
-        // Tap en dehors du champ : blur.
+        // Tap en dehors du champ : blur, page remise en place.
         await focusOpen(P, f, kb, 0);
         const pt = await P.page.evaluate(emptyPoint, f.selector);
         assert.ok(pt, where0 + " : zone vide trouvée");
         await P.page.mouse.click(pt.x, pt.y);
         await P.page.waitForTimeout(100);
-        assert.equal(await P.page.evaluate((s) => document.activeElement === document.querySelector(s), f.selector), false, where0 + " : tap dehors n'a pas fermé le champ");
-        assert.equal(await P.page.locator("[data-kb-done]:visible").count(), 0, where0 + " : barre restée après tap dehors");
+        assert.equal(await P.page.evaluate(isActive, f.selector), false, where0 + " : tap dehors n'a pas fermé le champ");
         await closeKb(P);
         sameLayout(before, await P.page.evaluate(layout), where0 + " après tap dehors");
+        assert.deepEqual(await P.page.evaluate(extras), ex0, where0 + " : élément resté après tap dehors");
+
+        // Page défilée avant le focus : après fermeture (tap dehors puis
+        // Entrée), elle revient à ce défilement-là, pas en haut.
+        for (const how of ["tap dehors", "Entrée"]) {
+          await P.page.evaluate(centre, f.selector);
+          await P.page.waitForTimeout(300);
+          const rest = await P.page.evaluate(layout);
+          await focusOpen(P, f, kb, 2);
+          const v = await P.page.evaluate(seen, f.selector);
+          assert.ok(v.active && !v.navOver && v.field.top >= 0 && v.field.gapToKb >= 0, where0 + " défilée : " + JSON.stringify(v));
+          if (how === "Entrée") await P.page.keyboard.press("Enter");
+          else {
+            const p2 = await P.page.evaluate(emptyPoint, f.selector);
+            assert.ok(p2, where0 + " défilée : zone vide trouvée");
+            await P.page.mouse.click(p2.x, p2.y);
+          }
+          await P.page.waitForTimeout(100);
+          assert.equal(await P.page.evaluate(isActive, f.selector), false, where0 + " défilée : " + how + " n'a pas fermé le champ");
+          await closeKb(P);
+          await P.page.waitForTimeout(500);
+          sameLayout(rest, await P.page.evaluate(layout), where0 + " défilée (scrollY " + rest.scrollY + ", .screen " + rest.screenTop + ") après " + how);
+        }
+        await P.page.evaluate(() => { window.scrollTo(0, 0); const s = document.querySelector(".screen"); if (s) s.scrollTop = 0; });
 
         // Tap sur un bouton / chip du formulaire pendant la saisie : son action se fait.
         const form = f.selector.split(" ")[0];
+        await open(P, b, f);
         await focusOpen(P, f, kb, 0);
         const s0 = await P.page.evaluate(formState, form);
         await P.page.click(f.control);
         await P.page.waitForTimeout(600);
         const s1 = await P.page.evaluate(formState, form);
         assert.notEqual(s1, s0, where0 + " : " + f.control + " sans effet pendant la saisie");
-        assert.equal(await P.page.evaluate((s) => document.activeElement === document.querySelector(s), f.selector), false, where0 + " : champ resté actif après le bouton");
+        assert.equal(await P.page.evaluate(isActive, f.selector), false, where0 + " : champ resté actif après le bouton");
         await closeKb(P);
-
-        // Touche « Terminé » du clavier (Entrée) sur un champ d'une ligne : ferme, n'envoie rien.
-        if (f.oneLine) {
-          await open(P, b, f);
-          const sent = b.demandes().length;
-          await focusOpen(P, f, kb, 0);
-          await P.page.keyboard.type("AT 123");
-          await P.page.keyboard.press("Enter");
-          await P.page.waitForTimeout(300);
-          assert.equal(await P.page.evaluate((s) => document.activeElement === document.querySelector(s), f.selector), false, where0 + " : Entrée n'a pas fermé le champ");
-          assert.equal(await P.page.inputValue(f.selector), "AT 123", where0 + " : texte perdu");
-          await closeKb(P);
-          await P.page.waitForTimeout(300);
-          assert.equal(b.demandes().length, sent, where0 + " : Entrée a envoyé la demande");
-        }
       }
       fs.writeFileSync(path.join(SHOTS, dev + "-report.txt"), report.join("\n") + "\n");
       assert.deepEqual(P.errors, []);
     } finally { await P.ctx.close(); }
   });
 }
+
+// Plus aucune trace de la barre dans le code servi (FR et EN).
+test("Aucune barre « Terminé » / « Done » dans le code du portail", () => {
+  const files = ["guest/js/portal.js", "guest/systeme/shell.css", "guest/css/portal.css"];
+  for (const file of files) {
+    const src = fs.readFileSync(path.join(H.ROOT, file), "utf8");
+    assert.doesNotMatch(src, /kb-done|[Tt]erminé|"Done"|>Done<|[Ff]ermer le clavier|[Cc]lose the keyboard/, file); // "done" en minuscules = valeur d'enterkeyhint
+  }
+});
+
+// enterkeyhint="done" sur chaque champ texte / note des pages invité, EN comprises.
+test("enterkeyhint=done sur tous les champs texte / note (FR et EN)", () => {
+  for (const sub of ["guest", "guest/en"]) {
+    const dir = path.join(H.ROOT, sub);
+    for (const file of fs.readdirSync(dir).filter((n) => n.endsWith(".html"))) {
+      const html = fs.readFileSync(path.join(dir, file), "utf8");
+      for (const m of html.matchAll(/<(input|textarea)\b[^>]*>/g)) {
+        if (m[1] === "input" && /type="(?!text"|tel"|email"|number"|search"|url")/.test(m[0])) continue;
+        assert.match(m[0], /enterkeyhint="done"/, sub + "/" + file + " : " + m[0].slice(0, 80));
+      }
+    }
+  }
+});
 
 // Tous les champs texte / note des pages invité FR sont dans la liste partagée.
 test("Liste kbd-fields-1201 complète (pages invité FR)", () => {

@@ -1,5 +1,5 @@
 {
-  "note": "Champs texte / note des pages invité (input text/tel/email/number hors date-heure, textarea). Partagé par tests/verify/kbd-1201.e2e.test.js et le banc iOS. pane = onglet à ouvrir ([data-show]), note = « Ajouter une note » à toucher ([data-comment-toggle]) avant le champ. oneLine = enterkeyhint=\"done\" attendu. control = bouton / chip du même formulaire, touché pendant la saisie : son action doit se faire.",
+  "note": "Champs texte / note des pages invité (input text/tel/email/number hors date-heure, textarea). Partagé par tests/verify/kbd-1201.e2e.test.js et le banc iOS. pane = onglet à ouvrir ([data-show]), note = « Ajouter une note » à toucher ([data-comment-toggle]) avant le champ. oneLine = enterkeyhint=\"done\" attendu : Entrée (touche ✓) ferme le clavier ; tous les champs, notes comprises (décision Jedy 01/12 10:59, pas de barre « Terminé »). control = bouton / chip du même formulaire, touché pendant la saisie : son action doit se faire.",
   "fields": [
     {
       "page": "restauration.html",
@@ -42,7 +42,7 @@
       "name": "comment",
       "tag": "textarea",
       "label": "Transfert aéroport : note",
-      "oneLine": false,
+      "oneLine": true,
       "control": "[data-transfer-form] [data-step=baby][data-dir=\"1\"]"
     },
     {
@@ -64,7 +64,7 @@
       "name": "comment",
       "tag": "textarea",
       "label": "Location de voiture : note",
-      "oneLine": false,
+      "oneLine": true,
       "control": "[data-rental-form] label:has(input[name=car_type][value=\"4x4\"])"
     },
     {
@@ -75,7 +75,7 @@
       "name": "comment",
       "tag": "textarea",
       "label": "Ménage : note",
-      "oneLine": false,
+      "oneLine": true,
       "control": "[data-menage-form] label.pick:nth-of-type(2)"
     },
     {
@@ -86,7 +86,7 @@
       "name": "comment",
       "tag": "textarea",
       "label": "Piscine : note",
-      "oneLine": false,
+      "oneLine": true,
       "control": "[data-pool-form] [data-clean=jacuzzi]"
     },
     {
@@ -97,7 +97,7 @@
       "name": "comment",
       "tag": "textarea",
       "label": "Activités : note",
-      "oneLine": false,
+      "oneLine": true,
       "control": "[data-activity-form] [data-count=quad1][data-dir=\"1\"]"
     },
     {
@@ -108,7 +108,7 @@
       "name": "comment",
       "tag": "textarea",
       "label": "Massage : note",
-      "oneLine": false,
+      "oneLine": true,
       "control": "[data-massage-form] button.addb[data-add]"
     }
   ]

@@ -1,5 +1,6 @@
 // Captures clavier fermé des pages à formulaire, pour comparer pixel à pixel
-// avant (origin/main) / après (branche) la barre « Terminé » (lot 01/12, pièce 1).
+// avant (origin/main) / après (branche) : aucune barre « Terminé », rien ne
+// change visuellement clavier fermé (lot 01/12, pièce 6).
 //   node tests/verify/kbd-1201-shots.js <racine du site> <dossier de sortie>
 // États : repos ; note ouverte ; après une saisie fermée (focus, clavier,
 // fermeture, clavier parti). Mock du script = backend.js (VZ_GAS_CODE).

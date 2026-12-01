@@ -415,6 +415,13 @@
     return isEn() ? en : fr;
   }
 
+  // Nom du catalogue (plat, salade, soin, activité) : anglais sur les pages anglaises,
+  // lu en local dans guest/js/catalog-en.js ; nom inconnu ou page française : le français
+  // tel quel. Affichage seulement : la feuille et les WhatsApp gardent data-label.
+  function nameShown(fr) {
+    return isEn() && window.VZCatalogEn ? window.VZCatalogEn.name(fr) : fr;
+  }
+
   function money(amount) {
     return amount + "\u00A0MAD"; // services in MAD (decisions 2026-11-28 08:17 / 08:46)
   }
@@ -1731,7 +1738,7 @@
         });
         if (quote.supplement) en.push("supplement " + euro(quote.supplement));
         if (quote.fruit) en.push("fruit platter " + euro(quote.fruit));
-        if (quote.tajine) en.push(quote.tajineCount + " tajine egg" + (quote.tajineCount > 1 ? "s" : "") + " × " + euro(quote.tajine / quote.tajineCount));
+        if (quote.tajine) en.push(quote.tajineCount + " tagine egg" + (quote.tajineCount > 1 ? "s" : "") + " × " + euro(quote.tajine / quote.tajineCount));
         return en.join(" + ");
       }
       var bits = quote.groups.map(function (group) {
@@ -1914,8 +1921,8 @@
         supplement_dh: quote.supplement || 0,
         bill_label: quote.bill
       };
-      // Guest confirmation, with prices (English on the English page; dish
-      // and salad names stay French, Jedy 01/12).
+      // Guest confirmation, with prices (English on the English page, dish
+      // and salad names included: catalog-en.js, Jedy 01/12 17:41).
       var en = isEn();
       var kidShown = en ? [["Children aged 4–11", people.kids.de_4_a_11], ["Children under 4", people.kids.moins_4]].filter(function (row) { return row[1] > 0; }) : kidRows;
       var rows = [
@@ -1926,13 +1933,13 @@
       if (breakfast) rows.push([text("Œufs", "Eggs"), (en ? eggs.shown : eggLabel) || text("Aucun œuf", "No eggs")]);
       rows.push([text("Adultes", "Adults"), String(people.adults)]);
       kidShown.forEach(function (row) { rows.push([row[0], String(row[1])]); });
-      if (salads.length) rows.push([text("Salades", "Salads"), salads.join(", ")]);
+      if (salads.length) rows.push([text("Salades", "Salads"), salads.map(function (name) { return nameShown(name); }).join(", ")]);
       dishes.forEach(function (item) {
-        rows.push([item.label, item.count + " · " + euro(quote.sums[item.label] || 0)]);
+        rows.push([nameShown(item.label), item.count + " · " + euro(quote.sums[item.label] || 0)]);
       });
       if (quote.supplement) rows.push(en ? ["Supplement", "Breakfast before " + clockEn(earlyRule().before) + ": " + euro(quote.supplement)] : ["Supplément", "Petit-déjeuner avant " + clockLabel(earlyRule().before) + " : " + euro(quote.supplement)]);
       if (quote.fruit) rows.push(en ? ["Fresh fruit platter", "for the table · " + euro(quote.fruit)] : ["Coupe de fruits frais", "pour la table · " + euro(quote.fruit)]);
-      if (quote.tajine) rows.push([text("Œufs façon tajine", "Tajine-style eggs"), quote.tajineCount + " · " + euro(quote.tajine)]);
+      if (quote.tajine) rows.push([text("Œufs façon tajine", "Tagine-style eggs"), quote.tajineCount + " · " + euro(quote.tajine)]);
       rows.push(["Total", personWord(people.total) + " · " + euro(quote.total)]);
       if (allergies) rows.push([text("Allergies ou demandes", "Allergies or requests"), allergies]);
       // Staff summary (Sheet resume, WhatsApp): never a price.
@@ -2100,7 +2107,6 @@
       activity.querySelector("[name='date']").min = tomorrowISO();
       activity.querySelector("[name='date']").setAttribute("data-date-floor", tomorrowISO());
       var mixNoun = { quad: ["quad", "quads"], dromadaire: ["dromadaire", "dromadaires"] };
-      var ACTIVITY_EN = { quad: "Quad excursion", dromadaire: "Camel ride", cheval: "Horse ride" };
       bindComment(activity);
       function readCount(name, min, max) {
         var input = activity.querySelector("[name='" + name + "']");
@@ -2224,7 +2230,7 @@
         frRows.push(["Date", formatDateFr(fields.date)], ["Heure", fields.time], ["Départ", guest.villa]);
         if (quote.total != null && quote.vehicles) frRows.push(["Total", moneyFr(quote.total)]);
         if (fields.comment) frRows.push(["Note", fields.comment]);
-        var actShown = isEn() ? (ACTIVITY_EN[chosen.value] || fields.activity_label) : fields.activity_label;
+        var actShown = nameShown(fields.activity_label);
         var durShown = isEn() ? String(fields.duration).replace(/^1 heure$/, "1 hour").replace(/ heures$/, " hours") : fields.duration;
         var rows = frRows;
         if (isEn()) {
@@ -2308,11 +2314,10 @@
           price: Number(item.getAttribute("data-price"))
         };
       }
-      // Nom écrit sur la page (anglais sur la page anglaise), pour l'affichage seulement ;
-      // item.label (data-label) reste la valeur envoyée.
+      // Nom du soin pour l'affichage (anglais du catalogue sur la page anglaise, comme
+      // Mes demandes) ; item.label (data-label) reste la valeur envoyée.
       function soinShown(item) {
-        var node = isEn() ? massage.querySelector('.soin[data-soin="' + item.id + '"] .nm') : null;
-        return node ? node.textContent.trim() : item.label;
+        return nameShown(item.label);
       }
       function soinLine(item) {
         var name = item.minutes ? item.label + " · " + item.minutes : item.label;

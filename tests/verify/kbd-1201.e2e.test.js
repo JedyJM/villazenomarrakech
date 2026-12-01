@@ -300,18 +300,28 @@ test("Aucune barre « Terminé » / « Done » dans le code du portail", () => {
   }
 });
 
-// enterkeyhint="done" sur chaque champ texte / note des pages invité, EN comprises.
-test("enterkeyhint=done sur tous les champs texte / note (FR et EN)", () => {
-  for (const sub of ["guest", "guest/en"]) {
-    const dir = path.join(H.ROOT, sub);
-    for (const file of fs.readdirSync(dir).filter((n) => n.endsWith(".html"))) {
-      const html = fs.readFileSync(path.join(dir, file), "utf8");
-      for (const m of html.matchAll(/<(input|textarea)\b[^>]*>/g)) {
-        if (m[1] === "input" && /type="(?!text"|tel"|email"|number"|search"|url")/.test(m[0])) continue;
-        assert.match(m[0], /enterkeyhint="done"/, sub + "/" + file + " : " + m[0].slice(0, 80));
+// enterkeyhint="done" sur chaque champ texte / note des pages invité, EN
+// comprises, tel que la page le donne une fois chargée (les notes le
+// reçoivent de portal.js : le balisage validé des pages ne change pas).
+test("enterkeyhint=done sur tous les champs texte / note, pages chargées (FR et EN)", async () => {
+  const b = H.createBackend();
+  const P = await phoneAt(b, 390, 844);
+  try {
+    for (const sub of ["guest", "guest/en"]) {
+      const dir = path.join(H.ROOT, sub);
+      for (const file of fs.readdirSync(dir).filter((n) => n.endsWith(".html"))) {
+        if (!/<textarea\b|<input\b(?![^>]*type="(hidden|checkbox|radio|button|submit|reset|file|range|image|color|date|time)")/.test(fs.readFileSync(path.join(dir, file), "utf8"))) continue;
+        await P.page.goto(srv.origin + "/" + sub + "/" + file + "?stay=" + b.STAY_ID + "&k=" + b.key);
+        await P.page.waitForLoadState("load");
+        const missing = await P.page.evaluate(() => Array.from(document.querySelectorAll("textarea, input")).filter((el) => {
+          if (el.tagName === "INPUT" && ["text", "tel", "email", "number", "search", "url"].indexOf(el.type) === -1) return false;
+          return el.getAttribute("enterkeyhint") !== "done";
+        }).map((el) => el.outerHTML.slice(0, 90)));
+        assert.deepEqual(missing, [], sub + "/" + file);
       }
     }
-  }
+    assert.deepEqual(P.errors, []);
+  } finally { await P.ctx.close(); }
 });
 
 // Tous les champs texte / note des pages invité FR sont dans la liste partagée.

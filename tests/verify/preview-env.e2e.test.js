@@ -36,7 +36,8 @@ async function site(host, backend, env) {
     }
     if (url.startsWith(host + "/")) {
       const res = await route.fetch({ url: srv.origin + url.slice(host.length) });
-      return route.fulfill({ response: res });
+      // Context closed while an image was still loading (end of test): nothing to serve.
+      return route.fulfill({ response: res }).catch((e) => { if (!/disposed|closed/i.test(String(e && e.message))) throw e; });
     }
     if (url.startsWith("https://script.google.com/macros/")) {
       seen.exec.push(url);

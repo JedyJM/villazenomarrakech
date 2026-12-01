@@ -166,7 +166,10 @@
       snap.error = null;
       emit();
     }
-    inflight = api.get({ action: "list", stay: snap.id, k: snap.k }, { timeout: opts.timeout || 20000, retries: opts.retries == null ? 2 : opts.retries }).then(function (result) {
+    // Lot du 01/12 (pièce 3) : erreur en ~14 s au lieu de ~65 s (3 × 20 s).
+    // Un délai dépassé n'est pas redemandé (le script la traite encore) ;
+    // une coupure réseau ou « occupé » l'est, vite (0,8 s puis 1,6 s).
+    inflight = api.get({ action: "list", stay: snap.id, k: snap.k }, { timeout: opts.timeout || 14000, retries: opts.retries == null ? 2 : opts.retries, retryTimeout: false }).then(function (result) {
       inflight = null;
       if (result.ok) {
         var data = result.data || {};

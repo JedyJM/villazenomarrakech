@@ -258,11 +258,8 @@ window.paintVillaWhatsApp = paintVillaWhatsApp;
   function keyboardSpace() {
     var view = window.visualViewport;
     var space = view ? Math.max(0, Math.round(root.clientHeight - view.height)) : 0;
-    // Room for the « Terminé » bar too, so the last field can sit above it.
-    var extra = space >= 80 && isTextField(document.activeElement) ? DONE_H : 0;
-    root.style.setProperty("--kb-space", (space + extra) + "px");
+    root.style.setProperty("--kb-space", space + "px");
     root.classList.toggle("is-kb-open", space >= 80);
-    placeDone();
   }
   function setKeyboard(on) {
     var was = root.classList.contains("is-keyboard");
@@ -272,7 +269,6 @@ window.paintVillaWhatsApp = paintVillaWhatsApp;
     else {
       root.style.removeProperty("--kb-space");
       root.classList.remove("is-kb-open");
-      placeDone();
       // Back in place: the page shows where it was before typing (its top,
       // as the guest pages fit the screen at rest).
       // Safari may put its own offset back while the keyboard slides out (run
@@ -337,7 +333,7 @@ window.paintVillaWhatsApp = paintVillaWhatsApp;
     if (rect.height > height / 2) rect = el.getBoundingClientRect();
     var margin = 16;
     var minTop = Math.max(top, headBottom) + margin;
-    var maxBottom = top + height - margin - (doneShown() ? DONE_H : 0);
+    var maxBottom = top + height - margin;
     var delta = 0;
     if (rect.bottom > maxBottom) delta = rect.bottom - maxBottom;
     if (rect.top - delta < minTop) delta = rect.top - minTop;
@@ -385,75 +381,26 @@ window.paintVillaWhatsApp = paintVillaWhatsApp;
   document.addEventListener("focusout", function (event) {
     if (!isTypingField(event.target)) return;
     window.clearTimeout(keyboardTimer);
-    if (doneBar) doneBar.hidden = true; // focusin puts it back if another text field takes the focus
     keyboardTimer = window.setTimeout(function () {
       if (!isTypingField(document.activeElement)) { settleField = null; setKeyboard(false); }
     }, 150);
   });
-  /* « Terminé » bar, a thin bar held right on top of the iPhone keyboard
-     while a text field or a note is focused (the keyboard has no clear way
-     out on iOS). Shown only when the keyboard is really open (is-kb-open:
-     the visible window is at least 80 px shorter than the layout). It is in
-     the DOCUMENT (position absolute, outside .app), never fixed: iOS 26
-     paints fixed boxes elsewhere while the keyboard is open (see above). Its
-     top is the bottom of the visible window in page coordinates
-     (visualViewport.pageTop + height) minus its height. « Terminé » (or a
-     tap outside the field) blurs the field: the bar goes, the bottom bar
-     comes back and the page goes back where it was (restoreTop). */
-  var DONE_H = 44;
-  var en = (root.getAttribute("lang") || "").toLowerCase().indexOf("en") === 0;
-  var doneBar = null;
+  /* Ways out of the keyboard (no extra bar on the page): the Return key,
+     shown as « done » (enterkeyhint="done", the blue ✓ on iOS), and a tap
+     outside the field. Both blur the field: the bottom bar comes back and
+     the page goes back where it was (restoreTop). */
   function isTextField(el) {
     if (!el || !el.tagName || el.disabled || el.readOnly) return false;
     if (el.tagName === "TEXTAREA") return true;
     if (el.tagName !== "INPUT") return false;
     return ["text", "tel", "email", "number", "search", "url"].indexOf((el.type || "text").toLowerCase()) !== -1;
   }
-  function doneShown() {
-    return !!doneBar && !doneBar.hidden;
-  }
-  function makeDone() {
-    if (doneBar || !document.body) return doneBar;
-    doneBar = document.createElement("div");
-    doneBar.className = "kb-done";
-    doneBar.setAttribute("data-kb-done", "");
-    doneBar.hidden = true;
-    var button = document.createElement("button");
-    button.type = "button";
-    button.className = "kb-done-btn";
-    button.setAttribute("data-kb-done-btn", "");
-    button.textContent = en ? "Done" : "Terminé";
-    button.setAttribute("aria-label", en ? "Done, close the keyboard" : "Terminé, fermer le clavier");
-    // The field keeps the focus until the blur below (no focus taken by the button).
-    var keep = function (event) { event.preventDefault(); };
-    doneBar.addEventListener("pointerdown", keep);
-    doneBar.addEventListener("mousedown", keep);
-    button.addEventListener("click", function () { closeField(); });
-    doneBar.appendChild(button);
-    document.body.appendChild(doneBar);
-    return doneBar;
-  }
   function closeField() {
     var el = document.activeElement;
-    if (doneBar) doneBar.hidden = true;
     if (isTypingField(el) && el.blur) el.blur();
   }
-  function placeDone() {
-    var view = window.visualViewport;
-    var on = !!view && root.classList.contains("is-kb-open") && isTextField(document.activeElement);
-    if (!on) { if (doneBar) doneBar.hidden = true; return; }
-    var bar = makeDone();
-    if (!bar) return;
-    var pageTop = typeof view.pageTop === "number" ? view.pageTop : (window.scrollY + view.offsetTop);
-    var pageLeft = typeof view.pageLeft === "number" ? view.pageLeft : (window.scrollX + view.offsetLeft);
-    bar.style.top = Math.round(pageTop + view.height - DONE_H) + "px";
-    bar.style.left = Math.round(pageLeft) + "px";
-    bar.style.width = Math.round(view.width) + "px";
-    bar.hidden = false;
-  }
-  window.addEventListener("scroll", function () { if (doneShown()) placeDone(); }, { passive: true });
-  // « Terminé » on the keyboard of a one-line field closes it (no sending of
-  // the form by the Return key while typing).
+  // The « done » key of the keyboard (Return) closes the field, notes
+  // included (no sending of the form by the Return key while typing).
   document.addEventListener("keydown", function (event) {
     var el = event.target;
     if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
@@ -461,9 +408,9 @@ window.paintVillaWhatsApp = paintVillaWhatsApp;
     event.preventDefault();
     closeField();
   });
-  // A tap outside the field (and outside the bar) closes it. A tap on a
-  // control (button, chip, link…) still does its action first: the field is
-  // closed after its click, unless that click moved the focus on purpose.
+  // A tap outside the field closes it. A tap on a control (button, chip,
+  // link…) still does its action first: the field is closed after its
+  // click, unless that click moved the focus on purpose.
   // A finger that moves (the guest scrolling the page) closes nothing.
   var tap = null;
   var CONTROL = "button, a[href], label, select, input, textarea, summary, [role=button], [role=tab], [tabindex], [data-show], [data-comment-toggle]";
@@ -472,7 +419,7 @@ window.paintVillaWhatsApp = paintVillaWhatsApp;
     var el = document.activeElement;
     if (!isTextField(el) || !root.classList.contains("is-keyboard")) return;
     var t = event.target;
-    if (!t || !t.closest || t === el || (doneBar && doneBar.contains(t))) return;
+    if (!t || !t.closest || t === el) return;
     tap = { field: el, target: t, x: event.clientX, y: event.clientY };
   }, true);
   document.addEventListener("pointercancel", function () { tap = null; }, true);

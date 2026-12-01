@@ -29,9 +29,3 @@
    mauvais endroit). Tout revient au blur. */
 html.is-keyboard .app>.nav{visibility:hidden!important;pointer-events:none}
 html.is-kb-open body{height:auto;min-height:100%;padding-bottom:var(--kb-space,0px)}
-/* Barre « Terminé » (portal.js) : fine, accrochée juste au-dessus du clavier
-   pendant la saisie d'un texte ou d'une note ; bouton à droite sur la marge du
-   texte. Dans le document (absolute), jamais fixed. */
-.kb-done{position:absolute;z-index:60;height:44px;display:flex;align-items:center;justify-content:flex-end;padding:0 var(--m,20px);box-sizing:border-box;background:var(--chaux,#F5EFE6);border-top:1px solid var(--sable,#E4D8C6)}
-.kb-done[hidden]{display:none}
-.kb-done-btn{min-height:44px;padding:0 0 0 12px;border:0;background:none;font:500 15px/1 var(--sans);color:var(--pise,#9C4F33);touch-action:manipulation;-webkit-tap-highlight-color:transparent}

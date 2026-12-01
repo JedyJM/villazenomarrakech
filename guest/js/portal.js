@@ -395,6 +395,14 @@ window.paintVillaWhatsApp = paintVillaWhatsApp;
     if (el.tagName !== "INPUT") return false;
     return ["text", "tel", "email", "number", "search", "url"].indexOf((el.type || "text").toLowerCase()) !== -1;
   }
+  // The ✓ key on the notes too (textarea: Return closes, no new line). The
+  // one-line fields carry enterkeyhint="done" in the page; the notes get it
+  // here so the validated page markup stays as it is.
+  function markDone(el) {
+    if (el && el.tagName === "TEXTAREA" && isTextField(el) && !el.hasAttribute("enterkeyhint")) el.setAttribute("enterkeyhint", "done");
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("textarea"), markDone);
+  document.addEventListener("focusin", function (event) { markDone(event.target); }, true);
   function closeField() {
     var el = document.activeElement;
     if (isTypingField(el) && el.blur) el.blur();

@@ -129,17 +129,16 @@ test("audit 28/11 point 2: baby seat is a direct counter from 0 (no switch); pay
   } finally { await P.ctx.close(); }
 });
 
-test("audit 28/11 point 2: the English page (untouched, switch) still sends its seats", async () => {
+test("audit 28/11 point 2: the English page (01/12: same counter as French) still sends its seats", async () => {
   const b = createBackend();
   const P = await phone(srv.origin, b);
   const page = P.page;
   try {
-    await page.goto(srv.origin + "/guest/en/transfer.html?stay=" + b.STAY_ID + "&k=" + b.key);
+    await page.goto(srv.origin + "/guest/en/transfert.html?stay=" + b.STAY_ID + "&k=" + b.key);
     await page.waitForFunction(() => window.GuestStay && window.GuestStay.snapshot().state === "ok", null, { timeout: 20000 });
-    assert.ok(await page.locator("[data-baby-step]").isHidden());
-    await page.locator(".baby-row .switch").click();
-    assert.equal(await page.textContent("[data-baby-count]"), "1");
+    assert.equal(await page.textContent("[data-baby-count]"), "0");
     assert.ok(await page.locator('[data-step="baby"][data-dir="-1"]').isDisabled());
+    await page.click('[data-step="baby"][data-dir="1"]');
     await page.click('[data-step="baby"][data-dir="1"]');
     assert.equal(await page.textContent("[data-baby-count]"), "2");
     await fillAirport(page);

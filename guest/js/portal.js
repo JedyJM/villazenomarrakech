@@ -26,9 +26,8 @@ function paintVillaWhatsApp(testMode) {
   var real = String(MEHDI_WHATSAPP || "").replace(/\D/g, "");
   var number = testMode !== false ? String(TEST_VILLA_WHATSAPP || "").replace(/\D/g, "") : real;
   var isEn = (document.documentElement.lang || "fr").slice(0, 2) === "en";
-  var message = isEn
-    ? "Hello, I am a guest at Villa Zen'O and I would like to get in touch."
-    : "Bonjour Mehdi,"; // Jedy 30/11 : texte prérempli exact, rien d'autre.
+  // Jedy 30/11 : texte prérempli exact, rien d'autre (anglais 01/12 : même règle).
+  var message = isEn ? "Hello Mehdi," : "Bonjour Mehdi,";
   var href = number && message ? "https://wa.me/" + number + "?text=" + encodeURIComponent(message) : "";
   // Contacts utiles (et page expirée) : même WhatsApp de Mehdi, même texte.
   document.querySelectorAll("[data-villa-whatsapp]").forEach(function (el) {

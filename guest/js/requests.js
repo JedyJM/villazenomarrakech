@@ -299,7 +299,7 @@
         status.className = "send-status is-ok";
         status.removeAttribute("data-api-error");
         status.removeAttribute("data-queued");
-        status.textContent = text("Demande enregistrée par la villa.", "Request saved by the villa.");
+        status.textContent = text("Demande enregistrée par la villa.", "Your request has reached the villa.");
         return;
       }
       if (!event.latest || !status) return;
@@ -309,7 +309,7 @@
         status.setAttribute("data-queued", "");
         window.VZApi.showError(status, result, attempt, {
           text: text("Votre demande n’est pas encore partie. Elle est gardée sur ce téléphone et sera renvoyée automatiquement.",
-            "Your request has not gone out yet. It is kept on this phone and will be sent again automatically.")
+            "Your request has not been sent yet. It is safely kept on this phone and will be sent again automatically.")
         });
         var again = status.querySelector("[data-retry]");
         if (again) again.textContent = text("Renvoyer", "Send again");
@@ -395,7 +395,7 @@
       window.VZApi.showError(node, snap.error, function () { gs.load({ force: true }); });
       return false;
     }
-    showError(node, text("Chargement de votre séjour… réessayez dans un instant.", "Loading your stay… try again in a moment."));
+    showError(node, text("Chargement de votre séjour… réessayez dans un instant.", "Loading your stay… please try again in a moment."));
     gs.load();
     return false;
   }
@@ -504,6 +504,15 @@
     return amount + " MAD";
   }
 
+  /* Affichage anglais (01/12) : heure 24 h sans zéro devant (« 9:30 »),
+     dates « Fri 27 Nov ». Les lignes envoyées à la feuille et aux
+     prestataires gardent leurs formats français (formatDateFr, clockLabel). */
+  var daysEn = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  function clockEn(value) {
+    var m = String(value || "").match(/^(\d{1,2}):(\d{2})/);
+    return m ? Number(m[1]) + ":" + m[2] : String(value || "");
+  }
+
   function staffName(guest) {
     if (!guest || guest.example || window.VZFields.isPlaceholderName(guest.name)) return "Invité";
     return guest.name;
@@ -518,14 +527,14 @@
       return;
     }
     display.classList.remove("is-empty");
-    display.textContent = input.type === "date" ? formatDate(input.value) : input.value.slice(0, 5);
+    display.textContent = input.type === "date" ? formatDate(input.value) : (isEn() ? clockEn(input.value) : input.value.slice(0, 5));
   }
 
   function breakdown(q) {
     if (!q.ready || q.prompt) return "";
     var head = q.vehicles === 2
-      ? text("2 véhicules · " + q.loads[0] + "+" + q.loads[1] + " pers. ", "2 cars · " + q.loads[0] + "+" + q.loads[1] + " guests ")
-      : text("1 véhicule · " + (q.loads[0] <= 4 ? "1–4" : "5–8") + " pers. ", "1 car · " + (q.loads[0] <= 4 ? "1–4" : "5–8") + " guests ");
+      ? text("2 véhicules · " + q.loads[0] + "+" + q.loads[1] + " pers. ", "2 vehicles · " + q.loads[0] + "+" + q.loads[1] + " guests ")
+      : text("1 véhicule · " + (q.loads[0] <= 4 ? "1–4" : "5–8") + " pers. ", "1 vehicle · " + (q.loads[0] <= 4 ? "1–4" : "5–8") + " guests ");
     var line = head + money(q.price_base);
     if (q.supplements.length) {
       var qty = q.supplements[0].quantity;
@@ -547,7 +556,7 @@
     }
     box.hidden = false;
     if (q.prompt) {
-      total.textContent = text("Pour plus de 8 passagers, passez à 2 véhicules.", "For more than 8 guests, please add a second car.");
+      total.textContent = text("Pour plus de 8 passagers, passez à 2 véhicules.", "For more than 8 passengers, please choose 2 vehicles.");
       line.hidden = true;
       return;
     }
@@ -694,36 +703,36 @@
     if (!time) {
       setInvalid(form, "time", true);
       return trip === "arrival"
-        ? text("Veuillez indiquer l’heure d’arrivée du vol.", "Please add the arrival time.")
-        : text("Veuillez indiquer l’heure de prise en charge.", "Please add the pickup time.");
+        ? text("Veuillez indiquer l’heure d’arrivée du vol.", "Please enter the flight arrival time.")
+        : text("Veuillez indiquer l’heure de prise en charge.", "Please enter the pickup time.");
     }
     if (!passengers) {
       setInvalid(form, "passengers", true);
-      return text("Veuillez indiquer le nombre de passagers.", "Please add the number of guests.");
+      return text("Veuillez indiquer le nombre de passagers.", "Please enter the number of passengers.");
     }
     if ((Number(form.querySelector("[name='vehicles']").value) || 1) === 1 && Number(passengers) > rates.maxPassengers) {
-      return text("Pour plus de 8 passagers, passez à 2 véhicules.", "For more than 8 guests, please add a second car.");
+      return text("Pour plus de 8 passagers, passez à 2 véhicules.", "For more than 8 passengers, please choose 2 vehicles.");
     }
     if (luggage === "" || Number(luggage) < 0) {
       setInvalid(form, "luggage", true);
-      return text("Veuillez indiquer le nombre de bagages.", "Please add the number of bags.");
+      return text("Veuillez indiquer le nombre de bagages.", "Please enter the number of bags.");
     }
     if (askFlight && !flight) {
       setInvalid(form, "flight_number", true);
-      return text("Veuillez indiquer le numéro de vol.", "Please add the flight number.");
+      return text("Veuillez indiquer le numéro de vol.", "Please enter the flight number.");
     }
     if (askFlight && originEl) {
       if (!origin) {
         setInvalid(form, "origin_city", true);
         return trip === "arrival"
-          ? text("Veuillez indiquer la ville de provenance.", "Please add the city you're flying from.")
-          : text("Veuillez indiquer la destination.", "Please add the destination.");
+          ? text("Veuillez indiquer la ville de provenance.", "Please enter the city you are flying from.")
+          : text("Veuillez indiquer la destination.", "Please enter the destination.");
       }
     } else if (villaEl && !villa) {
       setInvalid(form, "villa", true);
       return trip === "arrival"
-        ? text("Indiquez la villa d’arrivée.", "Enter the arrival villa.")
-        : text("Indiquez la villa de départ.", "Enter the departure villa.");
+        ? text("Indiquez la villa d’arrivée.", "Please enter the villa you are arriving at.")
+        : text("Indiquez la villa de départ.", "Please enter the villa you are leaving from.");
     }
     return "";
   }
@@ -734,7 +743,7 @@
     var villaLabel = form.querySelector("[data-villa-label]");
     if (timeLabel) {
       timeLabel.textContent = trip === "arrival"
-        ? text("Heure d’arrivée du vol", "Arrival time")
+        ? text("Heure d’arrivée du vol", "Flight arrival time")
         : text("Heure de prise en charge", "Pickup time");
     }
     var flightRow = form.querySelector("[data-flight-row]");
@@ -775,7 +784,7 @@
       line.hidden = true;
       split.hidden = false;
       var rows = price.loads.map(function (count, index) {
-        return text("Véhicule ", "Car ") + (index + 1) + " · " + count + text(" pers. ", " guests ") + money(bandAmount(count));
+        return text("Véhicule ", "Vehicle ") + (index + 1) + " · " + count + text(" pers. ", count > 1 ? " guests " : " guest ") + money(bandAmount(count));
       });
       if (price.supplements.length) {
         var qty = price.supplements[0].quantity;
@@ -812,7 +821,7 @@
     var rows = [
       [text("Trajet", "Journey"), trip],
       [text("Date", "Date"), formatDate(data.fields.date)],
-      [arrival ? text("Heure d’arrivée du vol", "Arrival time") : text("Heure de prise en charge", "Pickup time"), time]
+      [arrival ? text("Heure d’arrivée du vol", "Flight arrival time") : text("Heure de prise en charge", "Pickup time"), time]
     ];
     if (data.fields.flight_number) rows.push([text("Vol", "Flight"), data.fields.flight_number]);
     if (data.fields.origin_city) rows.push([text("Ville de provenance", "From"), data.fields.origin_city]);
@@ -868,7 +877,8 @@
      view = { service, recap: [[libellé, valeur]], total: montant en € ou
      null }. Récap AFFICHÉ raccourci ; les lignes envoyées au Sheet (rows,
      staffRows, details.resume) ne changent pas. Prix en € + « 1 € = 10 MAD »
-     (décision 29/11 14:32). La page anglaise garde l'ancien récap. */
+     (décision 29/11 14:32). Anglais (01/12) : même gabarit, textes de
+     CONFIRM_EN, montants « €7.50 », « €1 = 10 MAD ». */
   var CONFIRM_SERVICES = {
     restauration: ["Restauration", "restauration"],
     transfert: ["Transfert", "transfert"],
@@ -879,6 +889,7 @@
     piscine: ["Piscine & jacuzzi", "piscine"],
     menage: ["Services", "services"]
   };
+  var CONFIRM_NAMES_EN = { "Restauration": "Dining", "Transfert": "Transfers", "Massages & soins": "Massages & treatments", "Expériences": "Experiences", "Piscine & jacuzzi": "Pool & jacuzzi", "Services": "Services" };
   var daysFr = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
   // "2026-11-27" → "ven. 27 nov."
   function shortDateFr(iso) {
@@ -891,27 +902,45 @@
     var m = String(value || "").match(/^(\d{1,2}):(\d{2})/);
     return m ? Number(m[1]) + "\u00A0h\u00A0" + m[2] : String(value || "");
   }
+  // Récap affiché : « ven. 27 nov. » / « Fri 27 Nov », « 15 h 30 » / « 15:30 ».
+  function shortDateShown(iso) {
+    if (!isEn()) return shortDateFr(iso);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(iso || ""))) return String(iso || "");
+    var d = new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
+    return daysEn[d.getDay()] + " " + d.getDate() + " " + monthsEn[d.getMonth()];
+  }
+  function hourShown(value) {
+    return isEn() ? clockEn(value) : hourFr(value);
+  }
   // Montant en MAD → € (1 € = 10 MAD), pour le récap affiché seulement.
   function madToEuro(mad) {
     return mad == null || mad === "" ? null : Math.round(Number(mad) * 10) / 100;
   }
-  var CONFIRM_TEMPLATE = '<header class="cf-head"><a class="cf-back" data-cf-back href="./"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></span></a><p class="cf-service" data-cf-service></p></header>' +
+  var CONFIRM_TEMPLATE_FR = '<header class="cf-head"><a class="cf-back" data-cf-back href="./"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></span></a><p class="cf-service" data-cf-service></p></header>' +
     '<div class="cf-body"><div class="cf-mark" aria-hidden="true"><span class="cf-plume"></span><span class="cf-ok"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 6.4 5 8.7l4.6-5.2"/></svg></span></div>' +
     '<h2 class="cf-title">Votre demande est bien reçue</h2><p class="cf-lead">Nous revenons vers vous très vite pour la confirmer.</p>' +
     '<dl class="cf-recap" data-confirm-list aria-label="Récapitulatif de la demande"></dl><p class="cf-rate" data-cf-rate hidden>1\u00A0€ = 10\u00A0MAD</p>' +
     '<div class="cf-actions"><a class="cf-btn" href="demandes.html">Voir mes demandes</a><a class="cf-link" href="./">Retour à l’accueil</a></div></div>';
+  var CONFIRM_TEMPLATE_EN = CONFIRM_TEMPLATE_FR
+    .replace(">Votre demande est bien reçue<", ">Your request has been received<")
+    .replace(">Nous revenons vers vous très vite pour la confirmer.<", ">We will be in touch very soon to confirm it.<")
+    .replace('aria-label="Récapitulatif de la demande"', 'aria-label="Request summary"')
+    .replace(">1\u00A0€ = 10\u00A0MAD<", ">€1 = 10\u00A0MAD<")
+    .replace(">Voir mes demandes<", ">View my requests<")
+    .replace(">Retour à l’accueil<", ">Back to home<");
   function paintConfirm(done, view) {
     var meta = CONFIRM_SERVICES[view.service] || ["", "services"];
+    var name = isEn() ? (CONFIRM_NAMES_EN[meta[0]] || meta[0]) : meta[0];
     var status = done.querySelector("[data-send-status]");
     done.className = "done cf";
-    done.innerHTML = CONFIRM_TEMPLATE;
-    done.querySelector("[data-cf-service]").textContent = meta[0];
+    done.innerHTML = isEn() ? CONFIRM_TEMPLATE_EN : CONFIRM_TEMPLATE_FR;
+    done.querySelector("[data-cf-service]").textContent = name;
     var back = done.querySelector("[data-cf-back]");
     back.href = window.location.pathname + window.location.search;
-    back.setAttribute("aria-label", "Retour à la page " + meta[0]);
+    back.setAttribute("aria-label", text("Retour à la page " + meta[0], "Back to " + name));
     done.querySelector(".cf-mark").classList.add("cf-mark--" + meta[1]);
     var rows = (view.recap || []).filter(function (row) { return row[1] != null && row[1] !== ""; });
-    if (view.total != null) rows.push(["Total", euroAmount(view.total)]);
+    if (view.total != null) rows.push([text("Total", "Total"), euroAmount(view.total)]);
     var list = done.querySelector("[data-confirm-list]");
     renderRows(list, rows);
     if (view.total != null) {
@@ -926,7 +955,7 @@
   function showReceived(root, rows, view) {
     framePage();
     var done = root.querySelector("[data-confirm]");
-    if (view && !isEn()) {
+    if (view) {
       paintConfirm(done, view);
       root.querySelectorAll(".page-head, .page-lead").forEach(function (node) { node.hidden = true; });
     } else {
@@ -1044,19 +1073,19 @@
     var destination = form.querySelector("[name='destination']").value.trim();
     var passengers = Number(form.querySelector("[name='passengers']").value);
     if (!passengers || passengers < 1 || passengers > 8) {
-      return text("Veuillez indiquer entre 1 et 8 personnes.", "Please choose between 1 and 8 guests.");
+      return text("Veuillez indiquer entre 1 et 8 personnes.", "Please enter between 1 and 8 guests.");
     }
     if (!date || date < todayISO()) {
       setInvalid(form, "date", true);
-      return text("Veuillez indiquer une date de prise en charge à venir.", "Please choose a pickup date.");
+      return text("Veuillez indiquer une date de prise en charge à venir.", "Please choose a future pickup date.");
     }
     if (!time) {
       setInvalid(form, "time", true);
-      return text("Veuillez indiquer l’heure de prise en charge.", "Please add the pickup time.");
+      return text("Veuillez indiquer l’heure de prise en charge.", "Please enter the pickup time.");
     }
     if (!destination) {
       setInvalid(form, "destination", true);
-      return text("Veuillez indiquer la destination.", "Please add the destination.");
+      return text("Veuillez indiquer la destination.", "Please enter the destination.");
     }
     return "";
   }
@@ -1097,27 +1126,27 @@
     var usage = form.querySelector("input[name='usage']:checked");
     if (!start || start < todayISO()) {
       setInvalid(form, "start_date", true);
-      return text("Veuillez indiquer une date de prise en charge à venir.", "Please choose a pickup date.");
+      return text("Veuillez indiquer une date de prise en charge à venir.", "Please choose a future pickup date.");
     }
     if (hasTime && !startTime) {
       setInvalid(form, "pickup_time", true);
-      return text("Veuillez indiquer l’heure de prise en charge.", "Please add the pickup time.");
+      return text("Veuillez indiquer l’heure de prise en charge.", "Please enter the pickup time.");
     }
     if (!end || end < start) {
       setInvalid(form, "end_date", true);
-      return text("La restitution doit suivre la prise en charge.", "The return must be after pickup.");
+      return text("La restitution doit suivre la prise en charge.", "The return date must be after the pickup date.");
     }
     if (hasTime && !endTime) {
       setInvalid(form, "return_time", true);
-      return text("Veuillez indiquer l’heure de restitution.", "Please add the return time.");
+      return text("Veuillez indiquer l’heure de restitution.", "Please enter the return time.");
     }
     if (hasTime && end === start && endTime <= startTime) {
       setInvalid(form, "return_time", true);
-      return text("L’heure de restitution doit être postérieure à la prise en charge.", "The return time must be after pickup.");
+      return text("L’heure de restitution doit être postérieure à la prise en charge.", "The return time must be after the pickup time.");
     }
     if (!type) return text("Veuillez choisir une citadine ou un 4×4.", "Please choose a city car or a 4×4.");
-    if (!delivery) return text("Veuillez préciser le lieu de livraison.", "Please choose where we should deliver the car.");
-    if (!usage) return text("Veuillez préciser le parcours.", "Please tell us how you plan to use the car.");
+    if (!delivery) return text("Veuillez préciser le lieu de livraison.", "Please choose where the car should be delivered.");
+    if (!usage) return text("Veuillez préciser le parcours.", "Please choose where you will be driving.");
     return "";
   }
 
@@ -1233,6 +1262,7 @@
     return el ? el.value.trim() : "";
   }
 
+  var LATE_EN = { "Les activités se réservent au plus tard la veille : choisissez une date à partir de demain.": "Activities must be booked by the day before: please choose a date from tomorrow." };
   function requireWhen(form, lateMessage) {
     var dateInput = form.querySelector("[name='date']");
     var date = dateInput.value;
@@ -1240,11 +1270,11 @@
     var floor = dateInput.getAttribute("data-date-floor") || todayISO();
     if (!date || date < floor) {
       setInvalid(form, "date", true);
-      return date && lateMessage ? lateMessage : "Veuillez indiquer une date à venir.";
+      return date && lateMessage ? text(lateMessage, LATE_EN[lateMessage] || lateMessage) : text("Veuillez indiquer une date à venir.", "Please choose a future date.");
     }
     if (!time) {
       setInvalid(form, "time", true);
-      return "Veuillez indiquer l’heure.";
+      return text("Veuillez indiquer l’heure.", "Please enter the time.");
     }
     return "";
   }
@@ -1281,14 +1311,15 @@
      sur demande » + la phrase du HTML (textes validés le 30/11, maquette
      textes-villa-piscine-v1). */
   var HEAT_ASK = "si vous souhaitez l’eau à 28\u00A0°C, ou plus fraîche, il vous suffit de nous en parler.";
+  var HEAT_ASK_EN = "if you would like the water at 28\u00A0°C, or cooler, just let us know.";
   function reservedHeat(label, item) {
     if (!item || !(Number(item.days) > 0) || (!(Number(item.rate) > 0) && !item.offert)) return null;
     var days = Number(item.days);
     var rate = Number(item.rate) || 0;
-    var when = days + "\u00A0jour" + (days > 1 ? "s" : "");
+    var when = days + (isEn() ? (days > 1 ? "\u00A0days" : "\u00A0day") : "\u00A0jour" + (days > 1 ? "s" : ""));
     // Offert : même ligne que le cas payant, sans prix et sans le mot « offert »
     // (décision Jedy 30/11 13:05 : jamais « offert » sur la page Piscine).
-    var price = item.offert ? when : when + " × " + rate + "\u00A0€ = " + (days * rate) + "\u00A0€";
+    var price = item.offert ? when : when + " × " + (isEn() ? euroAmount(rate) + " = " + euroAmount(days * rate) : rate + "\u00A0€ = " + (days * rate) + "\u00A0€");
     return { label: label, text: price + " · 28\u00A0°C" };
   }
   function paintHeating(root) {
@@ -1300,10 +1331,12 @@
     function paint() {
       var snap = window.GuestStay ? window.GuestStay.snapshot() : null;
       var stay = snap && snap.stay;
-      var pool = stay ? reservedHeat("Piscine", stay.pool) : null;
+      var poolName = text("Piscine", "Pool");
+      var pool = stay ? reservedHeat(poolName, stay.pool) : null;
       var jacuzzi = stay ? reservedHeat("Jacuzzi", stay.jacuzzi) : null;
       var any = !!(pool || jacuzzi);
       if (title) title.textContent = any ? "Chauffage prévu" : "Chauffage sur demande";
+      if (title && isEn()) title.textContent = any ? "Heating booked" : "Heating on request";
       if (card) {
         card.classList.toggle("hv-res", any);
         card.classList.toggle("hv-none", !any);
@@ -1312,12 +1345,12 @@
       list.hidden = !any;
       list.textContent = "";
       if (!any) return;
-      [pool || { label: "Piscine", ask: true }, jacuzzi || { label: "Jacuzzi", ask: true }].forEach(function (line) {
+      [pool || { label: poolName, ask: true }, jacuzzi || { label: "Jacuzzi", ask: true }].forEach(function (line) {
         var li = document.createElement("li");
         var b = document.createElement("b");
         b.textContent = line.label;
         li.appendChild(b);
-        li.appendChild(document.createTextNode(" · " + (line.ask ? HEAT_ASK : line.text)));
+        li.appendChild(document.createTextNode(" · " + (line.ask ? text(HEAT_ASK, HEAT_ASK_EN) : line.text)));
         if (line.ask) li.className = "hv-ask";
         list.appendChild(li);
       });
@@ -1346,20 +1379,23 @@
   /* Services that Apps Script already sends to staff by WhatsApp
      (restauration, menage, piscine, activites): save, post to the Sheet and
      show the confirmation. No guest WhatsApp window, so staff get one message.
-     staffRows (optional) is the price-free summary sent as details.resume. */
+     rows = lines SHOWN to the guest (English on English pages); staffRows =
+     the French price-free summary sent as details.resume (Sheet, staff
+     WhatsApp in Arabic / French). Never the shown rows (01/12). */
   function sendAutoService(root, record, rows, staffRows, sousType, destinataire, view) {
     record.token = newToken();
     submitRequest(record);
-    sendToVilla(root, sheetPayload(record, record.token, sousType, destinataire, staffRows || priceFreeRows(rows)));
+    sendToVilla(root, sheetPayload(record, record.token, sousType, destinataire, staffRows));
     showServiceReceived(root, rows, view);
   }
 
-  function dispatchService(root, record, rows, sousType, destinataire, number, viaVilla, view) {
+  // Same rule with the guest's WhatsApp to a provider: staffRows (French) to the Sheet, rows shown.
+  function dispatchService(root, record, rows, staffRows, sousType, destinataire, number, viaVilla, view) {
     record.token = newToken();
     var message = withStaffConfirm(record.fields.message, record.id, record.token);
     record.fields.message = message;
     submitRequest(record);
-    sendWithGuestWhatsApp(root, viaVilla ? villaWhatsApp(message) : requestWhatsApp(number, message), sheetPayload(record, record.token, sousType, destinataire, rows), rows, view);
+    sendWithGuestWhatsApp(root, viaVilla ? villaWhatsApp(message) : requestWhatsApp(number, message), sheetPayload(record, record.token, sousType, destinataire, staffRows), rows, view);
   }
 
   /* Child tariffs (Restauration). Brackets: under 4 free, 4 to 11 half price,
@@ -1418,6 +1454,13 @@
 
   function euroAmount(amount) {
     var n = Math.round(Number(amount) * 100) / 100;
+    if (isEn()) return "€" + (n % 1 === 0 ? String(n) : n.toFixed(2)); // « €7.50 » (Jedy 01/12)
+    var shown = n % 1 === 0 ? String(n) : n.toFixed(2).replace(".", ",");
+    return shown + "\u00A0€";
+  }
+  // Prix en € écrit pour la feuille / le personnel : toujours au format français.
+  function euroAmountFr(amount) {
+    var n = Math.round(Number(amount) * 100) / 100;
     var shown = n % 1 === 0 ? String(n) : n.toFixed(2).replace(".", ",");
     return shown + "\u00A0€";
   }
@@ -1427,7 +1470,8 @@
     if (!form || !window.MEAL_PRICES) return;
     var prices = window.MEAL_PRICES;
     var error = form.querySelector("[data-errors]");
-    var names = { breakfast: "Petit-déjeuner", lunch: "Déjeuner", dinner: "Dîner" };
+    var names = { breakfast: "Petit-déjeuner", lunch: "Déjeuner", dinner: "Dîner" }; // feuille, personnel
+    var namesShown = isEn() ? { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner" } : names;
     var windows = { breakfast: [7 * 60, 11 * 60 + 30], lunch: [12 * 60, 15 * 60 + 30], dinner: [19 * 60, 21 * 60] };
     var maxCount = 16;
     var MAX_SALADS = 2;
@@ -1453,6 +1497,7 @@
 
     var euro = euroAmount;
     function personWord(n) {
+      if (isEn()) return n + (n > 1 ? " guests" : " guest");
       return n + " personne" + (n > 1 ? "s" : "");
     }
     function mealKind() {
@@ -1463,6 +1508,10 @@
       var hour = String(Number(parts[0]));
       if (parts[1] === "00") return hour + "\u00A0h";
       return hour + "\u00A0h\u00A0" + parts[1];
+    }
+    // Heure affichée : « 9 h 30 » / « 9:30 ». clockLabel reste la valeur de la feuille.
+    function clockShown(value) {
+      return isEn() ? clockEn(value) : clockLabel(value);
     }
     function earlyRule() {
       return prices.earlyBreakfast || { supplementEur: 10, before: "09:00" };
@@ -1483,12 +1532,12 @@
       var select = form.querySelector("[name='time']");
       var range = windows[kind];
       var rule = earlyRule();
-      var html = "<option value=\"\">Choisir</option>";
+      var html = "<option value=\"\">" + text("Choisir", "Choose") + "</option>";
       for (var t = range[0]; t <= range[1]; t += 30) {
         var h = Math.floor(t / 60);
         var m = t % 60;
         var value = (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m;
-        var label = clockLabel(value);
+        var label = clockShown(value);
         if (kind === "breakfast" && value < rule.before) label += " · + " + euro(Number(rule.supplementEur) || 0);
         html += "<option value=\"" + value + "\">" + label + "</option>";
       }
@@ -1500,13 +1549,18 @@
       var el = form.querySelector("[data-meal-hours]");
       if (!el) return;
       var rule = earlyRule();
+      // Anglais : suit les heures visibles des onglets (Jedy 01/12, décision 7).
       if (kind === "breakfast") {
         el.classList.add("meal-hours-split");
-        el.innerHTML = "<span>Servi de 9\u00A0h à 12\u00A0h.</span><span>Avant " + clockLabel(rule.before) + ", un supplément de " + euro(Number(rule.supplementEur) || 0) + " vous sera demandé.</span>";
+        el.innerHTML = isEn()
+          ? "<span>Served from 7:00 to 11:30.</span><span>Before " + clockEn(rule.before) + ", a " + euro(Number(rule.supplementEur) || 0) + " supplement applies.</span>"
+          : "<span>Servi de 9\u00A0h à 12\u00A0h.</span><span>Avant " + clockLabel(rule.before) + ", un supplément de " + euro(Number(rule.supplementEur) || 0) + " vous sera demandé.</span>";
         return;
       }
       el.classList.remove("meal-hours-split");
-      el.textContent = kind === "lunch" ? "Servi de 12\u00A0h à 16\u00A0h." : "Servi de 19\u00A0h à 21\u00A0h.";
+      el.textContent = isEn()
+        ? (kind === "lunch" ? "Served from 12:00 to 15:30." : "Served from 19:00 to 21:00.")
+        : kind === "lunch" ? "Servi de 12\u00A0h à 16\u00A0h." : "Servi de 19\u00A0h à 21\u00A0h.";
     }
     function readDish(dish) {
       var input = dish.querySelector("input[type='hidden']");
@@ -1527,6 +1581,12 @@
       return count;
     }
     function guestsText(people) {
+      if (isEn()) {
+        var en = [people.adults + (people.adults > 1 ? " adults" : " adult")];
+        if (people.kids.de_4_a_11) en.push(people.kids.de_4_a_11 + (people.kids.de_4_a_11 > 1 ? " children" : " child"));
+        if (people.kids.moins_4) en.push(people.kids.moins_4 + (people.kids.moins_4 > 1 ? " babies" : " baby"));
+        return en.join(" · ");
+      }
       var bits = [people.adults + (people.adults > 1 ? " adultes" : " adulte")];
       if (people.kids.de_4_a_11) bits.push(people.kids.de_4_a_11 + (people.kids.de_4_a_11 > 1 ? " enfants" : " enfant"));
       if (people.kids.moins_4) bits.push(people.kids.moins_4 + (people.kids.moins_4 > 1 ? " bébés" : " bébé"));
@@ -1605,6 +1665,7 @@
         sum -= cut;
       }
       var parts = [];
+      var shown = [];
       EGG_STYLES.forEach(function (code) {
         var row = form.querySelector("[data-egg-row='" + code + "']");
         var input = row.querySelector("input[type='hidden']");
@@ -1613,11 +1674,14 @@
         row.querySelector("[data-egg='" + code + "'][data-dir='-1']").disabled = counts[code] <= 0;
         row.querySelector("[data-egg='" + code + "'][data-dir='1']").disabled = sum >= total;
         if (counts[code]) parts.push(counts[code] + " " + input.getAttribute("data-label"));
+        // Affiché : nom écrit sur la page (« Boiled » en anglais) ; data-label reste pour la feuille.
+        var name = row.querySelector(".bf-egg-name");
+        if (counts[code]) shown.push(counts[code] + " " + (isEn() && name ? name.textContent.trim() : input.getAttribute("data-label")));
       });
       var hint = form.querySelector("[data-egg-hint]");
-      if (hint) hint.textContent = total ? "1 par convive · " + sum + "/" + total : "1 par convive";
+      if (hint) hint.textContent = isEn() ? (total ? "1 per guest · " + sum + "/" + total : "1 per guest") : total ? "1 par convive · " + sum + "/" + total : "1 par convive";
       // label: "2 Dur, 1 Brouillé, 1 Au plat" (non-zero styles only).
-      return { counts: counts, sum: sum, label: parts.join(", ") };
+      return { counts: counts, sum: sum, label: parts.join(", "), shown: shown.join(", ") };
     }
     function paintPrices() {
       var kind = mealKind();
@@ -1625,7 +1689,7 @@
       var unit = form.querySelector("[data-unit-price]");
       // Lunch and dinner prices are shown on each dish.
       if (unit) {
-        unit.textContent = kind === "breakfast" ? euro(prices.breakfast) + "\u00A0/\u00A0pers." : "";
+        unit.textContent = kind === "breakfast" ? euro(prices.breakfast) + text("\u00A0/\u00A0pers.", "\u00A0/\u00A0person") : "";
         unit.hidden = kind !== "breakfast";
       }
       form.querySelectorAll(".dish").forEach(function (dish) {
@@ -1656,16 +1720,29 @@
       return items;
     }
     // Guest-only price line, e.g. "2 × 10 € + 1 enfant × 5 € + 1 enfant offert".
-    function breakdownText(quote) {
+    // fr: version française (fields.bill_label, lu par l'admin), même sur la page anglaise.
+    function breakdownText(quote, fr) {
+      if (!fr && isEn()) {
+        var en = quote.groups.map(function (group) {
+          var kid = group.count > 1 ? " children" : " child";
+          if (group.rate === 0) return group.count + kid + " free";
+          if (group.rate < 1) return group.count + kid + " × " + euro(group.amount);
+          return group.count + " × " + euro(group.amount);
+        });
+        if (quote.supplement) en.push("supplement " + euro(quote.supplement));
+        if (quote.fruit) en.push("fruit platter " + euro(quote.fruit));
+        if (quote.tajine) en.push(quote.tajineCount + " tajine egg" + (quote.tajineCount > 1 ? "s" : "") + " × " + euro(quote.tajine / quote.tajineCount));
+        return en.join(" + ");
+      }
       var bits = quote.groups.map(function (group) {
         var kid = group.count > 1 ? " enfants" : " enfant";
         if (group.rate === 0) return group.count + kid + (group.count > 1 ? " offerts" : " offert");
-        if (group.rate < 1) return group.count + kid + " × " + euro(group.amount);
-        return group.count + " × " + euro(group.amount);
+        if (group.rate < 1) return group.count + kid + " × " + euroAmountFr(group.amount);
+        return group.count + " × " + euroAmountFr(group.amount);
       });
-      if (quote.supplement) bits.push("supplément " + euro(quote.supplement));
-      if (quote.fruit) bits.push("coupe de fruits " + euro(quote.fruit));
-      if (quote.tajine) bits.push(quote.tajineCount + " œuf" + (quote.tajineCount > 1 ? "s" : "") + " tajine × " + euro(quote.tajine / quote.tajineCount));
+      if (quote.supplement) bits.push("supplément " + euroAmountFr(quote.supplement));
+      if (quote.fruit) bits.push("coupe de fruits " + euroAmountFr(quote.fruit));
+      if (quote.tajine) bits.push(quote.tajineCount + " œuf" + (quote.tajineCount > 1 ? "s" : "") + " tajine × " + euroAmountFr(quote.tajine / quote.tajineCount));
       return bits.join(" + ");
     }
     function paintMeal() {
@@ -1676,18 +1753,18 @@
       var extras = readExtras(people.total);
       var quote = mealQuote(kind, prices, dishes, people, supplementEuro(), extras);
       var totalLine = form.querySelector("[data-meal-total]");
-      if (totalLine) totalLine.textContent = "Total estimé · " + euro(quote.total);
+      if (totalLine) totalLine.textContent = text("Total estimé · ", "Estimated total · ") + euro(quote.total);
       var line = form.querySelector("[data-meal-breakdown]");
-      var text = quote.plates ? breakdownText(quote) : "";
+      var shown = quote.plates ? breakdownText(quote) : "";
       if (line) {
-        line.hidden = !text || !(people.children || quote.fruit || quote.tajine);
-        line.textContent = text;
+        line.hidden = !shown || !(people.children || quote.fruit || quote.tajine);
+        line.textContent = shown;
       }
       quote.extras = extras;
       quote.people = people;
       quote.eggs = eggs;
       quote.dishes = dishes;
-      quote.bill = text;
+      quote.bill = quote.plates ? breakdownText(quote, true) : "";
       return quote;
     }
     form.querySelector("[name='date']").min = tomorrowISO();
@@ -1776,20 +1853,20 @@
       var eggs = quote.eggs;
       if (!date || date < form.querySelector("[name='date']").min) {
         setInvalid(form, "date", true);
-        showError(error, "Les repas se commandent pour le lendemain.");
+        showError(error, text("Les repas se commandent pour le lendemain.", "Meals are ordered for the following day."));
         return;
       }
       if (!time) {
         setInvalid(form, "time", true);
-        showError(error, "Veuillez choisir une heure.");
+        showError(error, text("Veuillez choisir une heure.", "Please choose a time."));
         return;
       }
       if (kind !== "breakfast" && !dishes.length) {
-        showError(error, "Veuillez choisir au moins un plat.");
+        showError(error, text("Veuillez choisir au moins un plat.", "Please choose at least one dish."));
         return;
       }
       if (!people.total) {
-        showError(error, "Veuillez indiquer le nombre d’adultes et d’enfants.");
+        showError(error, text("Veuillez indiquer le nombre d’adultes et d’enfants.", "Please enter the number of adults and children."));
         return;
       }
       // Breakfast sent without any egg: open « Vos œufs » once; a second tap
@@ -1797,7 +1874,7 @@
       if (kind === "breakfast" && !eggs.sum && !noEggsOk) {
         noEggsOk = true;
         bfTab("oeufs");
-        showError(error, "Choisissez vos œufs, ou appuyez à nouveau sur « Envoyer ma demande » pour continuer sans œufs.");
+        showError(error, text("Choisissez vos œufs, ou appuyez à nouveau sur « Envoyer ma demande » pour continuer sans œufs.", "Choose your eggs, or tap “Send my request” again to continue without eggs."));
         var eggBox = form.querySelector("[data-bf-panel='oeufs']");
         if (eggBox && eggBox.scrollIntoView) eggBox.scrollIntoView({ block: "center" });
         return;
@@ -1837,24 +1914,27 @@
         supplement_dh: quote.supplement || 0,
         bill_label: quote.bill
       };
-      // Guest confirmation: French, with prices.
+      // Guest confirmation, with prices (English on the English page; dish
+      // and salad names stay French, Jedy 01/12).
+      var en = isEn();
+      var kidShown = en ? [["Children aged 4–11", people.kids.de_4_a_11], ["Children under 4", people.kids.moins_4]].filter(function (row) { return row[1] > 0; }) : kidRows;
       var rows = [
-        ["Repas", names[kind]],
-        ["Date", formatDate(date)],
-        ["Heure", fields.time_label]
+        [text("Repas", "Meal"), namesShown[kind]],
+        [text("Date", "Date"), formatDate(date)],
+        [text("Heure", "Time"), clockShown(time)]
       ];
-      if (breakfast) rows.push(["Œufs", eggLabel || "Aucun œuf"]);
-      rows.push(["Adultes", String(people.adults)]);
-      kidRows.forEach(function (row) { rows.push([row[0], String(row[1])]); });
-      if (salads.length) rows.push(["Salades", salads.join(", ")]);
+      if (breakfast) rows.push([text("Œufs", "Eggs"), (en ? eggs.shown : eggLabel) || text("Aucun œuf", "No eggs")]);
+      rows.push([text("Adultes", "Adults"), String(people.adults)]);
+      kidShown.forEach(function (row) { rows.push([row[0], String(row[1])]); });
+      if (salads.length) rows.push([text("Salades", "Salads"), salads.join(", ")]);
       dishes.forEach(function (item) {
         rows.push([item.label, item.count + " · " + euro(quote.sums[item.label] || 0)]);
       });
-      if (quote.supplement) rows.push(["Supplément", "Petit-déjeuner avant " + clockLabel(earlyRule().before) + " : " + euro(quote.supplement)]);
-      if (quote.fruit) rows.push(["Coupe de fruits frais", "pour la table · " + euro(quote.fruit)]);
-      if (quote.tajine) rows.push(["Œufs façon tajine", quote.tajineCount + " · " + euro(quote.tajine)]);
+      if (quote.supplement) rows.push(en ? ["Supplement", "Breakfast before " + clockEn(earlyRule().before) + ": " + euro(quote.supplement)] : ["Supplément", "Petit-déjeuner avant " + clockLabel(earlyRule().before) + " : " + euro(quote.supplement)]);
+      if (quote.fruit) rows.push(en ? ["Fresh fruit platter", "for the table · " + euro(quote.fruit)] : ["Coupe de fruits frais", "pour la table · " + euro(quote.fruit)]);
+      if (quote.tajine) rows.push([text("Œufs façon tajine", "Tajine-style eggs"), quote.tajineCount + " · " + euro(quote.tajine)]);
       rows.push(["Total", personWord(people.total) + " · " + euro(quote.total)]);
-      if (allergies) rows.push(["Allergies ou demandes", allergies]);
+      if (allergies) rows.push([text("Allergies ou demandes", "Allergies or requests"), allergies]);
       // Staff summary (Sheet resume, WhatsApp): never a price.
       var staffRows = [
         ["Repas", names[kind]],
@@ -1874,7 +1954,7 @@
       var record = baseRecord("restauration", guest, fields, { price_base: quote.total, supplements: [], total: quote.total, blocked: false });
       sendAutoService(root, record, rows, staffRows, kind, "Fouzia", {
         service: "restauration",
-        recap: [["Type", names[kind]], ["Date", shortDateFr(date)], ["Heure", hourFr(time)], ["Personnes", String(people.total)]],
+        recap: [["Type", namesShown[kind]], [text("Date", "Date"), shortDateShown(date)], [text("Heure", "Time"), hourShown(time)], [text("Personnes", "Guests"), String(people.total)]],
         total: quote.total
       });
     });
@@ -1900,7 +1980,7 @@
         var scope = menage.querySelector("input[name='scope']:checked");
         var when = requireWhen(menage);
         if (!scope) {
-          showError(menageError, "Veuillez choisir le périmètre.");
+          showError(menageError, text("Veuillez choisir le périmètre.", "Please choose what to clean."));
           return;
         }
         showError(menageError, when);
@@ -1915,12 +1995,16 @@
           time: clock(menage.querySelector("[name='time']").value),
           comment: noteValue(menage)
         };
-        var rows = [
+        // Feuille et personnel : toujours en français (staffRows) ; affichage : rows.
+        var frRows = [
           ["Périmètre", label],
-          ["Date", formatDate(fields.date)],
+          ["Date", formatDateFr(fields.date)],
           ["Heure", fields.time]
         ];
-        if (fields.comment) rows.push(["Note", fields.comment]);
+        if (fields.comment) frRows.push(["Note", fields.comment]);
+        var shownLabel = isEn() ? scope.closest("label").textContent.trim() : label;
+        var rows = isEn() ? [["Area", shownLabel], ["Date", formatDate(fields.date)], ["Time", clockEn(fields.time)]] : frRows;
+        if (isEn() && fields.comment) rows.push(["Note", fields.comment]);
         var lines = [
           "Bonjour,",
           "",
@@ -1934,9 +2018,9 @@
         if (fields.comment) lines.push("Note : " + fields.comment);
         lines.push("", "Merci d’avance.");
         fields.message = lines.join("\n");
-        sendAutoService(root, baseRecord("menage", guest, fields, null), rows, null, scope.value === "chambres" ? "chambres" : "maison", "Nadera", {
+        sendAutoService(root, baseRecord("menage", guest, fields, null), rows, priceFreeRows(frRows), scope.value === "chambres" ? "chambres" : "maison", "Nadera", {
           service: "menage",
-          recap: [["Type", "Ménage"], ["Périmètre", label], ["Date", shortDateFr(fields.date)], ["Heure", hourFr(fields.time)]],
+          recap: [["Type", text("Ménage", "Housekeeping")], [text("Périmètre", "Area"), shownLabel], [text("Date", "Date"), shortDateShown(fields.date)], [text("Heure", "Time"), hourShown(fields.time)]],
           total: null
         });
       });
@@ -1962,7 +2046,7 @@
         if (!chosen.length) {
           var picks = pool.querySelector("[data-clean]").closest(".picks");
           if (picks) picks.setAttribute("aria-invalid", "true");
-          showError(poolError, "Veuillez choisir au moins un espace.");
+          showError(poolError, text("Veuillez choisir au moins un espace.", "Please choose at least one area."));
           return;
         }
         var when = requireWhen(pool);
@@ -1979,12 +2063,15 @@
           time: clock(pool.querySelector("[name='time']").value),
           comment: noteValue(pool)
         };
-        var rows = [
+        var frRows = [
           ["Entretien", labels.join(", ")],
-          ["Date", formatDate(fields.date)],
+          ["Date", formatDateFr(fields.date)],
           ["Heure", fields.time]
         ];
-        if (fields.comment) rows.push(["Note", fields.comment]);
+        if (fields.comment) frRows.push(["Note", fields.comment]);
+        var shownLabels = isEn() ? chosen.map(function (chip) { return chip.textContent.trim(); }).join(", ") : labels.join(", ");
+        var rows = isEn() ? [["Maintenance", shownLabels], ["Date", formatDate(fields.date)], ["Time", clockEn(fields.time)]] : frRows;
+        if (isEn() && fields.comment) rows.push(["Note", fields.comment]);
         var lines = [
           "Bonjour,",
           "",
@@ -1998,9 +2085,9 @@
         if (fields.comment) lines.push("Note : " + fields.comment);
         lines.push("", "Merci d’avance.");
         fields.message = lines.join("\n");
-        sendAutoService(root, baseRecord("piscine", guest, fields, null), rows, null, "nettoyage", "Khalid", {
+        sendAutoService(root, baseRecord("piscine", guest, fields, null), rows, priceFreeRows(frRows), "nettoyage", "Khalid", {
           service: "piscine",
-          recap: [["Type", "Entretien"], ["Détail", labels.join(", ")], ["Date", shortDateFr(fields.date)], ["Heure", hourFr(fields.time)]],
+          recap: [["Type", text("Entretien", "Maintenance")], [text("Détail", "Details"), shownLabels], [text("Date", "Date"), shortDateShown(fields.date)], [text("Heure", "Time"), hourShown(fields.time)]],
           total: null
         });
       });
@@ -2013,6 +2100,7 @@
       activity.querySelector("[name='date']").min = tomorrowISO();
       activity.querySelector("[name='date']").setAttribute("data-date-floor", tomorrowISO());
       var mixNoun = { quad: ["quad", "quads"], dromadaire: ["dromadaire", "dromadaires"] };
+      var ACTIVITY_EN = { quad: "Quad excursion", dromadaire: "Camel ride", cheval: "Horse ride" };
       bindComment(activity);
       function readCount(name, min, max) {
         var input = activity.querySelector("[name='" + name + "']");
@@ -2094,13 +2182,13 @@
         clearInvalid(activity);
         var chosen = activity.querySelector("input[name='activity']:checked");
         if (!chosen) {
-          showError(activityError, "Veuillez choisir une activité.");
+          showError(activityError, text("Veuillez choisir une activité.", "Please choose an activity."));
           return;
         }
         var quote = paintActivity();
         var priced = chosen.value === "quad" || chosen.value === "dromadaire";
         if (priced && !quote.vehicles) {
-          showError(activityError, chosen.value === "quad" ? "Veuillez indiquer au moins un quad." : "Veuillez indiquer au moins un dromadaire.");
+          showError(activityError, chosen.value === "quad" ? text("Veuillez indiquer au moins un quad.", "Please choose at least one quad.") : text("Veuillez indiquer au moins un dromadaire.", "Please choose at least one camel."));
           return;
         }
         var when = requireWhen(activity, "Les activités se réservent au plus tard la veille : choisissez une date à partir de demain.");
@@ -2121,20 +2209,40 @@
           pickup: guest.villa,
           comment: noteValue(activity)
         };
-        var rows = [["Activité", fields.activity_label]];
-        if (fields.duration) rows.push(["Durée", fields.duration]);
+        // Lignes françaises (feuille, personnel : data-label, data-wa) ; affichage anglais à part.
+        var frRows = [["Activité", fields.activity_label]];
+        if (fields.duration) frRows.push(["Durée", fields.duration]);
         if (priced) {
           quote.lines.forEach(function (item) {
-            if (item.count) rows.push([item.wa, item.count + " · " + moneyFr(item.sum)]);
+            if (item.count) frRows.push([item.wa, item.count + " · " + moneyFr(item.sum)]);
           });
           var noun = mixNoun[chosen.value];
-          rows.push(["Total " + noun[1], quote.vehicles + " " + (quote.vehicles > 1 ? noun[1] : noun[0]) + ", " + quote.people + " " + (quote.people > 1 ? "personnes" : "personne")]);
+          frRows.push(["Total " + noun[1], quote.vehicles + " " + (quote.vehicles > 1 ? noun[1] : noun[0]) + ", " + quote.people + " " + (quote.people > 1 ? "personnes" : "personne")]);
         } else {
-          rows.push(["Personnes", String(quote.riders)]);
+          frRows.push(["Personnes", String(quote.riders)]);
         }
-        rows.push(["Date", formatDate(fields.date)], ["Heure", fields.time], ["Départ", guest.villa]);
-        if (quote.total != null && quote.vehicles) rows.push(["Total", moneyFr(quote.total)]);
-        if (fields.comment) rows.push(["Note", fields.comment]);
+        frRows.push(["Date", formatDateFr(fields.date)], ["Heure", fields.time], ["Départ", guest.villa]);
+        if (quote.total != null && quote.vehicles) frRows.push(["Total", moneyFr(quote.total)]);
+        if (fields.comment) frRows.push(["Note", fields.comment]);
+        var actShown = isEn() ? (ACTIVITY_EN[chosen.value] || fields.activity_label) : fields.activity_label;
+        var durShown = isEn() ? String(fields.duration).replace(/^1 heure$/, "1 hour").replace(/ heures$/, " hours") : fields.duration;
+        var rows = frRows;
+        if (isEn()) {
+          var nounEn = { quad: ["quad", "quads"], dromadaire: ["camel", "camels"] }[chosen.value];
+          rows = [["Activity", actShown]];
+          if (fields.duration) rows.push(["Duration", durShown]);
+          if (priced) {
+            quote.lines.forEach(function (item) {
+              if (item.count) rows.push([nounEn[1].charAt(0).toUpperCase() + nounEn[1].slice(1) + ", " + item.seats + (item.seats > 1 ? " people" : " person"), item.count + " · " + moneyFr(item.sum)]);
+            });
+            rows.push(["Total " + nounEn[1], quote.vehicles + " " + (quote.vehicles > 1 ? nounEn[1] : nounEn[0]) + ", " + quote.people + " " + (quote.people > 1 ? "people" : "person")]);
+          } else {
+            rows.push(["Guests", String(quote.riders)]);
+          }
+          rows.push(["Date", formatDate(fields.date)], ["Time", clockEn(fields.time)], ["Pickup", guest.villa]);
+          if (quote.total != null && quote.vehicles) rows.push(["Total", moneyFr(quote.total)]);
+          if (fields.comment) rows.push(["Note", fields.comment]);
+        }
         var lines = [
           "Bonjour,",
           "",
@@ -2164,9 +2272,9 @@
         lines.push("", "Merci d’avance.");
         fields.message = lines.join("\n");
         var price = !priced || !quote.vehicles ? null : { price_base: quote.total, supplements: [], total: quote.total, blocked: false };
-        sendAutoService(root, baseRecord("activites", guest, fields, price), rows, null, chosen.value, "Khalid", {
+        sendAutoService(root, baseRecord("activites", guest, fields, price), rows, priceFreeRows(frRows), chosen.value, "Khalid", {
           service: "activites",
-          recap: [["Type", fields.activity_label + (fields.duration ? ", " + fields.duration : "")], ["Date", shortDateFr(fields.date)], ["Heure", hourFr(fields.time)], ["Personnes", String(priced ? quote.people : quote.riders)]],
+          recap: [["Type", actShown + (fields.duration ? ", " + durShown : "")], [text("Date", "Date"), shortDateShown(fields.date)], [text("Heure", "Time"), hourShown(fields.time)], [text("Personnes", "Guests"), String(priced ? quote.people : quote.riders)]],
           total: price ? madToEuro(quote.total) : null
         });
       });
@@ -2200,6 +2308,12 @@
           price: Number(item.getAttribute("data-price"))
         };
       }
+      // Nom écrit sur la page (anglais sur la page anglaise), pour l'affichage seulement ;
+      // item.label (data-label) reste la valeur envoyée.
+      function soinShown(item) {
+        var node = isEn() ? massage.querySelector('.soin[data-soin="' + item.id + '"] .nm') : null;
+        return node ? node.textContent.trim() : item.label;
+      }
       function soinLine(item) {
         var name = item.minutes ? item.label + " · " + item.minutes : item.label;
         return name + " × " + item.people + " · " + moneyFr(item.price * item.people);
@@ -2229,7 +2343,7 @@
             badge.hidden = n === 0;
             badge.textContent = String(n);
           }
-          if (live) live.textContent = n ? (n > 1 ? n + " soins sélectionnés" : "1 soin sélectionné") : "";
+          if (live) live.textContent = n ? (isEn() ? (n > 1 ? n + " treatments selected" : "1 treatment selected") : n > 1 ? n + " soins sélectionnés" : "1 soin sélectionné") : "";
         });
         var box = massage.querySelector("[data-price-box]");
         if (box) {
@@ -2266,7 +2380,7 @@
         });
         var details = groups.reduce(function (all, group) { return all.concat(group.items); }, []);
         if (!details.length) {
-          showError(massageError, "Veuillez choisir au moins un soin.");
+          showError(massageError, text("Veuillez choisir au moins un soin.", "Please choose at least one treatment."));
           return;
         }
         var when = requireWhen(massage);
@@ -2281,15 +2395,22 @@
           time: clock(massage.querySelector("[name='time']").value),
           comment: noteValue(massage)
         };
+        // Lignes françaises pour la feuille (data-label) ; affichage anglais à part (01/12).
+        var frRows = [];
         var rows = [];
         groups.forEach(function (group) {
           group.items.forEach(function (item) {
             var meta = item.minutes ? item.minutes + " · " : "";
-            rows.push([item.label, meta + item.people + " pers. · " + moneyFr(item.price * item.people)]);
+            frRows.push([item.label, meta + item.people + " pers. · " + moneyFr(item.price * item.people)]);
+            rows.push([soinShown(item), meta + item.people + text(" pers. · ", item.people > 1 ? " guests · " : " guest · ") + moneyFr(item.price * item.people)]);
           });
         });
-        rows.push(["Date", formatDate(fields.date)], ["Heure", fields.time], ["Total", moneyFr(total)]);
-        if (fields.comment) rows.push(["Note", fields.comment]);
+        frRows.push(["Date", formatDateFr(fields.date)], ["Heure", fields.time], ["Total", moneyFr(total)]);
+        rows.push([text("Date", "Date"), formatDate(fields.date)], [text("Heure", "Time"), isEn() ? clockEn(fields.time) : fields.time], ["Total", moneyFr(total)]);
+        if (fields.comment) {
+          frRows.push(["Note", fields.comment]);
+          rows.push(["Note", fields.comment]);
+        }
         var lines = [
           "Bonjour,",
           "",
@@ -2311,13 +2432,13 @@
         if (fields.comment) lines.push("Note : " + fields.comment);
         lines.push("Total : " + moneyFr(total), "", "Merci d’avance.");
         fields.message = lines.join("\n");
-        dispatchService(root, baseRecord("massage", guest, fields, { price_base: total, supplements: [], total: total, blocked: false }), rows, details.map(function (item) { return item.id; }).join("+"), "Massages & soins", RECIPIENTS.massages, false, {
+        dispatchService(root, baseRecord("massage", guest, fields, { price_base: total, supplements: [], total: total, blocked: false }), rows, frRows, details.map(function (item) { return item.id; }).join("+"), "Massages & soins", RECIPIENTS.massages, false, {
           service: "massage",
           recap: [
-            ["Type", details.map(function (item) { return item.minutes ? item.label + ", " + item.minutes : item.label; }).join(" · ")],
-            ["Date", shortDateFr(fields.date)],
-            ["Heure", hourFr(fields.time)],
-            ["Personnes", String(Math.max.apply(null, details.map(function (item) { return item.people; })))]
+            ["Type", details.map(function (item) { return item.minutes ? soinShown(item) + ", " + item.minutes : soinShown(item); }).join(" · ")],
+            [text("Date", "Date"), shortDateShown(fields.date)],
+            [text("Heure", "Time"), hourShown(fields.time)],
+            [text("Personnes", "Guests"), String(Math.max.apply(null, details.map(function (item) { return item.people; })))]
           ],
           total: madToEuro(total)
         });
@@ -2464,11 +2585,11 @@
         sendWithGuestWhatsApp(root, requestWhatsApp(RECIPIENTS.hicham, data.fields.message), sheetPayload(record, record.token, data.fields.trip_type === "departure" ? "départ" : "arrivée", "Hicham", staffTransferRows(data)), rows, {
           service: "transfert",
           recap: [
-            ["Type", "Transfert aéroport"],
-            ["Trajet", data.fields.trip_type === "arrival" ? "Aéroport RAK → " + villaName : villaName + " → Aéroport RAK"],
-            ["Date", shortDateFr(data.fields.date)],
-            ["Heure", hourFr(data.fields.flight_arrival_time || data.fields.pickup_time)],
-            ["Passagers", String(data.fields.passengers)]
+            ["Type", text("Transfert aéroport", "Airport transfer")],
+            [text("Trajet", "Journey"), data.fields.trip_type === "arrival" ? text("Aéroport RAK", "RAK Airport") + " → " + villaName : villaName + " → " + text("Aéroport RAK", "RAK Airport")],
+            [text("Date", "Date"), shortDateShown(data.fields.date)],
+            [text("Heure", "Time"), hourShown(data.fields.flight_arrival_time || data.fields.pickup_time)],
+            [text("Passagers", "Passengers"), String(data.fields.passengers)]
           ],
           total: madToEuro(data.price.total)
         });
@@ -2498,7 +2619,7 @@
         var rows = [
           [text("Personnes", "Guests"), String(fields.passengers)],
           [text("Date", "Date"), formatDate(fields.date)],
-          [text("Heure de prise en charge", "Pickup time"), fields.pickup_time],
+          [text("Heure de prise en charge", "Pickup time"), isEn() ? clockEn(fields.pickup_time) : fields.pickup_time],
           [text("Destination", "Destination"), fields.destination]
         ];
         var staffRows = [
@@ -2513,7 +2634,7 @@
         submitRequest(record);
         sendWithGuestWhatsApp(root, requestWhatsApp(RECIPIENTS.hicham, fields.message), sheetPayload(record, record.token, "en ville", "Hicham", staffRows), rows, {
           service: "course",
-          recap: [["Type", "Course en ville"], ["Destination", fields.destination], ["Date", shortDateFr(fields.date)], ["Heure", hourFr(fields.pickup_time)], ["Personnes", String(fields.passengers)]],
+          recap: [["Type", text("Course en ville", "Ride in town")], ["Destination", fields.destination], [text("Date", "Date"), shortDateShown(fields.date)], [text("Heure", "Time"), hourShown(fields.pickup_time)], [text("Personnes", "Passengers"), String(fields.passengers)]],
           total: null
         });
       });
@@ -2562,11 +2683,11 @@
         var guest = getGuestFromStay();
         var fields = readRental(rental);
         var rentalRows = [
-          [text("Prise en charge", "Pickup"), formatDate(fields.start_date) + " · " + fields.pickup_time],
-          [text("Restitution", "Return"), formatDate(fields.end_date) + " · " + fields.return_time],
-          [text("Véhicule", "Vehicle"), fields.car_type === "4x4" ? "4×4" : text("Citadine", "City car")],
-          [text("Livraison", "Delivery"), fields.delivery === "airport" ? text("À l’aéroport", "RAK Airport") : text("À la villa", "The villa")],
-          [text("Parcours", "Plans"), fields.usage === "excursion" ? text("Excursion", "A day trip") : text("À Marrakech", "In Marrakech")]
+          [text("Prise en charge", "Pickup"), formatDate(fields.start_date) + " · " + (isEn() ? clockEn(fields.pickup_time) : fields.pickup_time)],
+          [text("Restitution", "Return"), formatDate(fields.end_date) + " · " + (isEn() ? clockEn(fields.return_time) : fields.return_time)],
+          [text("Véhicule", "Car"), fields.car_type === "4x4" ? "4×4" : text("Citadine", "City car")],
+          [text("Livraison", "Delivery"), fields.delivery === "airport" ? text("À l’aéroport", "At the airport") : text("À la villa", "At the villa")],
+          [text("Parcours", "Driving area"), fields.usage === "excursion" ? text("Excursion", "Day trips") : text("À Marrakech", "In Marrakech")]
         ];
         if (fields.comment) rentalRows.push([text("Commentaire", "Note"), fields.comment]);
         var staffRentalRows = [
@@ -2584,11 +2705,11 @@
         sendWithGuestWhatsApp(root, requestWhatsApp(RECIPIENTS.massillya, fields.message), sheetPayload(record, record.token, fields.car_type === "4x4" ? "4x4" : "citadine", "Massillya", staffRentalRows), rentalRows, {
           service: "location_voiture",
           recap: [
-            ["Type", "Location de voiture"],
-            ["Véhicule", fields.car_type === "4x4" ? "4×4" : "Citadine"],
-            ["Prise en charge", shortDateFr(fields.start_date) + (fields.pickup_time ? ", " + hourFr(fields.pickup_time) : "")],
-            ["Restitution", shortDateFr(fields.end_date) + (fields.return_time ? ", " + hourFr(fields.return_time) : "")],
-            ["Livraison", fields.delivery === "airport" ? "À l’aéroport" : "À la villa"]
+            ["Type", text("Location de voiture", "Car rental")],
+            [text("Véhicule", "Car"), fields.car_type === "4x4" ? "4×4" : text("Citadine", "City car")],
+            [text("Prise en charge", "Pickup"), shortDateShown(fields.start_date) + (fields.pickup_time ? ", " + hourShown(fields.pickup_time) : "")],
+            [text("Restitution", "Return"), shortDateShown(fields.end_date) + (fields.return_time ? ", " + hourShown(fields.return_time) : "")],
+            [text("Livraison", "Delivery"), fields.delivery === "airport" ? text("À l’aéroport", "At the airport") : text("À la villa", "At the villa")]
           ],
           total: null
         });
@@ -2684,13 +2805,15 @@
   // « 12 → 19 décembre · 7 nuits » ; « 28 décembre → 4 janvier » quand le mois change (maquette accueil-plume).
   function paintPlumeDates(card, times, stay) {
     var a = gateDate(stay.arrival), d = gateDate(stay.departure);
-    var months = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+    var months = isEn()
+      ? ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+      : ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
     var sameMonth = a.getMonth() === d.getMonth() && a.getFullYear() === d.getFullYear();
     if (times[0]) times[0].textContent = a.getDate() + (sameMonth ? "" : " " + months[a.getMonth()]);
     if (times[1]) times[1].textContent = d.getDate() + " " + months[d.getMonth()];
     var nights = Math.round((d.getTime() - a.getTime()) / 86400000);
     var span = card.querySelector("[data-stay-nights]");
-    if (span) span.textContent = nights > 0 ? " · " + nights + (nights > 1 ? " nuits" : " nuit") : "";
+    if (span) span.textContent = nights > 0 ? " · " + nights + (isEn() ? (nights > 1 ? " nights" : " night") : nights > 1 ? " nuits" : " nuit") : "";
   }
   function validWelcome(stay) {
     return !!(stay && gateDate(stay.arrival) && gateDate(stay.departure));
@@ -2719,7 +2842,7 @@
     if (plume) paintPlumeDates(card, times, stay);
     card.setAttribute("aria-label", text(
       "Marhaba " + name + ", bienvenue à la Villa Zen’O. Arrivée le " + welcomeLong(stay.arrival) + ", départ le " + welcomeLong(stay.departure) + ".",
-      "Marhaba " + name + ", welcome to Villa Zen’O. Arrival " + welcomeLong(stay.arrival) + ", departure " + welcomeLong(stay.departure) + "."
+      "Marhaba " + name + ", welcome to Villa Zen’O. Arriving " + welcomeLong(stay.arrival) + ", leaving " + welcomeLong(stay.departure) + "."
     ));
     card.removeAttribute("data-loading");
     card.setAttribute("data-stay-ready", "");
@@ -2744,21 +2867,20 @@
     var file = (location.pathname.split("/").pop() || "").toLowerCase();
     function run(state) {
       if (file.indexOf("expire") === 0 || file.indexOf("confirmation") === 0) return;
+      // Les pages anglaises ont leur expire.html et leur recap.html (guest/en/) : même dossier.
       if (state === "expired") {
-        var prefix = location.pathname.indexOf("/en/") >= 0 ? "../" : "";
-        location.replace(prefix + "expire.html");
+        location.replace("expire.html");
         return;
       }
       if (state !== "closed") return;
       document.body.classList.add("is-stay-closed");
-      var prefix = location.pathname.indexOf("/en/") >= 0 ? "../" : "";
       var card = document.createElement("div");
       card.className = "stay-closed-card";
       var note = document.createElement("p");
-      note.textContent = "Votre séjour se termine, merci pour votre visite";
+      note.textContent = text("Votre séjour se termine, merci pour votre visite", "Your stay is coming to an end. Thank you for staying with us");
       var recap = document.createElement("a");
-      recap.href = prefix + "recap.html" + (location.search || "");
-      recap.textContent = "Voir mon récapitulatif";
+      recap.href = "recap.html" + (location.search || "");
+      recap.textContent = text("Voir mon récapitulatif", "View my summary");
       card.appendChild(note);
       card.appendChild(recap);
       var services = document.querySelector(".services");

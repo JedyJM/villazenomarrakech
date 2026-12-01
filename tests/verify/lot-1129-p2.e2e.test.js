@@ -232,11 +232,11 @@ test("Item 5 — WhatsApp non installé (wa.me se charge dans l'onglet) : au ret
   await P.ctx.close();
 });
 
-test("Page anglaise (transfer) : ancien récap conservé, WhatsApp dans le même onglet", async () => {
+test("Page anglaise (transfert, 01/12) : confirmation v1b en anglais, WhatsApp dans le même onglet", async () => {
   const b = H.createBackend();
   const P = await H.phone(srv.origin, b);
   await P.ctx.addInitScript(() => { window.__opens = 0; const o = window.open; window.open = function () { window.__opens++; return o.apply(this, arguments); }; });
-  await P.page.goto(srv.origin + "/guest/en/transfer.html?stay=" + b.STAY_ID + "&k=" + b.keyOf(b.STAY_ID));
+  await P.page.goto(srv.origin + "/guest/en/transfert.html?stay=" + b.STAY_ID + "&k=" + b.keyOf(b.STAY_ID));
   await P.page.waitForFunction(() => window.GuestStay && window.GuestStay.snapshot().state === "ok", null, { timeout: 20000 });
   await P.page.waitForTimeout(100);
   const dateSel = (await P.page.locator("[data-transfer-form] [name='date']").count()) ? "[data-transfer-form] [name='date']" : "[name='date']";
@@ -246,7 +246,8 @@ test("Page anglaise (transfer) : ancien récap conservé, WhatsApp dans le même
   if (await P.page.locator("[name='origin_city']").count()) await P.page.fill("[name='origin_city']", "Paris");
   await P.page.click("[data-transfer-submit]");
   await P.page.locator("[data-send-status].is-ok").waitFor({ timeout: 15000 });
-  assert.equal(await P.page.locator("[data-confirm].cf").count(), 0, "pas de gabarit v1b en anglais");
+  assert.equal(await P.page.locator("[data-confirm].cf").count(), 1, "gabarit v1b en anglais aussi (01/12)");
+  assert.match(await P.page.locator("[data-confirm]").innerText(), /Your request has been received/);
   assert.match(await P.page.locator("[data-confirm-list]").innerText(), /Total/);
   assert.equal(await P.page.evaluate(() => window.__opens), 0);
   assert.equal(P.ctx.pages().length, 1);

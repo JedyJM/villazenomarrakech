@@ -301,12 +301,13 @@
 <main id="contenu">
 <section class="hero">
 <div class="hero-media">
-<video class="hero-video" id="hero-video" autoplay muted loop playsinline preload="metadata" poster="video/poster.jpg" title="Villa de luxe à louer à Marrakech – Villa Zen’O, Palmeraie, piscine de 18 m et jacuzzi" aria-label="Vidéo de présentation de Villa Zen’O, villa de luxe à louer dans la Palmeraie de Marrakech, avec piscine de 18 m et jacuzzi">
-<source id="hero-video-src" src="video/hero-desktop.mp4" type="video/mp4">
+<video class="hero-video hero-video--fr" id="hero-video" autoplay muted loop playsinline preload="metadata" poster="video/poster-fr.jpg" title="Villa de luxe à louer à Marrakech – Villa Zen’O, Palmeraie, piscine de 18 m et jacuzzi" aria-label="Vidéo de présentation de Villa Zen’O, villa de luxe à louer dans la Palmeraie de Marrakech, avec piscine de 18 m et jacuzzi (voix off et sous-titres)">
+<source id="hero-video-src" src="video/hero-fr-desktop.mp4" type="video/mp4">
 </video>
 <img class="hero-photo hero-fallback" src="images/hero-piscine.webp" width="1152" height="864" alt="Jacuzzi et piscine privée de 18 m à Villa Zen&#x27;O, villa moderne dans la Palmeraie de Marrakech" fetchpriority="high">
 </div>
 <div class="hero-overlay"></div>
+<button type="button" id="hero-sound" class="hero-sound" aria-pressed="false" aria-label="Activer le son de la vidéo" hidden><svg class="hero-sound-off" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 5 6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg><svg class="hero-sound-on" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg></button>
 <div class="hero-content">
 <h1 class="visually-hidden">Villa Zen’O, villa à louer à la Palmeraie de Marrakech</h1>
 </div>
@@ -787,6 +788,7 @@ Je recommande volontiers cette villa à mes amis et à ma famille.</p>
   var v = document.getElementById("hero-video");
   var srcEl = document.getElementById("hero-video-src");
   var fallback = document.querySelector(".hero-fallback");
+  var soundBtn = document.getElementById("hero-sound");
   if (!v || !srcEl) return;
 
   var playPending = false;
@@ -803,12 +805,14 @@ Je recommande volontiers cette villa à mes amis et à ma famille.</p>
     v.classList.remove("is-error", "is-reduced");
     v.classList.add("is-playing");
     if (fallback) fallback.classList.remove("is-visible");
+    setSoundHidden(false);
   }
 
   function showFallback() {
     v.classList.remove("is-playing");
     v.classList.add("is-error");
     if (fallback) fallback.classList.add("is-visible");
+    setSoundHidden(true);
   }
 
   function requestPlayback() {
@@ -845,18 +849,32 @@ Je recommande volontiers cette villa à mes amis et à ma famille.</p>
 
   function selectVideo() {
     var mobile = isMobile();
-    var next = mobile ? "video/hero-mobile.mp4" : "video/hero-desktop.mp4";
-    var poster = mobile ? "video/poster-mobile.jpg" : "video/poster.jpg";
+    var next = mobile ? "video/hero-fr-mobile.mp4" : "video/hero-fr-desktop.mp4";
+    var poster = mobile ? "video/poster-fr-mobile.jpg" : "video/poster-fr.jpg";
     var current = srcEl.getAttribute("src") || "";
 
     v.setAttribute("poster", poster);
     if (current !== next) {
+      var wasMuted = v.muted;
       v.pause();
       v.classList.remove("is-playing", "is-error");
       if (fallback) fallback.classList.add("is-visible");
       srcEl.setAttribute("src", next);
       v.load();
+      v.muted = wasMuted;
     }
+  }
+
+  function updateSoundButton() {
+    if (!soundBtn) return;
+    var on = !v.muted;
+    soundBtn.setAttribute("aria-pressed", on ? "true" : "false");
+    soundBtn.setAttribute("aria-label", on ? "Couper le son de la vidéo" : "Activer le son de la vidéo");
+    soundBtn.classList.toggle("is-on", on);
+  }
+
+  function setSoundHidden(hidden) {
+    if (soundBtn) soundBtn.hidden = hidden;
   }
 
   /* Register listeners before selecting/loading the source so no start event is missed. */
@@ -869,8 +887,19 @@ Je recommande volontiers cette villa à mes amis et à ma famille.</p>
   v.addEventListener("loadeddata", requestPlayback);
   v.addEventListener("canplay", requestPlayback);
   v.addEventListener("error", showFallback);
+  v.addEventListener("volumechange", updateSoundButton);
+
+  if (soundBtn) {
+    soundBtn.addEventListener("click", function () {
+      v.muted = !v.muted;
+      if (!v.muted && (v.paused || v.ended)) requestPlayback();
+      updateSoundButton();
+    });
+  }
+  updateSoundButton();
 
   if (reduceMotion) {
+    setSoundHidden(true);
     v.removeAttribute("autoplay");
     v.pause();
     v.classList.remove("is-playing");

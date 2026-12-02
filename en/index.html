@@ -302,8 +302,11 @@
 <main id="contenu">
 <section class="hero">
 <div class="hero-media">
-<video class="hero-video hero-video--fr" id="hero-video" autoplay muted loop playsinline preload="metadata" poster="../video/poster-en.jpg" title="Luxury villa for rent in Marrakech – Villa Zen’O, Palmeraie, 18 m pool and jacuzzi" aria-label="Villa Zen’O showcase video: luxury villa for rent in the Marrakech Palmeraie, with an 18 m pool and jacuzzi (voiceover and subtitles)">
-<source id="hero-video-src" src="../video/hero-en-desktop.mp4" type="video/mp4">
+<video class="hero-video hero-video--fr" id="hero-video" autoplay muted loop playsinline preload="metadata" poster="../video/poster-v4-en.jpg" title="Luxury villa for rent in Marrakech – Villa Zen’O, Palmeraie, 18 m pool and jacuzzi" aria-label="Villa Zen’O showcase video: luxury villa for rent in the Marrakech Palmeraie, with an 18 m pool and jacuzzi (voiceover and subtitles)">
+<source id="hero-video-src" src="../video/hero-v4-en-pc-a.mp4" type="video/mp4">
+</video>
+<video class="hero-video hero-video--fr" id="hero-video-b" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1">
+<source id="hero-video-b-src" type="video/mp4">
 </video>
 <img class="hero-photo hero-fallback" src="../images/hero-piscine.webp" width="1152" height="864" alt="Jacuzzi and private 18 m pool at Villa Zen&#x27;O, a modern villa in the Marrakech Palmeraie" fetchpriority="high">
 </div>
@@ -778,12 +781,27 @@ I&#x27;d happily recommend this villa to friends and family.</p>
 (function () {
   "use strict";
 
-  var v = document.getElementById("hero-video");
+  var a = document.getElementById("hero-video");
   var srcEl = document.getElementById("hero-video-src");
+  var b = document.getElementById("hero-video-b");
+  var bSrcEl = document.getElementById("hero-video-b-src");
   var fallback = document.querySelector(".hero-fallback");
   var soundBtn = document.getElementById("hero-sound");
-  if (!v || !srcEl) return;
+  if (!a || !srcEl || !b || !bSrcEl) return;
 
+  var A_PC = "../video/hero-v4-en-pc-a.mp4";
+  var A_MOBILE = "../video/hero-v4-en-mobile-a.mp4";
+  var B_PC = "../video/hero-v4-pc-b.mp4";
+  var B_MOBILE = "../video/hero-v4-mobile-b.mp4";
+  var POSTER_PC = "../video/poster-v4-en.jpg";
+  var POSTER_MOBILE = "../video/poster-v4-en-mobile.jpg";
+
+  var active = a;
+  var soundOn = false;
+  var bState = "idle";
+  var switching = false;
+  var switchId = 0;
+  var switchTimer = null;
   var playPending = false;
   var resizeTimer = null;
   var reduceMotion = window.matchMedia &&
@@ -794,24 +812,44 @@ I&#x27;d happily recommend this villa to friends and family.</p>
   }
 
   function showVideo() {
-    if (v.paused || v.ended) return;
-    v.classList.remove("is-error", "is-reduced");
-    v.classList.add("is-playing");
+    if (active.paused || active.ended) return;
+    a.classList.remove("is-error", "is-reduced");
+    b.classList.remove("is-error", "is-reduced");
+    active.classList.add("is-playing");
+    (active === a ? b : a).classList.remove("is-playing");
     if (fallback) fallback.classList.remove("is-visible");
     setSoundHidden(false);
   }
 
   function showFallback() {
-    v.classList.remove("is-playing");
-    v.classList.add("is-error");
+    a.classList.remove("is-playing");
+    b.classList.remove("is-playing");
+    active.classList.add("is-error");
     if (fallback) fallback.classList.add("is-visible");
     setSoundHidden(true);
   }
 
-  function requestPlayback() {
-    if (reduceMotion || document.hidden || playPending) return;
+  function applyMuted() {
+    a.muted = !soundOn;
+    b.muted = !soundOn;
+  }
 
-    if (!v.paused && !v.ended && v.readyState >= 2) {
+  function soundRefused() {
+    soundOn = false;
+    applyMuted();
+    updateSoundButton();
+  }
+
+  function requestPlayback() {
+    if (reduceMotion || document.hidden || playPending || switching) return;
+
+    var el = active;
+    if (el === a && a.ended && bState === "ready") {
+      startB();
+      return;
+    }
+
+    if (!el.paused && !el.ended && el.readyState >= 2) {
       showVideo();
       return;
     }
@@ -820,7 +858,7 @@ I&#x27;d happily recommend this villa to friends and family.</p>
     var playPromise;
 
     try {
-      playPromise = v.play();
+      playPromise = el.play();
     } catch (err) {
       playPending = false;
       return;
@@ -829,63 +867,217 @@ I&#x27;d happily recommend this villa to friends and family.</p>
     if (playPromise && typeof playPromise.then === "function") {
       playPromise.then(function () {
         playPending = false;
-        if (!v.paused && !v.ended) showVideo();
-      }).catch(function () {
+        if (!active.paused && !active.ended) showVideo();
+      }).catch(function (err) {
         playPending = false;
+        if (err && err.name === "NotAllowedError" && !el.muted) {
+          soundRefused();
+          requestPlayback();
+        }
         /* A later canplay/pageshow/visibility event will retry playback. */
       });
     } else {
       playPending = false;
-      if (!v.paused && !v.ended) showVideo();
+      if (!active.paused && !active.ended) showVideo();
+    }
+  }
+
+  function preloadB() {
+    if (bState !== "idle" || reduceMotion) return;
+    bState = "loading";
+    b.preload = "auto";
+    bSrcEl.setAttribute("src", srcEl.getAttribute("src") === A_MOBILE ? B_MOBILE : B_PC);
+    b.load();
+    b.muted = !soundOn;
+  }
+
+  function onBReady() {
+    if (active === b) {
+      requestPlayback();
+      return;
+    }
+    if (bState !== "loading" || b.readyState < 2) return;
+    bState = "ready";
+    if (!switching) a.loop = false;
+  }
+
+  function startB() {
+    if (switching || active !== a || bState !== "ready") return;
+    switching = true;
+    var id = ++switchId;
+    b.muted = !soundOn;
+    try { b.currentTime = 0; } catch (err) {}
+    clearTimeout(switchTimer);
+    switchTimer = setTimeout(function () {
+      if (switching && id === switchId) failB();
+    }, 5000);
+    playB(id);
+  }
+
+  function playB(id) {
+    var p;
+    try {
+      p = b.play();
+    } catch (err) {
+      failB();
+      return;
+    }
+    if (p && typeof p.then === "function") {
+      p.catch(function (err) {
+        if (!switching || id !== switchId) return;
+        if (err && err.name === "NotAllowedError" && !b.muted) {
+          soundRefused();
+          playB(id);
+          return;
+        }
+        failB();
+      });
+    }
+  }
+
+  function completeSwitch() {
+    switching = false;
+    clearTimeout(switchTimer);
+    active = b;
+    showVideo();
+    a.pause();
+  }
+
+  function failB() {
+    if (bState === "idle") return;
+    var wasActive = active === b;
+    bState = "failed";
+    switching = false;
+    switchId++;
+    clearTimeout(switchTimer);
+    b.pause();
+    a.loop = true;
+    if (wasActive) {
+      active = a;
+      a.muted = !soundOn;
+      try { a.currentTime = 0; } catch (err) {}
+    } else {
+      b.classList.remove("is-playing");
+    }
+    if (a.paused || a.ended) requestPlayback();
+  }
+
+  function primeB() {
+    if (active === b || switching || (bState !== "loading" && bState !== "ready")) return;
+    var p;
+    try {
+      p = b.play();
+    } catch (err) {
+      return;
+    }
+    if (p && typeof p.then === "function") {
+      p.then(function () {
+        if (active === b || switching) return;
+        b.pause();
+        try { b.currentTime = 0; } catch (err) {}
+        if (active.paused && !active.ended) requestPlayback();
+      }).catch(function () {});
+    } else {
+      b.pause();
     }
   }
 
   function selectVideo() {
     var mobile = isMobile();
-    var next = mobile ? "../video/hero-en-mobile.mp4" : "../video/hero-en-desktop.mp4";
-    var poster = mobile ? "../video/poster-en-mobile.jpg" : "../video/poster-en.jpg";
+    var next = mobile ? A_MOBILE : A_PC;
+    var poster = mobile ? POSTER_MOBILE : POSTER_PC;
     var current = srcEl.getAttribute("src") || "";
 
-    v.setAttribute("poster", poster);
+    a.setAttribute("poster", poster);
     if (current !== next) {
-      var wasMuted = v.muted;
-      v.pause();
-      v.classList.remove("is-playing", "is-error");
+      switching = false;
+      switchId++;
+      clearTimeout(switchTimer);
+      active = a;
+      a.pause();
+      b.pause();
+      a.classList.remove("is-playing", "is-error");
+      b.classList.remove("is-playing", "is-error");
       if (fallback) fallback.classList.add("is-visible");
+      a.loop = true;
       srcEl.setAttribute("src", next);
-      v.load();
-      v.muted = wasMuted;
+      a.load();
+      bState = "idle";
+      if (bSrcEl.getAttribute("src")) {
+        b.preload = "none";
+        bSrcEl.setAttribute("src", mobile ? B_MOBILE : B_PC);
+        b.load();
+      }
+      applyMuted();
     }
   }
 
   function updateSoundButton() {
     if (!soundBtn) return;
-    var on = !v.muted;
-    soundBtn.setAttribute("aria-pressed", on ? "true" : "false");
-    soundBtn.setAttribute("aria-label", on ? "Mute the video" : "Turn sound on");
-    soundBtn.classList.toggle("is-on", on);
+    soundBtn.setAttribute("aria-pressed", soundOn ? "true" : "false");
+    soundBtn.setAttribute("aria-label", soundOn ? "Mute the video" : "Turn sound on");
+    soundBtn.classList.toggle("is-on", soundOn);
   }
 
   function setSoundHidden(hidden) {
     if (soundBtn) soundBtn.hidden = hidden;
   }
 
-  /* Register listeners before selecting/loading the source so no start event is missed. */
-  v.muted = true;
-  v.defaultMuted = true;
-  v.playsInline = true;
-  v.autoplay = true;
+  function onVolumeChange(e) {
+    if (e.target !== active || switching) return;
+    soundOn = !active.muted;
+    updateSoundButton();
+  }
 
-  v.addEventListener("playing", showVideo);
-  v.addEventListener("loadeddata", requestPlayback);
-  v.addEventListener("canplay", requestPlayback);
-  v.addEventListener("error", showFallback);
-  v.addEventListener("volumechange", updateSoundButton);
+  /* Register listeners before selecting/loading the source so no start event is missed. */
+  a.muted = true;
+  a.defaultMuted = true;
+  a.playsInline = true;
+  a.autoplay = true;
+  b.muted = true;
+  b.defaultMuted = true;
+  b.playsInline = true;
+
+  a.addEventListener("playing", function () {
+    if (active === a) showVideo();
+    preloadB();
+  });
+  a.addEventListener("loadeddata", requestPlayback);
+  a.addEventListener("canplay", requestPlayback);
+  a.addEventListener("error", function () {
+    if (active === a) showFallback();
+  });
+  a.addEventListener("volumechange", onVolumeChange);
+  a.addEventListener("timeupdate", function () {
+    if (active !== a || switching || bState !== "ready" || a.loop) return;
+    if (a.duration && a.duration - a.currentTime <= 0.1 && b.readyState >= 3) startB();
+  });
+  a.addEventListener("ended", function () {
+    if (active !== a) return;
+    if (bState === "ready") {
+      startB();
+    } else {
+      a.loop = true;
+      requestPlayback();
+    }
+  });
+
+  b.addEventListener("playing", function () {
+    if (switching) completeSwitch();
+    else if (active === b) showVideo();
+  });
+  b.addEventListener("loadeddata", onBReady);
+  b.addEventListener("canplay", onBReady);
+  b.addEventListener("error", failB);
+  bSrcEl.addEventListener("error", failB);
+  b.addEventListener("volumechange", onVolumeChange);
 
   if (soundBtn) {
     soundBtn.addEventListener("click", function () {
-      v.muted = !v.muted;
-      if (!v.muted && (v.paused || v.ended)) requestPlayback();
+      soundOn = !soundOn;
+      applyMuted();
+      if (soundOn) primeB();
+      if (soundOn && (active.paused || active.ended)) requestPlayback();
       updateSoundButton();
     });
   }
@@ -893,10 +1085,11 @@ I&#x27;d happily recommend this villa to friends and family.</p>
 
   if (reduceMotion) {
     setSoundHidden(true);
-    v.removeAttribute("autoplay");
-    v.pause();
-    v.classList.remove("is-playing");
-    v.classList.add("is-reduced");
+    a.removeAttribute("autoplay");
+    a.pause();
+    a.classList.remove("is-playing");
+    a.classList.add("is-reduced");
+    b.classList.add("is-reduced");
     if (fallback) fallback.classList.add("is-visible");
     selectVideo();
     return;
@@ -905,7 +1098,7 @@ I&#x27;d happily recommend this villa to friends and family.</p>
   selectVideo();
 
   /* Recover if the browser began loading before this script attached its listeners. */
-  if (v.error) v.load();
+  if (a.error) a.load();
   requestPlayback();
 
   window.addEventListener("pageshow", requestPlayback);

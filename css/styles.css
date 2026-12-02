@@ -761,6 +761,8 @@ p { margin: 0 0 1em; text-align: justify;}
   z-index: 1;
 }
 .hero-video.is-playing { opacity: 1; }
+#hero-video-b { transition: none; }
+#hero-video-b.is-playing { z-index: 2; }
 .hero-video.is-reduced,
 .hero-video.is-error { display: none !important; }
 @media (max-width: 767px) {

@@ -3,8 +3,6 @@
    Guests write to Mehdi. PAYPAL_EMAIL is the PayPal account.
    While TEST_MODE is true in guest/js/requests.js, the recap does not open a real PayPal payment. */
 var MEHDI_WHATSAPP = "212661147610";
-/* Reserved for future automated staff messages (WhatsApp Cloud API, not built yet). No guest button opens this number. */
-var VILLA_WHATSAPP = "212661552597";
 var PAYPAL_EMAIL = "Mr.moums@gmail.com";
 var TEST_VILLA_WHATSAPP = "212661147610";
 

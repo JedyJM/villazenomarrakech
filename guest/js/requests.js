@@ -23,9 +23,6 @@
   var RECIPIENTS = {
     hicham: "212661775422",
     massillya: "212616172974",
-    fouzia: "212767202011",
-    nadera: "212639474843",
-    khalid: "212630415956",
     massages: "212661614469"
   };
 

@@ -25,3 +25,5 @@ Les liens de réservation (Airbnb, Booking.com), le numéro WhatsApp de contact,
 ## Ce qui n’est pas dans ce dépôt
 
 Le script Google Apps Script (serveur des demandes), la suite de tests et les notes internes sont gardés dans un dépôt privé.
+
+`tests/verify/kbd-fields-1201.json` : liste de champs lue par le banc de test iPhone ; le reste des tests est dans un dépôt privé.

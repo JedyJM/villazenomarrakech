@@ -1,7 +1,7 @@
 /* Villa Zen'O shared field model (site <-> Apps Script).
    The block between BEGIN VZ_FIELDS and END VZ_FIELDS is copied VERBATIM
-   into the Apps Script (Code.v21.gs). tests/verify/fields.test.js fails
-   when the two copies differ. ES5 only, no DOM, no Apps Script service:
+   into the Apps Script (Code.v21.gs). A test of the private test suite
+   fails when the two copies differ. ES5 only, no DOM, no Apps Script service:
    it runs in the browser, in Node (tests, mock /exec) and in Apps Script.
 
    What it fixes: one fact = one reader. Requested day/time of a demande

@@ -46,6 +46,7 @@
       ["Exemple. Marhaba Invité, bienvenue à la Villa Zen’O. Arrivée le 12 décembre 2026, départ le 19 décembre 2026.", "Example. Marhaba Guest, welcome to Villa Zen’O. Arriving 12 December 2026, leaving 19 December 2026."],
       ["Exemple", "Example"],
       ["Marhaba, Invité", "Marhaba, Guest"],
+      ["Chargement de votre séjour…", "Loading your stay…"],
       ["Bienvenue à la", "Welcome to"],
       ["19 décembre", "19 December"],
       ["· 7 nuits", "· 7 nights"],
@@ -539,5 +540,5 @@
     ]
   },
   "keep": ["Villa Zen’O", "Palmeraie · Marrakech", "Marrakech Palmeraie", "Marrakech", "Services", "FR", "EN", "OK", "Menu", "Wi-Fi", "Wi-Fi & TV", "Quad", "Jacuzzi", "Massages", "Destination", "Paris", "4×4", "PayPal", "WhatsApp", "Mehdi", "Google Maps", "Waze", "PlayStation 5", "Game Boy Color", "Ping-pong", "Jardin Majorelle", "Jemaa el-Fna", "Le Jardin", "Nomad", "BÔ ZIN", "Dar Soukkar", "Safran by Koya", "Comptoir Darna", "Epicurien", "Villa Aaron", "SABO", "Farmers", "M Avenue", "Caviar d’aubergine", "Tomates & oignons", "Salade de lentilles", "Total", "hh:mm", "Tajine poulet aux olives", "Tajine de poulet aux légumes", "Brochettes de poulet au barbecue", "Couscous au poulet et aux légumes", "Tajine d’agneau aux pruneaux", "Tajine d’agneau aux légumes", "Barbecue mixte (kefta, agneau, poulet)", "Couscous à l’agneau et aux légumes", "Tajine végétarien", "Couscous végétarien"],
-  "keepJs": ["hh:mm", "M", "'] [data-dish-count]", "<svg viewBox=\"0 0 ", "\" aria-hidden=\"true\" shape-rendering=\"crispEdges\"><path fill=\"currentColor\" d=\"", "\"/></svg>"]
+  "keepJs": ["villazeno.stayCode", "hh:mm", "M", "'] [data-dish-count]", "<svg viewBox=\"0 0 ", "\" aria-hidden=\"true\" shape-rendering=\"crispEdges\"><path fill=\"currentColor\" d=\"", "\"/></svg>"]
 }

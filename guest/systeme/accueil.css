@@ -69,6 +69,10 @@
 @media (max-height:620px){.lang-switch{bottom:0}.lang-switch a{padding-bottom:8px}}
 /* Sans lien de séjour : prénom et dates d'exemple, badge « Exemple » ; masqués pendant le chargement. */
 .stay-card[data-loading] .hero-name,.stay-card[data-loading] .mini-example,.stay-card[data-loading] .stay-range{visibility:hidden}
+/* Avec un lien d'invité (09/12) : « Chargement de votre séjour… » prend la ligne des dates. */
+.stay-card [data-stay-loading]:not([hidden])+.stay-range{display:none}
+/* Échec avec un lien : message sous la carte, « Réessayer » comme dans Mes demandes (demandes.css). */
+[data-stay-alert] .api-retry{display:inline-flex;align-items:center;margin-left:auto;min-height:36px;padding:0 14px;border:1px solid currentColor;border-radius:999px;background:transparent;color:inherit;font:500 12.5px/1 var(--sans);white-space:nowrap;touch-action:manipulation}
 .hero-greet .mini-example{display:block;margin-bottom:2px}
 /* Séjour terminé (requests.js) : la carte remplace les tuiles. */
 .stay-closed-card{display:none}

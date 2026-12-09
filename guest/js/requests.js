@@ -2851,18 +2851,44 @@
     return true;
   }
   var welcomeExample = null;
-  // Paints the welcome card from a snapshot: real stay, loading, or example.
+  // With a stay link (09/12): error or refused link = message under the card
+  // (« Réessayer » on an error, VZApi.showError), never the example again.
+  function paintWelcomeAlert(snap) {
+    var body = document.querySelector(".home-body");
+    if (!body) return;
+    var node = body.querySelector("[data-stay-alert]");
+    if (snap.state !== "error" && snap.state !== "invalid" && snap.state !== "expired") {
+      if (node) node.remove();
+      return;
+    }
+    if (!node) {
+      node = document.createElement("p");
+      node.className = "alert";
+      node.setAttribute("role", "alert");
+      node.setAttribute("data-stay-alert", "");
+      body.insertBefore(node, body.firstChild);
+    }
+    var gs = window.GuestStay;
+    if (snap.state === "error") window.VZApi.showError(node, snap.error, function () { gs.load({ force: true }); });
+    else window.VZApi.showError(node, snap.error || { kind: snap.state === "invalid" ? "invalid_link" : "expired" });
+  }
+  // Paints the welcome card from a snapshot: real stay, or « Chargement de
+  // votre séjour… » (data-stay-loading), or an empty card with the message.
   function paintWelcomeState(snap) {
     var card = document.querySelector(".stay-card");
     if (!card) return;
-    if (!welcomeExample) welcomeExample = { html: card.innerHTML, label: card.getAttribute("aria-label") || "" };
-    if (snap.stay && paintWelcome(snap.stay)) return;
-    if (snap.state === "loading") { card.setAttribute("data-loading", ""); return; }
-    card.removeAttribute("data-loading");
+    if (!welcomeExample) welcomeExample = { html: card.innerHTML };
+    paintWelcomeAlert(snap);
+    var loading = card.querySelector("[data-stay-loading]");
+    if (snap.stay && paintWelcome(snap.stay)) { if (loading) loading.hidden = true; return; }
     if (snap.state === "invalid" || snap.state === "expired") {
       card.innerHTML = welcomeExample.html;
-      card.setAttribute("aria-label", welcomeExample.label);
+      card.removeAttribute("aria-label");
+      card.removeAttribute("data-stay-ready");
+      loading = card.querySelector("[data-stay-loading]");
     }
+    card.setAttribute("data-loading", "");
+    if (loading) loading.hidden = snap.state !== "loading";
   }
 
   function applyStayGate() {

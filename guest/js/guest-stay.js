@@ -13,10 +13,15 @@
      state: none | loading | ok | invalid | expired | error
    - Short link /g/<code> (404.html or g/index.html → /guest/#g=<code>):
      the code is read from the fragment, resolved once (action=resolve →
-     id + k, then stored like a ?stay=&k= link) and removed from the
-     address (history.replaceState). Until then id() is "" and pending()
-     is true. A refused code is a refused link (state invalid, same
-     screen). The code is never logged nor stored. */
+     id + k, then stored like a ?stay=&k= link). Until then id() is ""
+     and pending() is true. A refused code is a refused link (state
+     invalid, same screen) and leaves the address.
+   - The accepted code is kept on the device (villazeno.stayCode, with
+     its stay) so that the home page can put #g=<code> back in its
+     address (home-screen icon, 09/12). The same code again: no resolve,
+     the kept stay is used. A new code or a long link replaces it; a
+     refused link forgets it. The code is never logged, nor sent anywhere
+     but in the # fragment. */
 (function () {
   "use strict";
 
@@ -24,6 +29,7 @@
   var KEY_STORE = "villazeno.stayKey";
   var PACK_STORE = "villazeno.stayPack";
   var OLD_CARD = "villazeno.stayCard";
+  var CODE_STORE = "villazeno.stayCode";
   var fields = window.VZFields;
   var api = window.VZApi;
 
@@ -55,11 +61,18 @@
   var id = code === null ? queryParam("stay") : "";
   var k = "";
   if (code !== null) {
-    // The short link wins over any stored stay (resolved below).
+    // The short link wins over any stored stay (resolved below), unless
+    // it is the kept code with its stay: no second resolve.
+    if (code && code === read(CODE_STORE) && read(STAY_STORE) && read(KEY_STORE)) {
+      id = read(STAY_STORE);
+      k = read(KEY_STORE);
+      code = null;
+    }
   } else if (id) {
     k = queryParam("k");
     store(STAY_STORE, id);
     store(KEY_STORE, k);
+    store(CODE_STORE, "");
   } else {
     id = read(STAY_STORE);
     k = id ? read(KEY_STORE) : "";
@@ -100,6 +113,7 @@
     store(STAY_STORE, "");
     store(KEY_STORE, "");
     store(PACK_STORE, "");
+    store(CODE_STORE, "");
   }
 
   // Short link: action=resolve once. A refused code (or one with a bad
@@ -132,14 +146,16 @@
       resolving = null;
       var data = result.ok ? result.data || {} : null;
       if (data && data.ok && data.stay && data.k) {
+        // Kept with its stay; it stays in the address (#g=) for the icon.
+        store(CODE_STORE, code);
         code = null;
-        cleanUrl();
         snap.id = String(data.stay);
         snap.k = String(data.k);
         store(STAY_STORE, snap.id);
         store(KEY_STORE, snap.k);
         var pack = readPack(snap.id, snap.k);
         if (pack) { snap.stay = pack.stay; snap.items = pack.items || []; snap.stale = true; }
+        else store(PACK_STORE, "");
         return true;
       }
       if (result.ok || result.kind === "invalid_link" || result.kind === "expired") refuse();

@@ -198,7 +198,7 @@
       } else if (result.kind === "invalid_link" || result.kind === "expired") {
         // Refused link: no data at all; the stored copy goes too.
         if (result.kind === "invalid_link") forget();
-        else store(PACK_STORE, "");
+        else { store(PACK_STORE, ""); store(CODE_STORE, ""); }
         snap.stay = null;
         snap.items = null;
         snap.state = result.kind === "invalid_link" ? "invalid" : "expired";

@@ -19,10 +19,12 @@
   },
   "petit-dejeuner": {
     "Dur": "Boiled",
-    "Brouillé": "Scrambled",
+    "Façon tajine (tomate & oignon)": "Tagine-style (tomato & onion)",
+    "Brouillé": "Tagine-style (tomato & onion)",
     "Au plat": "Fried",
     "Coupe de fruits frais": "Fresh fruit platter",
-    "Œufs façon tajine": "Tagine-style eggs"
+    "Œufs au khlii (viande séchée)": "Eggs with khlii (dried meat)",
+    "Œufs façon tajine": "Eggs with khlii (dried meat)"
   },
   "soins": {
     "Massage découverte": "Discovery massage",

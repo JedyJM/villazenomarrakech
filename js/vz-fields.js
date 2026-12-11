@@ -247,13 +247,13 @@ function vzfMealKids_(d) {
 
 /* Breakfast extras (v21), French, for the admin and the guest:
    d.extras = { fruit_bowl: true, tajine_eggs: 2 } ->
-   "Coupe de fruits frais · 2 œufs façon tajine". "" when none. */
+   "Coupe de fruits frais · 2 œufs au khlii (viande séchée)". "" when none. */
 function vzfExtrasText_(d) {
   var x = (d && d.extras) || {};
   var bits = [];
   if (x.fruit_bowl === true || String(x.fruit_bowl) === "true") bits.push("Coupe de fruits frais");
   var eggs = Number(x.tajine_eggs) || 0;
-  if (eggs > 0) bits.push(eggs + (eggs > 1 ? " œufs façon tajine" : " œuf façon tajine"));
+  if (eggs > 0) bits.push(eggs + (eggs > 1 ? " œufs au khlii (viande séchée)" : " œuf au khlii (viande séchée)"));
   return bits.join(" · ");
 }
 

@@ -1414,7 +1414,7 @@
   /* Guests: 3 counters (2026-11-27) — Adultes (and 12+), 4–11 ans −50 %,
      moins de 4 ans offert. No age entry any more (exact ages come from the
      passports). Breakfast extras: Coupe de fruits frais (per table),
-     Œufs façon tajine (per person), prices in meal-prices.js. */
+     Œufs au khlii (viande séchée) (per person), prices in meal-prices.js. */
   function mealQuote(kind, prices, dishes, people, supplement, extras) {
     var kids = people.kids || {};
     var free = Number(kids.moins_4) || 0;
@@ -1662,7 +1662,7 @@
         sum += counts[code];
       });
       // Fewer guests than eggs: remove eggs from the last style first
-      // (Au plat, then Brouillé, then Dur) so the result is predictable.
+      // (Au plat, then Façon tajine, then Dur) so the result is predictable.
       for (var i = EGG_STYLES.length - 1; i >= 0 && sum > total; i--) {
         var cut = Math.min(counts[EGG_STYLES[i]], sum - total);
         counts[EGG_STYLES[i]] -= cut;
@@ -1684,7 +1684,7 @@
       });
       var hint = form.querySelector("[data-egg-hint]");
       if (hint) hint.textContent = isEn() ? (total ? "1 per guest · " + sum + "/" + total : "1 per guest") : total ? "1 par convive · " + sum + "/" + total : "1 par convive";
-      // label: "2 Dur, 1 Brouillé, 1 Au plat" (non-zero styles only).
+      // label: "2 Dur, 1 Façon tajine (tomate & oignon), 1 Au plat" (non-zero styles only).
       return { counts: counts, sum: sum, label: parts.join(", "), shown: shown.join(", ") };
     }
     function paintPrices() {
@@ -1936,7 +1936,7 @@
       });
       if (quote.supplement) rows.push(en ? ["Supplement", "Breakfast before " + clockEn(earlyRule().before) + ": " + euro(quote.supplement)] : ["Supplément", "Petit-déjeuner avant " + clockLabel(earlyRule().before) + " : " + euro(quote.supplement)]);
       if (quote.fruit) rows.push(en ? ["Fresh fruit platter", "for the table · " + euro(quote.fruit)] : ["Coupe de fruits frais", "pour la table · " + euro(quote.fruit)]);
-      if (quote.tajine) rows.push([text("Œufs façon tajine", "Tagine-style eggs"), quote.tajineCount + " · " + euro(quote.tajine)]);
+      if (quote.tajine) rows.push([text("Œufs au khlii (viande séchée)", "Eggs with khlii (dried meat)"), quote.tajineCount + " · " + euro(quote.tajine)]);
       rows.push(["Total", personWord(people.total) + " · " + euro(quote.total)]);
       if (allergies) rows.push([text("Allergies ou demandes", "Allergies or requests"), allergies]);
       // Staff summary (Sheet resume, WhatsApp): never a price.
@@ -1951,7 +1951,7 @@
       kidRows.forEach(function (row) { staffRows.push([row[0], String(row[1])]); });
       // Extras for staff: counts only, never a price (Code.gs translates the labels).
       if (breakfast && extras.fruit_bowl) staffRows.push(["Coupe de fruits frais", "1"]);
-      if (breakfast && extras.tajine_eggs) staffRows.push(["Œufs façon tajine", String(extras.tajine_eggs)]);
+      if (breakfast && extras.tajine_eggs) staffRows.push(["Œufs au khlii (viande séchée)", String(extras.tajine_eggs)]);
       if (salads.length) staffRows.push(["Salades", salads.join(", ")]);
       dishes.forEach(function (item) { staffRows.push([item.label, String(item.count)]); });
       if (allergies) staffRows.push(["Allergies ou demandes", allergies]);

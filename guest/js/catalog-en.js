@@ -13,7 +13,7 @@
     "beaute des pieds a l'orientale": "Oriental foot ritual",
     "bras": "Arms",
     "brochettes de poulet au barbecue": "Grilled chicken skewers",
-    "brouille": "Scrambled",
+    "brouille": "Tagine-style (tomato & onion)",
     "caviar d'aubergine": "Aubergine caviar",
     "chambres uniquement": "Bedrooms only",
     "coupe de fruits frais": "Fresh fruit platter",
@@ -25,6 +25,7 @@
     "dur": "Boiled",
     "duvet, sourcils ou menton": "Lip, brows or chin",
     "excursion en quad": "Quad excursion",
+    "facon tajine (tomate & oignon)": "Tagine-style (tomato & onion)",
     "gommage a sec": "Dry scrub",
     "jacuzzi": "Jacuzzi",
     "jambes completes": "Full legs",
@@ -50,7 +51,8 @@
     "tomates & oignons": "Tomato & onion",
     "toute la maison": "The whole house",
     "visage": "Face",
-    "œufs facon tajine": "Tagine-style eggs"
+    "œufs au khlii (viande sechee)": "Eggs with khlii (dried meat)",
+    "œufs facon tajine": "Eggs with khlii (dried meat)"
   };
   function key(s) {
     s = String(s == null ? "" : s);

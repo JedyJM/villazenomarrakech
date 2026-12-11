@@ -47,7 +47,7 @@
       else if ((m = p.match(/^(\d+) enfants? offerts?$/))) out.push(m[1] + (Number(m[1]) > 1 ? " children" : " child") + " free");
       else if ((m = p.match(new RegExp("^supplément " + AMT + "$")))) out.push("supplement " + euroText(m[1]));
       else if ((m = p.match(new RegExp("^coupe de fruits " + AMT + "$")))) out.push("fruit platter " + euroText(m[1]));
-      else if ((m = p.match(new RegExp("^(\\d+) œufs? tajine × " + AMT + "$")))) out.push(m[1] + (Number(m[1]) > 1 ? " tagine eggs" : " tagine egg") + " × " + euroText(m[2]));
+      else if ((m = p.match(new RegExp("^(\\d+) œufs? (?:au khlii|tajine) × " + AMT + "$")))) out.push(m[1] + (Number(m[1]) > 1 ? " khlii eggs" : " khlii egg") + " × " + euroText(m[2]));
       else return null;
     }
     return out.join(" + ");

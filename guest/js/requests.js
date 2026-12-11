@@ -1735,7 +1735,7 @@
         });
         if (quote.supplement) en.push("supplement " + euro(quote.supplement));
         if (quote.fruit) en.push("fruit platter " + euro(quote.fruit));
-        if (quote.tajine) en.push(quote.tajineCount + " tagine egg" + (quote.tajineCount > 1 ? "s" : "") + " × " + euro(quote.tajine / quote.tajineCount));
+        if (quote.tajine) en.push(quote.tajineCount + " khlii egg" + (quote.tajineCount > 1 ? "s" : "") + " × " + euro(quote.tajine / quote.tajineCount));
         return en.join(" + ");
       }
       var bits = quote.groups.map(function (group) {
@@ -1746,7 +1746,7 @@
       });
       if (quote.supplement) bits.push("supplément " + euroAmountFr(quote.supplement));
       if (quote.fruit) bits.push("coupe de fruits " + euroAmountFr(quote.fruit));
-      if (quote.tajine) bits.push(quote.tajineCount + " œuf" + (quote.tajineCount > 1 ? "s" : "") + " tajine × " + euroAmountFr(quote.tajine / quote.tajineCount));
+      if (quote.tajine) bits.push(quote.tajineCount + " œuf" + (quote.tajineCount > 1 ? "s" : "") + " au khlii × " + euroAmountFr(quote.tajine / quote.tajineCount));
       return bits.join(" + ");
     }
     function paintMeal() {

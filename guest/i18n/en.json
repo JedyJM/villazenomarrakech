@@ -58,8 +58,8 @@
       ["Réserver un soin", "Book a treatment"],
       ["Expériences", "Experiences"],
       ["Réserver une activité", "Book an activity"],
-      ["Piscine & jacuzzi", "Pool & jacuzzi"],
-      ["Demander l’entretien", "Request maintenance"],
+      ["Piscine & cheminée", "Pool & fireplace"],
+      ["Demander un passage", "Request a visit"],
       ["Demander le ménage", "Request housekeeping"],
       ["Découvrir nos adresses", "Our favourite places"],
       ["La Villa", "The Villa"],
@@ -325,13 +325,15 @@
       ["En espèces, la veille, auprès de l’agent de sécurité.", "In cash, the day before, to the security guard."]
     ],
     "piscine.html": [
-      ["Piscine & jacuzzi | Villa Zen’O", "Pool & jacuzzi | Villa Zen’O"],
-      ["Demander l’entretien de la piscine, du jacuzzi ou du jardin à la Villa Zen’O. Page non indexée.", "Request pool, jacuzzi or garden maintenance at Villa Zen’O. This page is not indexed."],
+      ["Piscine & cheminée | Villa Zen’O", "Pool & fireplace | Villa Zen’O"],
+      ["Demander l’entretien de la piscine, du jacuzzi ou du jardin, ou qu’on allume la cheminée, à la Villa Zen’O. Page non indexée.", "Request pool, jacuzzi or garden maintenance, or ask for the fireplace to be lit, at Villa Zen’O. This page is not indexed."],
+      ["Piscine & cheminée", "Pool & fireplace"],
       ["Piscine & jacuzzi", "Pool & jacuzzi"],
-      ["Demander l’entretien de la piscine", "Request pool maintenance"],
+      ["Cheminée", "Fireplace"],
+      ["Demander un passage", "Request a visit"],
       ["Chauffage sur demande", "Heating on request"],
       ["Si vous souhaitez l’eau à 28 °C, ou plus fraîche, il vous suffit de nous en parler. Merci de nous prévenir 48 h à l’avance.", "If you would like the water at 28 °C, or cooler, just let us know. Please give us 48 hours’ notice."],
-      ["À entretenir", "To look after"]
+      ["Votre demande", "Your request"]
     ],
     "menage.html": [
       ["Services | Villa Zen’O", "Services | Villa Zen’O"],

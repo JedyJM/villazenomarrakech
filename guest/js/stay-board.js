@@ -245,7 +245,7 @@
       : WEEKDAYS[when.getDay()] + " " + when.getDate() + "\u00A0" + MONTHS[when.getMonth()];
     return when.hasTime ? label + " · " + clock(when) : label;
   }
-  var TITLES_EN = { "Restauration": "Dining", "Transfert": "Transfers", "Location de voiture": "Car rental", "Massages & soins": "Massages & treatments", "Piscine & jacuzzi": "Pool & jacuzzi", "Ménage": "Housekeeping", "Expériences": "Experiences", "Demande": "Request" };
+  var TITLES_EN = { "Restauration": "Dining", "Transfert": "Transfers", "Location de voiture": "Car rental", "Massages & soins": "Massages & treatments", "Piscine & cheminée": "Pool & fireplace", "Ménage": "Housekeeping", "Expériences": "Experiences", "Demande": "Request" };
   function cardTitle(item) {
     var fr = cardTitleFr(item);
     return isEn() ? TITLES_EN[fr] || fr : fr;
@@ -256,7 +256,7 @@
       case "transfert": case "course": return "Transfert";
       case "location_voiture": return "Location de voiture";
       case "massage": return "Massages & soins";
-      case "piscine": return "Piscine & jacuzzi";
+      case "piscine": return "Piscine & cheminée";
       case "menage": return "Ménage";
       case "activites": return "Expériences";
     }
@@ -327,17 +327,21 @@
       bits.push(nameShown(item.activity_label || local.activity_label) || text("Activité", "Activity"));
       bits.push(persons(item.people || local.people || local.riders));
     } else if (s === "piscine") {
+      // « cheminee » (13/12) : allumer la cheminée, à part de l'entretien.
+      var fire = Array.isArray(local.areas) && local.areas.indexOf("cheminee") !== -1;
       if (isEn()) {
         var names = { piscine: "pool", jacuzzi: "jacuzzi", jardin: "garden" };
         var zones = (Array.isArray(local.areas) ? local.areas : []).map(function (a) { return names[a]; }).filter(Boolean);
         var end = zones.pop();
         var what = end ? (zones.length ? zones.join(", ") + " and " : "") + end : "";
-        bits.push(what ? what.charAt(0).toUpperCase() + what.slice(1) + " maintenance" : "Maintenance");
+        if (what || !fire) bits.push(what ? what.charAt(0).toUpperCase() + what.slice(1) + " maintenance" : "Maintenance");
+        if (fire) bits.push("Light the fireplace");
       } else {
         var phrases = { piscine: "de la piscine", jacuzzi: "du jacuzzi", jardin: "du jardin" };
         var areas = (Array.isArray(local.areas) ? local.areas : []).map(function (a) { return phrases[a]; }).filter(Boolean);
         var last = areas.pop();
-        bits.push(last ? "Entretien " + (areas.length ? areas.join(", ") + " et " : "") + last : "Entretien");
+        if (last || !fire) bits.push(last ? "Entretien " + (areas.length ? areas.join(", ") + " et " : "") + last : "Entretien");
+        if (fire) bits.push("Allumer la cheminée");
       }
       bits.push(persons(stayParty(stay)));
     } else if (s === "menage") {

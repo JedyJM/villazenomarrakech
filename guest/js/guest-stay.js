@@ -57,10 +57,17 @@
     try { window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search); } catch (e) {}
   }
 
+  // Démo (guest-shell.js, VZDemo) : aucun séjour, aucun appel au serveur, le
+  // séjour gardé sur le téléphone n'est ni lu ni effacé (13/12, R3).
+  var demo = !!(window.VZDemo && window.VZDemo.on());
+  if (demo) code = null;
+
   // Resolve once: URL first (stored with its key), else storage.
-  var id = code === null ? queryParam("stay") : "";
+  var id = code === null && !demo ? queryParam("stay") : "";
   var k = "";
-  if (code !== null) {
+  if (demo) {
+    id = "";
+  } else if (code !== null) {
     // The short link wins over any stored stay (resolved below), unless
     // it is the kept code with its stay: no second resolve.
     if (code && code === read(CODE_STORE) && read(STAY_STORE) && read(KEY_STORE)) {
@@ -77,7 +84,7 @@
     id = read(STAY_STORE);
     k = id ? read(KEY_STORE) : "";
   }
-  store(OLD_CARD, "");
+  if (!demo) store(OLD_CARD, "");
 
   function readPack(pid, pk) {
     try {
@@ -110,6 +117,7 @@
     };
   }
   function forget() {
+    if (demo) return;
     store(STAY_STORE, "");
     store(KEY_STORE, "");
     store(PACK_STORE, "");
@@ -172,6 +180,7 @@
   // Loads the stay and its demandes (action=list). Resolves the snapshot.
   function load(opts) {
     opts = opts || {};
+    if (demo) return Promise.resolve(snapshot());
     if (code !== null && !snap.id) {
       return resolveCode(opts).then(function (ok) { return ok ? load(opts) : snapshot(); });
     }
@@ -227,6 +236,7 @@
     snapshot: snapshot,
     load: load,
     forget: forget,
+    demo: function () { return demo; },
     name: name,
     firstName: firstName,
     onChange: function (fn) { listeners.push(fn); }

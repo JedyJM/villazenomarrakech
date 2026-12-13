@@ -835,9 +835,16 @@
       if (listRoot) paintList(listRoot, pack, emptyIsSure);
       if (recapRoot) paintRecap(recapRoot, pack);
     }
-    var demo = demoPackFor();
-    if (demo) { paintPack(demo, true); return; }
     var api = window.GuestRequests;
+    // Démo (gardée pendant la navigation, guest-shell.js) : l'exemple, plus les
+    // demandes faites en démo dans cet onglet ; jamais de lecture au serveur (13/12, R3).
+    var demo = demoPackFor();
+    if (demo || (window.VZDemo && window.VZDemo.on())) {
+      demo = demo || { items: [], stay: null };
+      var made = api && api.demoItems ? api.demoItems() : [];
+      paintPack({ items: (demo.items || []).concat(made), stay: demo.stay }, true);
+      return;
+    }
     var gs = window.GuestStay;
     var id = gs ? gs.id() : "";
     if (api && api.TEST_MODE && sampleStay(id)) { paintPack(applyStoredPayment(sampleStay(id), id), true); return; }

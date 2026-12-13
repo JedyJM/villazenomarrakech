@@ -170,6 +170,11 @@
       if (latest) delete outboxBusy[id];
       if (result.ok) {
         outboxRemove(id);
+      } else if (latest && !retryable(result)) {
+        // Refus certain (lien invalide ou expiré, refus du script) : la demande
+        // n'existe pas pour la villa ; elle n'est ni gardée ni comptée (13/12, R3).
+        outboxRemove(id);
+        removeLocal(id);
       } else if (latest) {
         var now = outboxGet(id);
         if (now) {
@@ -263,6 +268,7 @@
      the script answers « duplicate » and the panel shows the real state.
      Only the latest try paints a failure. */
   function sendToVilla(root, payload, afterWhatsApp) {
+    if (isDemo()) return sendDemo(root, payload);
     var done = root && root.querySelector("[data-confirm]");
     var status = done ? done.querySelector("[data-send-status]") : null;
     if (done && !status) {
@@ -280,6 +286,7 @@
     function paint(event) {
       if (event.id !== payload.id || saved) return;
       if (event.phase === "sending") {
+        confirmState(root, "sending");
         if (!status) return;
         status.hidden = false;
         status.className = "send-status is-pending";
@@ -292,6 +299,7 @@
       if (result.ok) {
         saved = true;
         forgetPending(payload.id);
+        confirmState(root, "ok");
         if (!status) return;
         status.className = "send-status is-ok";
         status.removeAttribute("data-api-error");
@@ -299,7 +307,17 @@
         status.textContent = text("Demande enregistrée par la villa.", "Your request has reached the villa.");
         return;
       }
-      if (!event.latest || !status) return;
+      if (!event.latest) return;
+      if (!retryable(result)) {
+        // Refus certain : jamais l'écran « bien reçue » avec une erreur ;
+        // retour au formulaire, l'erreur au-dessus du bouton (13/12, R3).
+        saved = true;
+        forgetPending(payload.id);
+        retractConfirm(root, result);
+        return;
+      }
+      confirmState(root, "queued");
+      if (!status) return;
       status.className = "send-status is-error";
       if (event.queued && retryable(result)) {
         // Gardée sur le téléphone, renvoyée seule ; « Renvoyer » tout de suite.
@@ -329,6 +347,92 @@
       window.setTimeout(again, 2500);
     }
     return first;
+  }
+
+  function isDemo() { return !!(window.VZDemo && window.VZDemo.on()); }
+
+  /* Démo (13/12, R3) : rien ne part vers la villa (ni écriture ni lecture). La
+     demande est gardée dans cet onglet (sessionStorage vz-demo-sent) pour Mes
+     demandes en démo, et la confirmation s'affiche comme une demande arrivée. */
+  var DEMO_SENT = "vz-demo-sent";
+  function demoRead() {
+    try {
+      var list = JSON.parse(window.sessionStorage.getItem(DEMO_SENT) || "[]");
+      return Array.isArray(list) ? list.filter(function (p) { return p && p.id; }) : [];
+    } catch (e) { return []; }
+  }
+  function sendDemo(root, payload) {
+    var list = demoRead().filter(function (p) { return p.id !== payload.id; });
+    list.push(payload);
+    try { window.sessionStorage.setItem(DEMO_SENT, JSON.stringify(list)); } catch (e) { /* onglet privé plein : rien de gardé */ }
+    forgetPending(payload.id);
+    confirmState(root, "ok");
+    return Promise.resolve({ ok: true, data: { ok: true, demo: true } });
+  }
+  // Demandes faites en démo, au format de la liste du séjour (Envoyée).
+  function demoItems() {
+    if (!isDemo()) return [];
+    return demoRead().map(function (p) {
+      var details = p.details || {};
+      var item = window.VZFields && window.VZFields.listItem
+        ? window.VZFields.listItem({ id: p.id, date_creation: p.date_creation, service: p.service, sous_type: p.sous_type, nom_client: p.nom_client, details: details, total: p.total_dh, statut: "Envoyée" }, Date.now())
+        : { id: p.id, date_creation: p.date_creation, service: p.service, sous_type: p.sous_type, total: p.total_dh, status: "Envoyée" };
+      if (window.VZFields && window.VZFields.when && (!item.when_date || !item.when_time)) {
+        var when = window.VZFields.when(p.service, details);
+        if (!item.when_date) item.when_date = when.date;
+        if (!item.when_time) item.when_time = when.time;
+      }
+      return item;
+    });
+  }
+  function removeLocal(id) {
+    try {
+      var list = JSON.parse(localStorage.getItem(config.storageKey) || "[]");
+      if (!Array.isArray(list)) return;
+      var kept = list.filter(function (record) { return !record || record.id !== id; });
+      if (kept.length !== list.length) localStorage.setItem(config.storageKey, JSON.stringify(kept));
+    } catch (e) { /* rien de gardé */ }
+  }
+
+  /* Écran de confirmation selon la réponse de la villa (13/12, R3) :
+     sending « Envoi de votre demande… » ; ok « Votre demande est bien reçue »
+     (texte de la maquette) ; queued (réseau, délai : gardée et renvoyée seule)
+     « Votre demande est en attente d’envoi ». Jamais « bien reçue » avec une erreur. */
+  function confirmState(root, state) {
+    if (!root) return;
+    if (state) root.vzSendState = state;
+    state = root.vzSendState || "ok";
+    var done = root.querySelector("[data-confirm]");
+    if (!done) return;
+    var title = done.querySelector(".cf-title") || done.querySelector("h2");
+    var lead = done.querySelector(".cf-lead") || done.querySelector(".request-lead");
+    if (title) {
+      if (!title.hasAttribute("data-ok-text")) title.setAttribute("data-ok-text", title.textContent);
+      title.textContent = state === "sending" ? text("Envoi de votre demande…", "Sending your request…")
+        : state === "queued" ? text("Votre demande est en attente d’envoi", "Your request is waiting to be sent")
+        : title.getAttribute("data-ok-text");
+    }
+    if (lead) lead.hidden = state !== "ok";
+  }
+  function hideForConfirm(root, node) {
+    if (!node || node.hidden) return;
+    node.hidden = true;
+    (root.vzConfirmHidden = root.vzConfirmHidden || []).push(node);
+  }
+  // Refus certain après l'écran de confirmation : le formulaire revient, avec l'erreur.
+  function retractConfirm(root, result) {
+    if (!root) return;
+    root.vzSendState = "";
+    var done = root.querySelector("[data-confirm]");
+    if (done) done.hidden = true;
+    (root.vzConfirmHidden || []).forEach(function (node) { node.hidden = false; });
+    root.vzConfirmHidden = [];
+    var node = Array.prototype.filter.call(root.querySelectorAll("[data-errors]"), function (el) {
+      return !(done && done.contains(el)) && !(el.parentElement && el.parentElement.closest("[hidden]"));
+    })[0];
+    if (!node) return;
+    window.VZApi.showError(node, result, null, { context: "save" });
+    revealError(node);
   }
 
   /* Guest link and stay: one context for every page (guest/js/guest-stay.js).
@@ -380,7 +484,15 @@
      message + « Réessayer » (reloads the stay). No link: allowed. */
   function stayReady(node) {
     var gs = window.GuestStay;
-    if (!gs || (!gs.id() && !(gs.pending && gs.pending()))) return true;
+    if (isDemo()) return true;
+    if (!gs) return true;
+    if (!gs.id() && !(gs.pending && gs.pending())) {
+      // Portail ouvert sans lien de séjour (ou lien perdu du téléphone) : la villa
+      // refuserait la demande (invalid_link). Rien n'est envoyé, rien n'est affiché
+      // comme reçu (13/12, R3).
+      if (node) window.VZApi.showError(node, { ok: false, kind: "invalid_link", error: "invalid_link" });
+      return false;
+    }
     var snap = gs.snapshot();
     if (snap.stay && window.VZFields.guestName(snap.stay)) return true;
     if (!node) return false;
@@ -582,7 +694,7 @@
   }
 
   function submitRequest(record) {
-    saveLocal(record);
+    if (!isDemo()) saveLocal(record);
     if (!config.enabled || !config.endpoint) {
       return { stored: true, sent: false };
     }
@@ -961,20 +1073,17 @@
     var done = root.querySelector("[data-confirm]");
     if (view) {
       paintConfirm(done, view);
-      root.querySelectorAll(".page-head, .page-lead").forEach(function (node) { node.hidden = true; });
+      root.querySelectorAll(".page-head, .page-lead").forEach(function (node) { hideForConfirm(root, node); });
     } else {
       renderRows(done.querySelector("[data-confirm-list]"), rows);
     }
-    root.querySelectorAll("[data-panel]").forEach(function (panel) { panel.hidden = true; });
+    root.querySelectorAll("[data-panel]").forEach(function (panel) { hideForConfirm(root, panel); });
     done.hidden = false;
-    var segments = root.querySelector(".segments");
-    if (segments) segments.hidden = true;
-    var pageTitle = root.querySelector("h1");
-    if (pageTitle) pageTitle.hidden = true;
-    var lead = root.querySelector(".meal-lead");
-    if (lead) lead.hidden = true;
-    var notes = root.querySelector("[data-segment-notes]");
-    if (notes) notes.hidden = true;
+    hideForConfirm(root, root.querySelector(".segments"));
+    hideForConfirm(root, root.querySelector("h1"));
+    hideForConfirm(root, root.querySelector(".meal-lead"));
+    hideForConfirm(root, root.querySelector("[data-segment-notes]"));
+    confirmState(root);
     framePage();
   }
 
@@ -1225,7 +1334,8 @@
   }
 
   function showServiceReceived(root, rows, view) {
-    root.querySelectorAll("[data-service-extra]").forEach(function (node) { node.hidden = true; });
+    root.vzConfirmHidden = [];
+    root.querySelectorAll("[data-service-extra]").forEach(function (node) { hideForConfirm(root, node); });
     showReceived(root, rows, view);
   }
 
@@ -2477,6 +2587,10 @@
      submit, before the form's own handler. No stay known: unchanged. */
   function stayRange() {
     var stay = currentStay();
+    // Démo : le séjour d'exemple de l'accueil (12 → 19 décembre), comme un vrai séjour,
+    // tant qu'aujourd'hui en fait partie (sinon, comme sans séjour).
+    var sample = !stay && window.VZDemo && window.VZDemo.stay();
+    if (sample && todayISO() >= sample.arrival && todayISO() <= sample.departure) stay = sample;
     if (!stay) return null;
     var a = String(stay.arrival || "").slice(0, 10), d = String(stay.departure || "").slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(a) || !/^\d{4}-\d{2}-\d{2}$/.test(d) || d < a) return null;
@@ -2770,7 +2884,8 @@
     stayKey: stayKey,
     currentStay: currentStay,
     refreshStay: refreshStay,
-    listDemandes: listDemandes
+    listDemandes: listDemandes,
+    demoItems: demoItems
   };
 
   /* { items, stay, error } from the shared stay context (one action=list
@@ -2931,6 +3046,25 @@
     if (loading) loading.hidden = snap.state !== "loading";
   }
 
+  /* Écran de fin (Jedy 13/12 13:59) : la flèche du récap « ‹ Mes demandes » devient
+     « ‹ Accueil » vers l'accueil de fin (même adresse ?…, donc la démo reste) ; remise
+     comme avant si l'écran de fin s'en va. */
+  function endBack(on) {
+    var back = document.querySelector(".page-recap a.request-back[data-back]");
+    if (!back) return;
+    if (on && !back.hasAttribute("data-end-href")) {
+      back.setAttribute("data-end-href", back.getAttribute("href") || "");
+      back.setAttribute("data-end-text", back.textContent);
+      back.setAttribute("href", "./" + (location.search || ""));
+      back.textContent = text("‹ Accueil", "‹ Home");
+    } else if (!on && back.hasAttribute("data-end-href")) {
+      back.setAttribute("href", back.getAttribute("data-end-href"));
+      back.textContent = back.getAttribute("data-end-text");
+      back.removeAttribute("data-end-href");
+      back.removeAttribute("data-end-text");
+    }
+  }
+
   function applyStayGate() {
     var file = (location.pathname.split("/").pop() || "").toLowerCase();
     function run(state) {
@@ -2946,6 +3080,7 @@
       // de l'accueil restent visibles, grisées et inactives, comme Demandes et Accès (barre du bas).
       if (state === "ending") {
         document.body.classList.add("is-stay-ending");
+        endBack(true);
         document.querySelectorAll(STAY_OFF).forEach(function (el) {
           el.setAttribute("data-stay-off", "");
           el.setAttribute("aria-disabled", "true");
@@ -2998,6 +3133,7 @@
         el.removeAttribute("tabindex");
       });
       document.querySelectorAll(".stay-closed-card").forEach(function (el) { el.remove(); });
+      endBack(false);
     }
     endingCheck(first.stay);
     gs.load().then(function (snap) {
@@ -3017,9 +3153,11 @@
     });
   }
   // Grisés à partir de 12 h le jour du départ : tuiles de l'accueil (services, Wi-Fi & TV, Loisirs)
-  // et Demandes / Accès dans la barre du bas (et « ‹ Mes demandes » du récapitulatif).
-  // Contacts, Mehdi et « Voir mon récapitulatif » restent actifs.
-  var STAY_OFF = "#services .tiles a, .home-cards a, .nav a[data-nav=demandes], .nav a[data-nav=acces], .bottom-nav a[data-nav=demandes], .bottom-nav a[data-nav=acces], a.request-back[href^=demandes]";
+  // et Accueil / Demandes / Accès dans la barre du bas.
+  // Contacts, Mehdi, « Voir mon récapitulatif » et la flèche du récap (vers l'accueil) restent actifs.
+  // Accueil aussi (Jedy 13/12 13:59) : seuls Contacts et Mehdi restent actifs ; sur le récap,
+  // la flèche ramène à l'accueil de fin (endBack).
+  var STAY_OFF = "#services .tiles a, .home-cards a, .nav a[data-nav=accueil], .nav a[data-nav=demandes], .nav a[data-nav=acces], .bottom-nav a[data-nav=accueil], .bottom-nav a[data-nav=demandes], .bottom-nav a[data-nav=acces], a.request-back[href^=demandes]";
   document.addEventListener("click", function (event) {
     var off = event.target && event.target.closest ? event.target.closest("[data-stay-off]") : null;
     if (off && document.body.classList.contains("is-stay-ending")) event.preventDefault();
@@ -3029,6 +3167,7 @@
      init, qui a pu relancer la demande en cours), au retour du réseau ;
      une demande que la liste du séjour contient déjà sort de la file. */
   function bootOutbox() {
+    if (isDemo()) return;
     var gs = window.GuestStay;
     if (gs && gs.onChange) {
       gs.onChange(function (snap) { if (snap && snap.state === "ok") outboxSeen(snap.items); });

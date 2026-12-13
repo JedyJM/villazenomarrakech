@@ -39,7 +39,7 @@
 (function () {
   try {
     var card = document.getElementById("accueil"), q = location.search, h = location.hash, c = localStorage.getItem("villazeno.stayCode") || "";
-    if (/[?&]demo=/.test(q)) return;
+    if (/[?&]demo=/.test(q) || (!/[?&]stay=/.test(q) && !/^#g=/.test(h) && sessionStorage.getItem("vz-demo"))) return;
     if (!h && !/[?&]stay=/.test(q) && /^[0-9a-z]{12}$/.test(c)) { history.replaceState(history.state, "", location.pathname + q + "#g=" + c); h = "#g=" + c; }
     if (/^#g=[^&]*$/.test(h) || /[?&]stay=[^&]/.test(q) || localStorage.getItem("villazeno.stay")) {
       card.setAttribute("data-loading", "");
@@ -67,13 +67,13 @@
 </dialog>
 <script src="../js/wifi-config.js?v=20261201c"></script>
 <script src="../js/qrcode.js?v=20261201c"></script>
-<script src="../js/guest-shell.js?v=20261201c" data-home="./" data-variant="systeme"></script>
+<script src="../js/guest-shell.js?v=20261213e" data-home="./" data-variant="systeme"></script>
 <script src="../../js/config.js"></script>
 <script src="../js/portal.js?v=20261201c"></script>
 <script src="../../js/vz-fields.js?v=20261211a"></script>
 <script src="../../js/vz-api.js?v=20261201c"></script>
-<script src="../js/guest-stay.js?v=20261209a"></script>
-<script src="../js/catalog-en.js?v=20261213c"></script>
-<script src="../js/requests.js?v=20261213c"></script>
+<script src="../js/guest-stay.js?v=20261213e"></script>
+<script src="../js/catalog-en.js?v=20261213e"></script>
+<script src="../js/requests.js?v=20261213e"></script>
 </body>
 </html>

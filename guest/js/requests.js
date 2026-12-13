@@ -2771,8 +2771,8 @@
     var demo = "";
     try { demo = new URLSearchParams(window.location.search).get("demo") || ""; } catch (e) {}
     if (demo === "expire") return "expired";
-    if (demo === "depart") return "closed";
-    if (demo === "fin") return "ending";
+    // Lendemain du départ : même écran de fin que le jour du départ dès 12 h (Jedy 13/12 11:40).
+    if (demo === "depart" || demo === "fin") return "ending";
     if (demo === "1") return "open";
     if (!stay || stay.lien_actif === false) return stay && stay.lien_actif === false ? "expired" : "open";
     var depart = gateDate(stay.departure);
@@ -2786,9 +2786,10 @@
     var villa = villaNow();
     var today = villa.day;
     if (today.getTime() > expire.getTime()) return "expired";
-    // Jour du départ : accueil normal avant 12 h, écran de fin (tout grisé) à partir de 12 h.
+    // Jour du départ : accueil normal avant 12 h, écran de fin (tout grisé) à partir de 12 h ;
+    // jours suivants jusqu'à l'expiration du lien : même écran de fin (Jedy 13/12 11:40).
     if (today.getTime() === depart.getTime()) return villa.minutes >= 12 * 60 ? "ending" : "open";
-    if (today.getTime() > depart.getTime()) return "closed";
+    if (today.getTime() > depart.getTime()) return "ending";
     return "open";
   }
   // { day: date de Marrakech à minuit (comme gateDate), minutes: minutes depuis minuit à Marrakech }.

@@ -890,10 +890,10 @@
     location_voiture: ["Transfert", "transfert"],
     massage: ["Massages & soins", "massage"],
     activites: ["Expériences", "experiences"],
-    piscine: ["Piscine & jacuzzi", "piscine"],
+    piscine: ["Piscine & cheminée", "piscine"],
     menage: ["Services", "services"]
   };
-  var CONFIRM_NAMES_EN = { "Restauration": "Dining", "Transfert": "Transfers", "Massages & soins": "Massages & treatments", "Expériences": "Experiences", "Piscine & jacuzzi": "Pool & jacuzzi", "Services": "Services" };
+  var CONFIRM_NAMES_EN = { "Restauration": "Dining", "Transfert": "Transfers", "Massages & soins": "Massages & treatments", "Expériences": "Experiences", "Piscine & cheminée": "Pool & fireplace", "Services": "Services" };
   var daysFr = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
   // "2026-11-27" → "ven. 27 nov."
   function shortDateFr(iso) {
@@ -942,7 +942,7 @@
     var back = done.querySelector("[data-cf-back]");
     back.href = window.location.pathname + window.location.search;
     back.setAttribute("aria-label", text("Retour à la page " + meta[0], "Back to " + name));
-    done.querySelector(".cf-mark").classList.add("cf-mark--" + meta[1]);
+    done.querySelector(".cf-mark").classList.add("cf-mark--" + (view.mark || meta[1]));
     var rows = (view.recap || []).filter(function (row) { return row[1] != null && row[1] !== ""; });
     if (view.total != null) rows.push([text("Total", "Total"), euroAmount(view.total)]);
     var list = done.querySelector("[data-confirm-list]");
@@ -2033,7 +2033,16 @@
     var pool = root.querySelector("[data-pool-form]");
     if (pool) {
       var poolError = pool.querySelector("[data-errors]");
+      /* Puces (décision Jedy 13/12 11:22) : « Piscine & jacuzzi » (clé piscine,
+         envoyée en areas piscine + jacuzzi), « Jardin », « Cheminée » (allumer, gratuit).
+         Message arabe sans toucher au script (RAPPORT-GATE, 13/12) : areas garde les
+         clés connues (piscine, jacuzzi, jardin) plus « cheminee » ; la ligne
+         « Entretien » du résumé ne nomme jamais la cheminée ; une ligne à part
+         « Cheminée : Allumer la cheminée / إشعال المدفأة » que le script recopie telle quelle. */
+      var POOL_AREAS = { piscine: ["piscine", "jacuzzi"], jardin: ["jardin"], cheminee: ["cheminee"] };
+      var STAFF_AREA = { piscine: "Piscine", jacuzzi: "Jacuzzi", jardin: "Jardin" };
       var phrases = { piscine: "de la piscine", jacuzzi: "du jacuzzi", jardin: "du jardin" };
+      var FIRE_STAFF = "Allumer la cheminée / \u0625\u0634\u0639\u0627\u0644 \u0627\u0644\u0645\u062F\u0641\u0623\u0629";
       bindComment(pool);
       prefillTime(pool.querySelector("[name='time']"), "10:00");
       var poolChip = pool.querySelector("[data-clean='piscine']");
@@ -2050,7 +2059,7 @@
         if (!chosen.length) {
           var picks = pool.querySelector("[data-clean]").closest(".picks");
           if (picks) picks.setAttribute("aria-invalid", "true");
-          showError(poolError, text("Veuillez choisir au moins un espace.", "Please choose at least one area."));
+          showError(poolError, text("Veuillez faire au moins un choix.", "Please make at least one choice."));
           return;
         }
         var when = requireWhen(pool);
@@ -2059,39 +2068,51 @@
         if (!stayReady(poolError)) return;
         var guest = getGuestFromStay();
         var labels = chosen.map(function (chip) { return chip.getAttribute("data-label"); });
-        var spoken = chosen.map(function (chip) { return phrases[chip.getAttribute("data-clean")]; });
+        var areas = [];
+        chosen.forEach(function (chip) { areas = areas.concat(POOL_AREAS[chip.getAttribute("data-clean")] || []); });
+        var fire = areas.indexOf("cheminee") !== -1;
+        var cleanAreas = areas.filter(function (a) { return a !== "cheminee"; });
+        var staffClean = cleanAreas.map(function (a) { return STAFF_AREA[a]; }).join(", ");
+        var spoken = cleanAreas.map(function (a) { return phrases[a]; });
+        var wish = (spoken.length ? "un entretien " + joinFr(spoken) : "") + (spoken.length && fire ? ", et " : "") + (fire ? "qu’on allume la cheminée" : "");
         var fields = {
-          areas: chosen.map(function (chip) { return chip.getAttribute("data-clean"); }),
+          areas: areas,
           areas_label: labels.join(", "),
+          /* Clés des puces cochées (« piscine+jardin+cheminee »). Le script range
+             details.scope et le renvoie tel quel dans la liste du séjour : Mes demandes
+             l'affiche sur un autre téléphone. Les messages au personnel ne lisent
+             scope que pour le ménage (RAPPORT-A2, 13/12). */
+          scope: chosen.map(function (chip) { return chip.getAttribute("data-clean"); }).join("+"),
           date: pool.querySelector("[name='date']").value,
           time: clock(pool.querySelector("[name='time']").value),
           comment: noteValue(pool)
         };
-        var frRows = [
-          ["Entretien", labels.join(", ")],
-          ["Date", formatDateFr(fields.date)],
-          ["Heure", fields.time]
-        ];
+        var frRows = [];
+        if (staffClean) frRows.push(["Entretien", staffClean]);
+        if (fire) frRows.push(["Cheminée", FIRE_STAFF]);
+        frRows.push(["Date", formatDateFr(fields.date)], ["Heure", fields.time]);
         if (fields.comment) frRows.push(["Note", fields.comment]);
         var shownLabels = isEn() ? chosen.map(function (chip) { return chip.textContent.trim(); }).join(", ") : labels.join(", ");
-        var rows = isEn() ? [["Maintenance", shownLabels], ["Date", formatDate(fields.date)], ["Time", clockEn(fields.time)]] : frRows;
-        if (isEn() && fields.comment) rows.push(["Note", fields.comment]);
+        var kindShown = fire && !spoken.length ? text("Allumer la cheminée", "Light the fireplace") : fire ? text("Entretien et cheminée", "Maintenance and fireplace") : text("Entretien", "Maintenance");
+        var rows = [[text("Demande", "Request"), shownLabels], [text("Date", "Date"), isEn() ? formatDate(fields.date) : formatDateFr(fields.date)], [text("Heure", "Time"), isEn() ? clockEn(fields.time) : fields.time]];
+        if (fields.comment) rows.push(["Note", fields.comment]);
         var lines = [
           "Bonjour,",
           "",
-          "Je séjourne actuellement à la " + guest.villa + " et souhaiterais un entretien " + joinFr(spoken) + ".",
+          "Je séjourne actuellement à la " + guest.villa + " et souhaiterais " + wish + ".",
           "",
-          "Nom : " + staffName(guest),
-          "Entretien : " + labels.join(", "),
-          "Date : " + formatDateFr(fields.date),
-          "Heure : " + fields.time
+          "Nom : " + staffName(guest)
         ];
+        if (staffClean) lines.push("Entretien : " + staffClean);
+        if (fire) lines.push("Cheminée : Allumer la cheminée");
+        lines.push("Date : " + formatDateFr(fields.date), "Heure : " + fields.time);
         if (fields.comment) lines.push("Note : " + fields.comment);
         lines.push("", "Merci d’avance.");
         fields.message = lines.join("\n");
         sendAutoService(root, baseRecord("piscine", guest, fields, null), rows, priceFreeRows(frRows), "nettoyage", "Khalid", {
           service: "piscine",
-          recap: [["Type", text("Entretien", "Maintenance")], [text("Détail", "Details"), shownLabels], [text("Date", "Date"), shortDateShown(fields.date)], [text("Heure", "Time"), hourShown(fields.time)]],
+          mark: fire && !spoken.length ? "cheminee" : "",
+          recap: [["Type", kindShown], [text("Détail", "Details"), shownLabels], [text("Date", "Date"), shortDateShown(fields.date)], [text("Heure", "Time"), hourShown(fields.time)]],
           total: null
         });
       });

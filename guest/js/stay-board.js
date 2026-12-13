@@ -245,7 +245,7 @@
       : WEEKDAYS[when.getDay()] + " " + when.getDate() + "\u00A0" + MONTHS[when.getMonth()];
     return when.hasTime ? label + " · " + clock(when) : label;
   }
-  var TITLES_EN = { "Restauration": "Dining", "Transfert": "Transfers", "Location de voiture": "Car rental", "Massages & soins": "Massages & treatments", "Piscine & jacuzzi": "Pool & jacuzzi", "Ménage": "Housekeeping", "Expériences": "Experiences", "Demande": "Request" };
+  var TITLES_EN = { "Restauration": "Dining", "Transfert": "Transfers", "Location de voiture": "Car rental", "Massages & soins": "Massages & treatments", "Piscine & cheminée": "Pool & fireplace", "Ménage": "Housekeeping", "Expériences": "Experiences", "Demande": "Request" };
   function cardTitle(item) {
     var fr = cardTitleFr(item);
     return isEn() ? TITLES_EN[fr] || fr : fr;
@@ -256,17 +256,47 @@
       case "transfert": case "course": return "Transfert";
       case "location_voiture": return "Location de voiture";
       case "massage": return "Massages & soins";
-      case "piscine": return "Piscine & jacuzzi";
+      case "piscine": return "Piscine & cheminée";
       case "menage": return "Ménage";
       case "activites": return "Expériences";
     }
     return "Demande";
+  }
+  /* Demande piscine : clés envoyées (areas, copie du téléphone) ou, sur un
+     autre téléphone, details.scope renvoyé par le script (« piscine+jardin+cheminee »,
+     clés des puces). Anciennes demandes : areas piscine / jacuzzi séparés. */
+  var POOL_CHIP_AREAS = { piscine: ["piscine", "jacuzzi"], jardin: ["jardin"], cheminee: ["cheminee"] };
+  function poolAreas(item) {
+    var local = item.local || {};
+    if (Array.isArray(local.areas) && local.areas.length) return local.areas;
+    var out = [];
+    String(item.scope || local.scope || "").split("+").forEach(function (key) {
+      out = out.concat(POOL_CHIP_AREAS[key] || []);
+    });
+    return out;
+  }
+  function poolChoices(item) {
+    var areas = poolAreas(item);
+    var has = function (a) { return areas.indexOf(a) !== -1; };
+    var names = [];
+    if (has("piscine") && has("jacuzzi")) names.push(text("Piscine & jacuzzi", "Pool & jacuzzi"));
+    else if (has("piscine")) names.push(text("Piscine", "Pool"));
+    else if (has("jacuzzi")) names.push("Jacuzzi");
+    if (has("jardin")) names.push(text("Jardin", "Garden"));
+    if (has("cheminee")) names.push(text("Cheminée", "Fireplace"));
+    if (!names.length) return text("Entretien", "Maintenance");
+    return names.map(function (name, i) { return i ? name.charAt(0).toLowerCase() + name.slice(1) : name; }).join(", ");
+  }
+  function poolFireOnly(item) {
+    var areas = poolAreas(item);
+    return areas.length > 0 && areas.every(function (a) { return a === "cheminee"; });
   }
   function cardPicto(item) {
     var s = item.service;
     if (s === "restauration") return "restauration";
     if (s === "transfert" || s === "course") return "transfert";
     if (s === "location_voiture") return "location";
+    if (s === "piscine" && poolFireOnly(item)) return "cheminee";
     if (s === "massage" || s === "piscine" || s === "menage") return s;
     if (s === "activites") {
       var a = item.activity || item.sous_type || (item.local && item.local.activity) || "";
@@ -327,18 +357,8 @@
       bits.push(nameShown(item.activity_label || local.activity_label) || text("Activité", "Activity"));
       bits.push(persons(item.people || local.people || local.riders));
     } else if (s === "piscine") {
-      if (isEn()) {
-        var names = { piscine: "pool", jacuzzi: "jacuzzi", jardin: "garden" };
-        var zones = (Array.isArray(local.areas) ? local.areas : []).map(function (a) { return names[a]; }).filter(Boolean);
-        var end = zones.pop();
-        var what = end ? (zones.length ? zones.join(", ") + " and " : "") + end : "";
-        bits.push(what ? what.charAt(0).toUpperCase() + what.slice(1) + " maintenance" : "Maintenance");
-      } else {
-        var phrases = { piscine: "de la piscine", jacuzzi: "du jacuzzi", jardin: "du jardin" };
-        var areas = (Array.isArray(local.areas) ? local.areas : []).map(function (a) { return phrases[a]; }).filter(Boolean);
-        var last = areas.pop();
-        bits.push(last ? "Entretien " + (areas.length ? areas.join(", ") + " et " : "") + last : "Entretien");
-      }
+      // Libellés courts des puces (13/12, RAPPORT-A2) : « Piscine & jacuzzi, jardin, cheminée ».
+      bits.push(poolChoices(item));
       bits.push(persons(stayParty(stay)));
     } else if (s === "menage") {
       bits.push((item.scope || local.scope) === "chambres" ? text("Chambres uniquement", "Bedrooms only") : text("Toute la maison", "The whole house"));

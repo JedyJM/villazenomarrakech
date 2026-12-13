@@ -2772,6 +2772,7 @@
     try { demo = new URLSearchParams(window.location.search).get("demo") || ""; } catch (e) {}
     if (demo === "expire") return "expired";
     if (demo === "depart") return "closed";
+    if (demo === "fin") return "ending";
     if (demo === "1") return "open";
     if (!stay || stay.lien_actif === false) return stay && stay.lien_actif === false ? "expired" : "open";
     var depart = gateDate(stay.departure);
@@ -2781,11 +2782,28 @@
       expire = new Date(depart.getTime());
       expire.setDate(expire.getDate() + 3);
     }
-    var now = new Date();
-    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    // Jour et heure de Marrakech, quel que soit le fuseau du téléphone (Jedy 13/12).
+    var villa = villaNow();
+    var today = villa.day;
     if (today.getTime() > expire.getTime()) return "expired";
-    if (today.getTime() >= depart.getTime()) return "closed";
+    // Jour du départ : accueil normal avant 12 h, écran de fin (tout grisé) à partir de 12 h.
+    if (today.getTime() === depart.getTime()) return villa.minutes >= 12 * 60 ? "ending" : "open";
+    if (today.getTime() > depart.getTime()) return "closed";
     return "open";
+  }
+  // { day: date de Marrakech à minuit (comme gateDate), minutes: minutes depuis minuit à Marrakech }.
+  function villaNow() {
+    var now = new Date();
+    try {
+      var p = {};
+      new Intl.DateTimeFormat("en-US", { timeZone: "Africa/Casablanca", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", hourCycle: "h23" })
+        .formatToParts(now).forEach(function (part) { p[part.type] = part.value; });
+      if (!p.year || !p.month || !p.day) throw new Error("tz");
+      return { day: new Date(Number(p.year), Number(p.month) - 1, Number(p.day)), minutes: (Number(p.hour) % 24) * 60 + Number(p.minute) };
+    } catch (e) {
+      // Sans fuseau Intl (rare) : l'heure du téléphone, comme avant.
+      return { day: new Date(now.getFullYear(), now.getMonth(), now.getDate()), minutes: now.getHours() * 60 + now.getMinutes() };
+    }
   }
   /* Accueil: the welcome card shows the stay of the shared context
      (prenom, arrival, departure). The example card in the HTML stays only
@@ -2900,8 +2918,18 @@
         location.replace("expire.html");
         return;
       }
-      if (state !== "closed") return;
+      if (state !== "closed" && state !== "ending") return;
       document.body.classList.add("is-stay-closed");
+      // Jour du départ dès 12 h : mêmes cartes et pages bloquées que « closed », mais les tuiles
+      // de l'accueil restent visibles, grisées et inactives, comme Demandes et Accès (barre du bas).
+      if (state === "ending") {
+        document.body.classList.add("is-stay-ending");
+        document.querySelectorAll(STAY_OFF).forEach(function (el) {
+          el.setAttribute("data-stay-off", "");
+          el.setAttribute("aria-disabled", "true");
+          el.setAttribute("tabindex", "-1");
+        });
+      }
       var card = document.createElement("div");
       card.className = "stay-closed-card";
       var note = document.createElement("p");
@@ -2912,7 +2940,10 @@
       card.appendChild(note);
       card.appendChild(recap);
       var services = document.querySelector(".services");
-      if (services && !services.querySelector(".stay-closed-card")) services.appendChild(card);
+      if (services && !services.querySelector(".stay-closed-card")) {
+        if (state === "ending") services.insertBefore(card, services.firstChild);
+        else services.appendChild(card);
+      }
       var blocked = ["transfert", "restauration", "menage", "piscine", "activites", "massage", "transfer"];
       var main = document.querySelector("[data-request-page]");
       if (main && blocked.some(function (name) { return file.indexOf(name) === 0; }) && !main.querySelector(".stay-closed-card")) {
@@ -2925,13 +2956,52 @@
     var gs = window.GuestStay;
     if (!gs || (!gs.id() && !(gs.pending && gs.pending()))) return;
     gs.onChange(paintWelcomeState);
-    paintWelcomeState(gs.snapshot());
+    var first = gs.snapshot();
+    paintWelcomeState(first);
+    // Écran de fin du jour du départ : appliqué tout de suite depuis la dernière réponse gardée
+    // (sinon l'accueil normal s'affiche ~1 s à chaque page, puis l'écran de fin revient de force),
+    // et à 12 h si la page reste ouverte. Les autres états attendent la réponse, comme avant.
+    var ending = false;
+    function endingCheck(stay) {
+      if (ending || !stay || stayAccess(stay) !== "ending") return;
+      ending = true;
+      run("ending");
+    }
+    function clearEnding() {
+      ending = false;
+      document.body.classList.remove("is-stay-closed", "is-stay-ending");
+      document.querySelectorAll("[data-stay-off]").forEach(function (el) {
+        el.removeAttribute("data-stay-off");
+        el.removeAttribute("aria-disabled");
+        el.removeAttribute("tabindex");
+      });
+      document.querySelectorAll(".stay-closed-card").forEach(function (el) { el.remove(); });
+    }
+    endingCheck(first.stay);
     gs.load().then(function (snap) {
       // The script enforces lien_actif / lien_expire_le itself ("expired").
-      if (snap.state === "expired") { run("expired"); return; }
-      if (snap.state === "ok") run(stayAccess(snap.stay));
+      if (snap.state === "expired") { if (ending) clearEnding(); run("expired"); return; }
+      if (snap.state !== "ok") return;
+      var state = stayAccess(snap.stay);
+      if (state === "ending") { endingCheck(snap.stay); return; }
+      if (ending) clearEnding();
+      run(state);
+      if (state === "open") {
+        var later = function () { endingCheck(gs.snapshot().stay); };
+        setInterval(later, 30000);
+        window.addEventListener("pageshow", later);
+        document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") later(); });
+      }
     });
   }
+  // Grisés à partir de 12 h le jour du départ : tuiles de l'accueil (services, Wi-Fi & TV, Loisirs)
+  // et Demandes / Accès dans la barre du bas (et « ‹ Mes demandes » du récapitulatif).
+  // Contacts, Mehdi et « Voir mon récapitulatif » restent actifs.
+  var STAY_OFF = "#services .tiles a, .home-cards a, .nav a[data-nav=demandes], .nav a[data-nav=acces], .bottom-nav a[data-nav=demandes], .bottom-nav a[data-nav=acces], a.request-back[href^=demandes]";
+  document.addEventListener("click", function (event) {
+    var off = event.target && event.target.closest ? event.target.closest("[data-stay-off]") : null;
+    if (off && document.body.classList.contains("is-stay-ending")) event.preventDefault();
+  }, true);
 
   /* File d'envoi : renvoi au chargement de chaque page du portail (après
      init, qui a pu relancer la demande en cours), au retour du réseau ;

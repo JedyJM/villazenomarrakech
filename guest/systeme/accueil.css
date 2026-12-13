@@ -76,7 +76,9 @@
 .hero-greet .mini-example{display:block;margin-bottom:2px}
 /* Séjour terminé (requests.js) : la carte remplace les tuiles. */
 .stay-closed-card{display:none}
-body.is-stay-closed .tiles{display:none}
+body.is-stay-closed:not(.is-stay-ending) .tiles{display:none}
 body.is-stay-closed .stay-closed-card{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s3);padding:var(--s5) var(--s4);background:var(--lin);border:var(--line);border-radius:var(--r);text-align:center}
 .stay-closed-card p{font:var(--t-h2)}
 .stay-closed-card a{display:flex;align-items:center;min-height:var(--hit);font:var(--t-btn);color:var(--pise);text-decoration:none}
+/* Jour du départ dès 12 h (requests.js, Jedy 13/12) : la carte passe au-dessus des tuiles, qui restent visibles, grisées (shell.css). */
+body.is-stay-ending .stay-closed-card{flex:none;gap:var(--s1);padding:var(--s3) var(--s4)}

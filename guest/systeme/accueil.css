@@ -82,3 +82,19 @@ body.is-stay-closed .stay-closed-card{flex:1;display:flex;flex-direction:column;
 .stay-closed-card a{display:flex;align-items:center;min-height:var(--hit);font:var(--t-btn);color:var(--pise);text-decoration:none}
 /* Jour du départ dès 12 h (requests.js, Jedy 13/12) : la carte passe au-dessus des tuiles, qui restent visibles, grisées (shell.css). */
 body.is-stay-ending .stay-closed-card{flex:none;gap:var(--s1);padding:var(--s3) var(--s4)}
+/* Écran de fin : tuiles plus basses, le picto (en haut à droite, taille liée à la hauteur) passait sous le titre ou le sous-titre.
+   Ici seulement : le picto se cale à droite de la dernière ligne du titre (bas du picto au ras du sous-titre), le titre lui réserve sa largeur et passe à la ligne
+   avant lui (text-wrap:balance), et chaque rangée prend la hauteur de son contenu, la place restante étant répartie
+   entre les rangées (étirement de la grille). Grille normale inchangée. */
+body.is-stay-ending .tiles{grid-auto-rows:auto}
+body.is-stay-ending .tile{container-type:normal;padding-top:6px;padding-bottom:6px}
+body.is-stay-ending .tile .plume{top:auto;bottom:calc(6px + 11.5px*1.25 + 1px);width:24px;height:24px}
+body.is-stay-ending .tile h3{padding-right:calc(24px + 8px - 12px + 2px)}
+/* Si la place manque (Safari de l'iPhone SE, ~549 px visibles), la grille pousse la suite et l'accueil défile. */
+body.is-stay-ending .home-body,body.is-stay-ending .tiles{min-height:auto}
+body.is-stay-ending .screen{overflow-y:auto}
+@media (max-height:620px){
+  body.is-stay-ending .tile{padding-top:7px;padding-bottom:7px}
+  body.is-stay-ending .tile .plume{bottom:calc(7px + 11px*1.25)}
+  body.is-stay-ending .tile h3{padding-right:calc(24px + 6px - 10px + 2px)}
+}

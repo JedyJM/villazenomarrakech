@@ -2209,6 +2209,8 @@ body.is-stay-closed .stay-closed-card {
 body.is-stay-closed [data-request-page] form,
 body.is-stay-closed [data-request-page] .segment-notes,
 body.is-stay-closed [data-request-page] [data-panel] { display: none !important; }
+/* Jour du départ dès 12 h (requests.js) : même grisé que shell.css pour Demandes et Accès. */
+body.is-stay-ending [data-stay-off] { opacity: 0.5; pointer-events: none; cursor: default; }
 .page-expire .bottom-nav { display: none; }
 .place strong, .place small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .place strong { font-weight: 500; font-size: 0.92rem; }

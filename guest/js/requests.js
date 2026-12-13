@@ -942,7 +942,7 @@
     var back = done.querySelector("[data-cf-back]");
     back.href = window.location.pathname + window.location.search;
     back.setAttribute("aria-label", text("Retour à la page " + meta[0], "Back to " + name));
-    done.querySelector(".cf-mark").classList.add("cf-mark--" + meta[1]);
+    done.querySelector(".cf-mark").classList.add("cf-mark--" + (view.mark || meta[1]));
     var rows = (view.recap || []).filter(function (row) { return row[1] != null && row[1] !== ""; });
     if (view.total != null) rows.push([text("Total", "Total"), euroAmount(view.total)]);
     var list = done.querySelector("[data-confirm-list]");
@@ -2059,7 +2059,7 @@
         if (!chosen.length) {
           var picks = pool.querySelector("[data-clean]").closest(".picks");
           if (picks) picks.setAttribute("aria-invalid", "true");
-          showError(poolError, text("Veuillez choisir au moins un espace.", "Please choose at least one area."));
+          showError(poolError, text("Veuillez faire au moins un choix.", "Please make at least one choice."));
           return;
         }
         var when = requireWhen(pool);
@@ -2078,6 +2078,11 @@
         var fields = {
           areas: areas,
           areas_label: labels.join(", "),
+          /* Clés des puces cochées (« piscine+jardin+cheminee »). Le script range
+             details.scope et le renvoie tel quel dans la liste du séjour : Mes demandes
+             l'affiche sur un autre téléphone. Les messages au personnel ne lisent
+             scope que pour le ménage (RAPPORT-A2, 13/12). */
+          scope: chosen.map(function (chip) { return chip.getAttribute("data-clean"); }).join("+"),
           date: pool.querySelector("[name='date']").value,
           time: clock(pool.querySelector("[name='time']").value),
           comment: noteValue(pool)
@@ -2106,6 +2111,7 @@
         fields.message = lines.join("\n");
         sendAutoService(root, baseRecord("piscine", guest, fields, null), rows, priceFreeRows(frRows), "nettoyage", "Khalid", {
           service: "piscine",
+          mark: fire && !spoken.length ? "cheminee" : "",
           recap: [["Type", kindShown], [text("Détail", "Details"), shownLabels], [text("Date", "Date"), shortDateShown(fields.date)], [text("Heure", "Time"), hourShown(fields.time)]],
           total: null
         });

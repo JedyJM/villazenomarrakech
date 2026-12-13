@@ -22,6 +22,7 @@ main > .cf{padding:10px var(--m) 10px}
 .cf-mark--transfert{--cf-picto:url(pictos/plume/accueil-transfert.svg)}
 .cf-mark--massage{--cf-picto:url(pictos/plume/accueil-massages.svg)}
 .cf-mark--piscine{--cf-picto:url(pictos/plume/accueil-piscine.svg)}
+.cf-mark--cheminee{--cf-picto:url(pictos/plume/cheminee.svg)}
 .cf-mark--experiences{--cf-picto:url(pictos/plume/accueil-experiences.svg)}
 .cf-mark--services{--cf-picto:url(pictos/plume/accueil-services.svg)}
 .cf-ok{position:absolute;right:-6px;bottom:-4px;width:20px;height:20px;border-radius:50%;background:var(--lin);border:.75px solid var(--sable);

@@ -734,6 +734,13 @@
     }
     var settledNow = showSettled(root, data.stay, linesHtml, due);
     paintTotal("cash", settledNow);
+    // Total à régler = 0 (R4, 13/12) : ni Espèces, ni PayPal, ni taux ; « Aucune prestation
+    // à régler » sous le total. Un séjour déjà réglé garde son affichage (showSettled).
+    var none = root.querySelector("[data-pay-none]");
+    var nothingDue = !settledNow && !(due > 0);
+    if (none) none.hidden = !nothingDue;
+    var dockNode = root.querySelector("[data-pay-dock]");
+    if (dockNode && !settledNow) dockNode.hidden = nothingDue;
     root.__paintTotal = paintTotal;
     if (root.__payBound) return;
     root.__payBound = true;

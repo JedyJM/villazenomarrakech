@@ -709,6 +709,8 @@ html.is-keyboard .bottom-nav {
   background: var(--gold);
   border-radius: 2px;
 }
+/* Écran de fin : un onglet grisé n'a pas le trait de l'onglet actif (R4, 13/12). */
+body.is-stay-ending .bottom-nav [data-stay-off]::before { content: none; }
 
 @media (max-width: 759px) and (max-height: 700px) {
   :root { --header: 40px; }
@@ -2036,13 +2038,39 @@ a.guide-row .ext { margin-left: auto; width: 13px; height: 13px; color: var(--mu
   overflow: visible;
 }
 .recap-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+/* Récap (R4, 13/12) : Espèces / PayPal et le taux toujours visibles au-dessus du menu du bas,
+   sans défiler, barre Safari affichée ou non. 100vh vaut la grande fenêtre sur iOS (barre
+   cachée) : avec la barre affichée, le dock passait sous le menu. 100dvh suit la fenêtre
+   visible ; 100vh reste en repli pour les navigateurs sans dvh. Sur un récap long, le dock
+   reste collé au-dessus du menu et le contenu défile derrière, jusqu'en bas. */
 .page-recap main.request {
-  min-height: calc(100vh - var(--header) - var(--nav-space) - 8px);
+  min-height: calc(100vh - var(--header) - var(--nav-space) - 1px);
+  min-height: calc(100dvh - var(--header) - var(--nav-space) - 1px);
   display: flex;
   flex-direction: column;
 }
-.page-recap .recap-stack { flex: 1; display: flex; flex-direction: column; }
-.page-recap .pay-dock { margin-top: auto; display: grid; gap: 6px; }
+/* overflow-x: hidden ferait du body un conteneur de défilement : le dock ne collerait plus.
+   clip coupe pareil sans créer de conteneur (repli : hidden, dock à sa place normale). */
+body.page-recap { overflow-x: clip; }
+.page-recap .recap-stack { flex: 1; display: flex; flex-direction: column; padding-bottom: 7px; }
+.page-recap .pay-dock {
+  position: sticky;
+  bottom: calc(var(--nav-space) + 7px);
+  z-index: 5;
+  margin-top: auto;
+  display: grid;
+  gap: 6px;
+  box-shadow: 0 7px 0 var(--bg), 0 -6px 0 var(--bg);
+  background: var(--bg);
+}
+/* Rien à régler : pas de taux ni de boutons, une ligne sous le total. */
+.recap-none {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.66rem;
+  line-height: 1.25;
+}
+.recap-none[hidden] { display: none; }
 .recap-lines li {
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr) auto;

@@ -2608,6 +2608,8 @@
       input.min = min;
       input.max = range.departure;
       var mine = input.getAttribute("data-stay-prefill");
+      // Never rewrite the field the guest is using (picker open).
+      if (document.activeElement === input) return;
       if ((!input.value || (mine && input.value === mine)) && min <= range.departure && input.value !== min) {
         input.value = min;
         input.setAttribute("data-stay-prefill", min);
@@ -2618,8 +2620,11 @@
   }
   function bindStayDates(root) {
     root.querySelectorAll("input[type='date']").forEach(function (input) {
-      input.addEventListener("input", function (event) {
-        if (event.isTrusted) input.removeAttribute("data-stay-prefill");
+      // iOS may send only « change » from its picker: both mark the date as the guest's own.
+      ["input", "change"].forEach(function (name) {
+        input.addEventListener(name, function (event) {
+          if (event.isTrusted) input.removeAttribute("data-stay-prefill");
+        });
       });
     });
     // Capture phase: runs before the form's own submit handler.
@@ -2654,6 +2659,13 @@
       paintPicker(input);
       input.addEventListener("input", function () { paintPicker(input); });
       input.addEventListener("change", function () { paintPicker(input); });
+      // The native field is invisible (opacity 0, covers the whole .field). On a
+      // computer, Chrome/Edge open the calendar only from its (invisible) icon:
+      // a click anywhere on the field opens it. Touch screens open it natively.
+      input.addEventListener("click", function () {
+        if (!window.matchMedia || !window.matchMedia("(pointer: fine)").matches) return;
+        try { input.showPicker(); } catch (e) {}
+      });
     });
     root.querySelectorAll("[data-show]").forEach(function (button) {
       button.addEventListener("click", function () {

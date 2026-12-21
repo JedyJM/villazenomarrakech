@@ -3,7 +3,7 @@
   "raw": {
     "*": [
       ["var JOURS=[\"Dim.\",\"Lun.\",\"Mar.\",\"Mer.\",\"Jeu.\",\"Ven.\",\"Sam.\"],MOIS=[\"janv.\",\"févr.\",\"mars\",\"avr.\",\"mai\",\"juin\",\"juil.\",\"août\",\"sept.\",\"oct.\",\"nov.\",\"déc.\"];", "var JOURS=[\"Sun\",\"Mon\",\"Tue\",\"Wed\",\"Thu\",\"Fri\",\"Sat\"],MOIS=[\"Jan\",\"Feb\",\"Mar\",\"Apr\",\"May\",\"Jun\",\"Jul\",\"Aug\",\"Sep\",\"Oct\",\"Nov\",\"Dec\"];"],
-      ["else if(i.type===\"time\"&&v){put(s,v.slice(0,5));", "else if(i.type===\"time\"&&v){put(s,v.slice(0,5).replace(/^0(?=\\d:)/,\"\"));"],
+      ["else if(i.type!==\"date\"&&v){put(s,v.slice(0,5));", "else if(i.type!==\"date\"&&v){put(s,v.slice(0,5).replace(/^0(?=\\d:)/,\"\"));"],
       ["put(s,i.type===\"date\"?\"jj/mm/aaaa\":\"hh:mm\")", "put(s,i.type===\"date\"?\"dd/mm/yyyy\":\"hh:mm\")"]
     ],
     "restauration.html": [

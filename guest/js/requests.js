@@ -563,6 +563,24 @@
     input.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
+  /* Heure en liste (21/12) : <input type="time"> invisible ne s'ouvrait pas sur
+     iPhone / WhatsApp, champ vide, envoi refusé. Un <select> s'ouvre partout en
+     un toucher. Créneaux de 00:00 à 23:59 tous les data-time-step minutes,
+     valeur "HH:MM" ; l'heure par défaut est l'<option selected> du HTML. */
+  function fillTimeSelect(select) {
+    var step = Number(select.getAttribute("data-time-step")) || 15;
+    var current = select.value;
+    var html = "";
+    for (var t = 0; t < 1440; t += step) {
+      var h = Math.floor(t / 60);
+      var m = t % 60;
+      var value = (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m;
+      html += "<option value=\"" + value + "\">" + (isEn() ? clockEn(value) : value) + "</option>";
+    }
+    select.innerHTML = html;
+    if (current && select.querySelector("option[value='" + current + "']")) select.value = current;
+  }
+
   function newId() {
     return randomBase36(8);
   }
@@ -2654,11 +2672,13 @@
     var transfer = root.querySelector("[data-transfer-form]");
     var rental = root.querySelector("[data-rental-form]");
     var today = todayISO();
-    root.querySelectorAll("input[type='date'], input[type='time']").forEach(function (input) {
+    root.querySelectorAll("select[data-time-step]").forEach(fillTimeSelect);
+    root.querySelectorAll("input[type='date'], input[type='time'], select[data-time-step]").forEach(function (input) {
       if (input.type === "date") input.min = today;
       paintPicker(input);
       input.addEventListener("input", function () { paintPicker(input); });
       input.addEventListener("change", function () { paintPicker(input); });
+      if (input.tagName === "SELECT") return; // a <select> opens natively on click/tap
       // The native field is invisible (opacity 0, covers the whole .field). On a
       // computer, Chrome/Edge open the calendar only from its (invisible) icon:
       // a click anywhere on the field opens it. Touch screens open it natively.
